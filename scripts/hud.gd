@@ -7,6 +7,8 @@ signal resume_pressed
 signal restart_pressed
 signal title_pressed
 signal mission_chosen(index: int)
+signal primary_chosen(index: int)
+signal loadout_pressed
 
 const INK := Color(0.96, 0.93, 0.85)
 const ACCENT := Color(0.95, 0.65, 0.2)
@@ -118,6 +120,8 @@ func show_briefing(index: int) -> void:
 	_text(m.text, 20)
 	_text(m.hint, 20, ACCENT)
 	_text(m.controls, 18, INK.darkened(0.2))
+	if m.has("loadout"):
+		_loadout()
 	_button("COMEÇAR MISSÃO", start_pressed.emit)
 	_button("Voltar", show_title)
 
@@ -137,6 +141,8 @@ func show_result(won: bool, summary: String, stats: String) -> void:
 	_open("MISSÃO CUMPRIDA" if won else ("MISSÃO FRACASSADA" if player.alive else "VOCÊ FOI ABATIDO"), summary)
 	_text(stats, 22)
 	_button("Jogar de novo" if won else "Tentar de novo", restart_pressed.emit)
+	if MissionList.ALL[Game.mission].has("loadout"):
+		_button("Trocar de arma", loadout_pressed.emit)
 	_button("Escolher outra missão", title_pressed.emit)
 	_button("Sair do jogo", get_tree().quit)
 
@@ -208,6 +214,8 @@ func _draw_hud() -> void:
 		_canvas.draw_arc(c, 160.0, angle - half, angle + half, 12, Color(1.0, 0.85, 0.3, 0.35 + e.awareness * 0.6), 5.0, true)
 
 	var w := player.weapon
+	if w.scoped() and player.alive and not player.vehicle:
+		_draw_scope()
 	if player.vehicle:
 		if player.alive:
 			if player.vehicle is Chopper:
@@ -278,6 +286,20 @@ func _draw_hud() -> void:
 		var at := c + Vector2(0, 80)
 		_canvas.draw_arc(at, 20.0, 0.0, TAU, 32, Color(0, 0, 0, 0.5), 8.0, true)
 		_canvas.draw_arc(at, 20.0, -PI / 2.0, -PI / 2.0 + TAU * player.use_progress, 32, ACCENT, 5.0, true)
+
+
+## Luneta: tudo preto em volta do círculo e uma cruz fina no meio.
+func _draw_scope() -> void:
+	var size := _canvas.size
+	var c := size / 2.0
+	var r := size.y * 0.45
+	var thick := size.length() / 2.0 - r + 4.0
+	_canvas.draw_arc(c, r + thick / 2.0, 0.0, TAU, 96, Color(0.02, 0.02, 0.02), thick)
+	_canvas.draw_arc(c, r, 0.0, TAU, 96, Color(0, 0, 0, 0.5), 8.0, true)
+	for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		_canvas.draw_line(c + d * 7.0, c + d * r, Color(0, 0, 0, 0.85), 1.5)
+		_canvas.draw_line(c + d * r * 0.45, c + d * r, Color(0, 0, 0, 0.9), 5.0)
+	_canvas.draw_circle(c, 1.8, DANGER)
 
 
 ## Arco vermelho do lado do atirador de elite: fecha até o tiro e engrossa quando o ponto trava.
@@ -541,7 +563,7 @@ func _open(title: String, subtitle: String) -> void:
 	_canvas.visible = false
 
 
-func _text(text: String, font_size: int, color := INK) -> void:
+func _text(text: String, font_size: int, color := INK) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -550,6 +572,39 @@ func _text(text: String, font_size: int, color := INK) -> void:
 	l.add_theme_font_size_override("font_size", font_size)
 	l.add_theme_color_override("font_color", color)
 	_box.add_child(l)
+	return l
+
+
+## Escolha da arma principal, com a descrição da que está marcada.
+func _loadout() -> void:
+	_text("ARMA PRINCIPAL  (a pistola silenciada vai junto)", 16, ACCENT)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	_box.add_child(row)
+	var about := _text(Gun.PRIMARIES[Game.primary].about, 18)
+	# Espaço para duas linhas, para o menu não pular ao mudar a escolha.
+	about.custom_minimum_size.y = 52
+	var chosen := StyleBoxFlat.new()
+	chosen.bg_color = ACCENT
+	chosen.set_corner_radius_all(3)
+	chosen.set_content_margin_all(4)
+	var group := ButtonGroup.new()
+	for i in Gun.PRIMARIES.size():
+		var b := Button.new()
+		b.text = Gun.PRIMARIES[i].title
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = i == Game.primary
+		b.custom_minimum_size.y = 46
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 18)
+		for state: String in ["pressed", "hover_pressed"]:
+			b.add_theme_stylebox_override(state, chosen)
+			b.add_theme_color_override("font_%s_color" % state, Color(0.1, 0.07, 0.03))
+		b.pressed.connect(func() -> void:
+			about.text = Gun.PRIMARIES[i].about
+			primary_chosen.emit(i))
+		row.add_child(b)
 
 
 func _button(text: String, action: Callable) -> void:

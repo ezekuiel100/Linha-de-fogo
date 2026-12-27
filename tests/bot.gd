@@ -32,6 +32,8 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--erro="):
 			aim_error = float(arg.trim_prefix("--erro="))
+		elif arg.begins_with("--arma="):
+			Game.primary = int(arg.trim_prefix("--arma="))
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	while not main.ready_to_play:
@@ -85,11 +87,12 @@ func _play(delta: float) -> void:
 		if m._fuse > 0.0:
 			goal = main.world.docs_point
 	# Com pouca munição, passa antes na caixa mais próxima; sem nenhuma, usa a pistola.
-	var rifle := player.weapon.guns[0]
-	var left := rifle.ammo + rifle.reserve
-	if left > 100:
+	var primary := player.weapon.guns[0]
+	var left := primary.ammo + primary.reserve
+	var full := float(left) / (primary.mag_size + primary.max_reserve)
+	if full > 0.55:
 		_fetching = false
-	elif left < 50:
+	elif full < 0.28:
 		_fetching = true
 	if _fetching:
 		var best := INF
@@ -125,7 +128,7 @@ func _play(delta: float) -> void:
 		_hold("interact", false)
 		_move(Basis(Vector3.UP, player.yaw) * (Vector3.RIGHT if fmod(t, 6.0) < 3.0 else Vector3.LEFT))
 	_hold("crouch", _hide and _lased <= REACTION)
-	if player.weapon.ammo < 10 and _target == null:
+	if player.weapon.ammo < maxi(player.weapon.gun.mag_size / 3, 1) and _target == null:
 		_hold("reload", true)
 	else:
 		_hold("reload", false)
@@ -162,7 +165,9 @@ func _fight(delta: float) -> void:
 	_error_t -= delta
 	if _error_t <= 0.0:
 		_error_t = 0.3
-		_error = Vector2(randfn(0, aim_error), randfn(0, aim_error))
+		# A luneta aumenta o alvo, e o erro da mão diminui junto.
+		var error := aim_error * minf(player.camera.fov / 52.0, 1.0)
+		_error = Vector2(randfn(0, error), randfn(0, error))
 	var to := _target.global_position + Vector3(0, 1.15, 0) - player.camera.global_position
 	var yaw := atan2(-to.x, -to.z) + _error.x
 	var pitch := atan2(to.y, Vector2(to.x, to.z).length()) + _error.y

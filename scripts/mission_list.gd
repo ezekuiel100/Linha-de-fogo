@@ -8,18 +8,19 @@ const IN_CHOPPER := "W A S D  voar      Mouse  apontar      Espaço  subir      
 
 const IN_JET := "Mouse  apontar o nariz      W  acelerar      S  frear      A D  deslizar\nMouse esq.  canhão      Mouse dir.  míssil, com o alvo travado      G  iscas\nV  câmera externa      E  entrar e sair (pousado)      Esc  pausar"
 
+## `loadout`: a missão tem trechos a pé, e o menu deixa escolher a arma.
 const ALL: Array[Dictionary] = [
 	{
-		"title": "Missão 1 · Deserto", "feature": "Infantaria",
+		"title": "Missão 1 · Deserto", "feature": "Infantaria", "loadout": true,
 		"text": "Um grupo armado coordena ataques a partir de um acampamento. Exploda a antena de rádio, pegue os documentos na casa do fundo e fuja para a zona de pouso. Não é preciso eliminar todos.",
-		"hint": "Os inimigos ouvem o fuzil de longe. A pistola silenciada permite entrar sem alarde.",
+		"hint": "Os inimigos ouvem os tiros de longe. A pistola silenciada permite entrar sem alarde.",
 		"controls": ON_FOOT,
 		"order": "Exploda a antena e pegue os documentos",
 		"won": "Rádio destruído e documentos a salvo.",
 		"lost": "Os documentos continuam nas mãos do inimigo.",
 	},
 	{
-		"title": "Missão 3 · Planície", "feature": "Tanque",
+		"title": "Missão 3 · Planície", "feature": "Tanque", "loadout": true,
 		"text": "O inimigo montou uma linha de canhões antitanque na planície. Assuma o tanque, destrua os canhões, resista ao contra-ataque e derrube o posto de comando ao norte.",
 		"hint": "A blindagem é forte na frente e fraca atrás. Use as colinas para esconder o casco e recarregar.",
 		"controls": IN_TANK,
@@ -28,7 +29,7 @@ const ALL: Array[Dictionary] = [
 		"lost": "A linha inimiga continua de pé.",
 	},
 	{
-		"title": "Missão 4 · Selva", "feature": "Helicóptero",
+		"title": "Missão 4 · Selva", "feature": "Helicóptero", "loadout": true,
 		"text": "Uma equipe nossa está cercada na selva, e três radares impedem o resgate. Assuma o helicóptero, destrua os radares, pouse para embarcar a equipe e volte para a base.",
 		"hint": "Os radares guiam os mísseis: voe baixo, atrás das árvores e dos morros, e solte iscas quando o alarme acelerar.",
 		"controls": IN_CHOPPER,

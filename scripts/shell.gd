@@ -69,6 +69,13 @@ func _build_rocket() -> void:
 	_trail.emitting = true
 
 
+## Rastro fino, para a fumaça não tapar a visão de quem atirou a pé.
+func thin_trail() -> void:
+	_trail.scale_amount_min = 0.08
+	_trail.scale_amount_max = 0.2
+	_trail.lifetime = 0.8
+
+
 func _physics_process(delta: float) -> void:
 	_t += delta
 	var next := global_position + velocity * delta

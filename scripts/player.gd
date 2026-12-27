@@ -143,6 +143,7 @@ func _physics_process(delta: float) -> void:
 		speed = SPRINT
 	elif weapon.aim_amount > 0.5:
 		speed = AIM_WALK
+	speed *= weapon.gun.pace
 
 	var dir := Basis(Vector3.UP, yaw) * Vector3(input.x, 0, input.y)
 	var goal := dir * speed
@@ -180,6 +181,7 @@ func take_damage(amount: float, from: Vector3, blast := false) -> void:
 		alive = false
 		sprinting = false
 		weapon.visible = false
+		weapon.aim_amount = 0.0
 		died.emit()
 
 

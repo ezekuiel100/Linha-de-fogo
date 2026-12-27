@@ -40,6 +40,11 @@ func _ready() -> void:
 	_sounds["beep"] = _tone([1250.0], 0.07, 0.3)
 	_sounds["done"] = _tone([660.0, 990.0], 0.11, 0.3)
 	_sounds["sniper_shot"] = _gunshot(1.0, 55.0, 0.5, 1.0)
+	_sounds["shot_heavy"] = _gunshot(0.6, 58.0, 0.4, 1.0)
+	_sounds["shot_long"] = _gunshot(0.95, 72.0, 0.7, 1.0)
+	_sounds["pump"] = _clicks([0.0, 0.02, 0.17, 0.19], 0.3)
+	_sounds["shell"] = _clicks([0.2, 0.26], 0.4)
+	_sounds["reload_heavy"] = _clicks([0.2, 0.9, 1.0, 1.9, 2.6, 2.7, 3.5, 3.6], 4.2)
 
 	var wind := AudioStreamPlayer.new()
 	wind.stream = _sounds["wind"]

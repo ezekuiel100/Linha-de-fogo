@@ -25,6 +25,8 @@ var mission := 0
 ## Mostra a lista de missões; falso quando uma já foi escolhida.
 var show_title := true
 var briefing_seen := false
+## Arma principal escolhida, como posição em Gun.PRIMARIES.
+var primary := 0
 ## Ligado pelos testes automáticos: não prende o mouse nem mostra o menu inicial.
 var testing := false
 
@@ -60,6 +62,9 @@ func _ready() -> void:
 	if cfg.load(CONFIG_PATH) == OK:
 		sensitivity = clampf(cfg.get_value("controles", "sensibilidade", 1.0), 0.2, 3.0)
 		show_fps = bool(cfg.get_value("video", "mostrar_fps", false))
+		# Os testes contam com o fuzil.
+		if not testing:
+			primary = int(cfg.get_value("equipamento", "arma", 0))
 
 
 func _input(event: InputEvent) -> void:
@@ -77,10 +82,20 @@ func set_show_fps(on: bool) -> void:
 	show_fps_changed.emit(on)
 
 
+func set_primary(index: int) -> void:
+	primary = index
+	# Os testes rodam ao mesmo tempo e dividem o arquivo de preferências.
+	if not testing:
+		save_config()
+
+
 func save_config() -> void:
 	var cfg := ConfigFile.new()
+	cfg.load(CONFIG_PATH)
 	cfg.set_value("controles", "sensibilidade", sensitivity)
 	cfg.set_value("video", "mostrar_fps", show_fps)
+	if not testing:
+		cfg.set_value("equipamento", "arma", primary)
 	cfg.save(CONFIG_PATH)
 
 

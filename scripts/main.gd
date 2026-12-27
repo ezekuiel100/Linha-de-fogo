@@ -45,6 +45,8 @@ func _ready() -> void:
 	hud.restart_pressed.connect(_restart)
 	hud.title_pressed.connect(_to_title)
 	hud.mission_chosen.connect(_choose)
+	hud.primary_chosen.connect(_equip)
+	hud.loadout_pressed.connect(_to_briefing)
 	player.died.connect(_finish.bind(false))
 	player.weapon.hit_enemy.connect(func(_killed: bool, head: bool) -> void:
 		if head:
@@ -153,6 +155,17 @@ func _to_title() -> void:
 	Game.show_title = true
 	Game.briefing_seen = false
 	_restart()
+
+
+func _to_briefing() -> void:
+	Game.show_title = false
+	Game.briefing_seen = false
+	_restart()
+
+
+func _equip(index: int) -> void:
+	Game.set_primary(index)
+	player.weapon.equip(index)
 
 
 func _choose(index: int) -> void:

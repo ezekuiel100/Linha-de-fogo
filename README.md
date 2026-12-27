@@ -21,7 +21,7 @@ winget install GodotEngine.GodotEngine
 | Mouse esquerdo | Atirar |
 | Mouse direito | Mirar |
 | R | Recarregar |
-| 1, 2, Q ou roda do mouse | Trocar de arma |
+| 1, 2, Q ou roda do mouse | Alternar entre a arma principal e a pistola |
 | G | Granada |
 | E | Usar: munição, explosivo, documentos, embarque |
 | Esc | Pausar e ajustar a sensibilidade |
@@ -80,6 +80,18 @@ Você é membro de uma força especial que combate uma organização terrorista 
 - **Primeira pessoa**, com foco em ação e não em simulação.
 - **Low poly**, com mapas médios e missões curtas.
 - **Godot 4**, com o código em GDScript.
+
+### Armas
+
+Nas instruções das missões 1, 3 e 4, você escolhe a arma principal. A pistola silenciada e três granadas vão sempre junto. A escolha fica gravada, e a tela de resultado tem o botão "Trocar de arma".
+
+| Arma | Munição | Ouvida a | Para quê |
+|---|---|---|---|
+| Fuzil | 30 + 120 | 65 m | Qualquer distância |
+| Escopeta | 7 + 35 | 70 m | Mata com um tiro de perto; de 15 m em diante, perde força. Recarrega um cartucho por vez, e atirar interrompe |
+| Rifle de precisão | 5 + 25 | 90 m | Luneta, e um tiro no corpo derruba todos, menos o blindado pesado de frente; lento, e impreciso sem a luneta |
+| Metralhadora | 100 + 100 | 80 m | Fogo contínuo; pesada, com recarga de 4,4 s |
+| Lança-foguete | 1 + 5 | 75 m | Grupos, veículos e canhões; o estouro também fere quem atira |
 
 ### Missão 1: deserto
 
@@ -172,6 +184,7 @@ Regra: só avançamos quando a etapa atual estiver divertida.
 ### 4. Porta-aviões e treino
 
 - [x] Modelo do porta-aviões, com convés por onde andar (feito junto com o caça)
+- [x] Escolha da arma principal nas instruções da missão
 - [ ] Base com briefing e escolha de equipamento
 - [ ] Área de treino de tiro e veículos
 
@@ -204,7 +217,7 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/desert_world.gd`, `plains_world.gd`, `jungle_world.gd` e `sea_world.gd` | Cada mapa e a posição dos inimigos |
 | `scripts/player.gd` | Movimento, câmera, vida e uso dos veículos |
 | `scripts/weapon.gd` | Tiro, recarga, troca de arma e arremesso de granada |
-| `scripts/gun.gd` | Características e modelo de cada arma |
+| `scripts/gun.gd` | Lista, características e modelo de cada arma |
 | `scripts/grenade.gd` e `blast.gd` | Granada e dano de explosão |
 | `scripts/interactable.gd` | O que se usa com a tecla E |
 | `scripts/airframe.gd` | Modelo de helicóptero, comum a todos |
@@ -257,4 +270,10 @@ GODOT=/caminho/do/Godot_console.exe tests/bot.sh 12 0.022
 GODOT=/caminho/do/Godot_console.exe tests/bot.sh 7 0.012 tank_bot
 GODOT=/caminho/do/Godot_console.exe tests/bot.sh 7 0.015 chopper_bot
 GODOT=/caminho/do/Godot_console.exe tests/bot.sh 7 0.015 jet_bot
+```
+
+O último número escolhe a arma do robô do deserto, na ordem do menu (0 é o fuzil, 4 é o lança-foguete):
+
+```
+GODOT=/caminho/do/Godot_console.exe tests/bot.sh 12 0.022 bot 1
 ```

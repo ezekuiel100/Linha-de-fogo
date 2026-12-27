@@ -16,7 +16,7 @@ func _ready() -> void:
 			part = arg.trim_prefix("--part=")
 	var parts := {
 		"movement": _movement, "views": _views, "shooting": _shooting,
-		"pistol": _pistol, "grenade": _grenade, "mission": _mission,
+		"pistol": _pistol, "arsenal": _arsenal, "grenade": _grenade, "mission": _mission,
 		"stealth": _stealth_and_patrol, "combat": _combat_and_defeat, "kinds": _kinds, "kinds_views": _kinds_views,
 		"tank": _tank, "plains": _plains, "chopper": _chopper, "missile": _missile,
 		"jungle": _jungle, "jungle_views": _jungle_views,
@@ -234,6 +234,167 @@ func _pistol() -> void:
 	for e: Enemy in main.enemies:
 		alert += 1 if e.state != Enemy.State.PATROL else 0
 	check("fuzil alerta o acampamento", alert >= 8, "%d alertas" % alert)
+
+
+## Escolhe a arma pelo botão do menu, como o jogador faria.
+func choose_gun(index: int) -> Gun:
+	main.hud.show_briefing(0)
+	var row: HBoxContainer = main.hud._box.find_children("*", "HBoxContainer", true, false).back()
+	var button: Button = row.get_child(index)
+	button.button_pressed = true
+	button.pressed.emit()
+	await wait(0.1)
+	if index == Gun.PRIMARIES.size() - 1:
+		await shot("120_escolha_de_arma")
+	main.hud.hide_menu()
+	await wait(0.2)
+	return player.weapon.gun
+
+
+## Alvo parado e sozinho na linha de tiro, à distância pedida.
+func target_at(index: int, dist: float) -> Enemy:
+	var e: Enemy = main.enemies[index]
+	e.collision_layer = Game.LAYER_ENEMY
+	e.health = 100.0
+	e.global_position = main.world.ground(0, 62 - dist)
+	place(main.world.ground(0, 62, 0.1), e.global_position + Vector3(0, 1.15, 0))
+	await wait(0.4)
+	aim_at(e.global_position + Vector3(0, 1.15, 0))
+	return e
+
+
+func _arsenal() -> void:
+	freeze(true)
+	for e: Enemy in main.enemies:
+		e.collision_layer = 0
+	var w := player.weapon
+	var hits := [0, 0]
+	w.hit_enemy.connect(func(killed: bool, _head: bool) -> void:
+		hits[0] += 1
+		hits[1] += 1 if killed else 0)
+	check("começa com o fuzil", w.gun.title == "FUZIL")
+	for i in Gun.PRIMARIES.size():
+		var g := await choose_gun(i)
+		check("menu equipa: %s" % Gun.PRIMARIES[i].title, Game.primary == i and w.guns[0] == g and g.visible and w.guns.size() == 2 and w.get_child_count() == 2, g.title)
+		place(main.world.ground(0, 14, 0.1), Vector3(0, 1.5, -20))
+		await wait(0.4)
+		await shot("121_%d_na_mao" % i)
+		press("aim")
+		await wait(0.6)
+		await shot("122_%d_mirando" % i)
+		check("luneta só no rifle de precisão", w.scoped() == (i == 2) and g.visible == (i != 2))
+		release("aim")
+		await wait(0.4)
+
+	# Escopeta: mata de perto, arranha de longe, e cada tiro conta uma vez.
+	var gun := await choose_gun(1)
+	var e := await target_at(4, 6.0)
+	await tap("fire")
+	await shot("123_escopeta_tiro")
+	await wait(0.25)
+	await shot("124_escopeta_telha")
+	check("escopeta mata de perto com um tiro", not e.is_alive() and gun.ammo == 6, "vida=%.0f" % e.health)
+	check("um tiro conta como um acerto", hits[0] == 1 and hits[1] == 1, str(hits))
+	e = await target_at(3, 35.0)
+	press("aim")
+	await wait(0.6)
+	await tap("fire")
+	release("aim")
+	await wait(0.2)
+	check("escopeta é fraca de longe", e.health > 60.0, "vida=%.0f" % e.health)
+	await wait(0.8)
+	press("fire")
+	await wait(1.2)
+	release("fire")
+	check("segurar o botão dá um tiro só", gun.ammo == 4, "munição=%d" % gun.ammo)
+	var total := gun.ammo + gun.reserve
+	await tap("reload")
+	await wait(0.75)
+	await shot("125_escopeta_recarga")
+	check("recarrega um cartucho por vez", w.reloading and gun.ammo == 5, "munição=%d" % gun.ammo)
+	await tap("fire")
+	await wait(0.1)
+	check("atirar interrompe a recarga", not w.reloading and gun.ammo == 4, "munição=%d" % gun.ammo)
+	await wait(0.8)
+	await tap("reload")
+	await wait(1.9)
+	check("enche sem criar cartuchos", not w.reloading and gun.ammo == 7 and gun.ammo + gun.reserve == total - 1, "%d / %d" % [gun.ammo, gun.reserve])
+
+	# Rifle de precisão: um tiro no corpo, de longe.
+	gun = await choose_gun(2)
+	e = await target_at(3, 55.0)
+	press("aim")
+	await wait(0.8)
+	aim_at(e.global_position + Vector3(0, 1.15, 0))
+	await wait(0.1)
+	await shot("126_luneta")
+	await tap("fire")
+	await wait(0.2)
+	check("precisão mata de longe com um tiro", not e.is_alive() and gun.ammo == 4, "vida=%.0f" % e.health)
+	await tap("fire")
+	check("precisão espera o ferrolho", gun.ammo == 4)
+	release("aim")
+	await wait(0.4)
+	check("a arma volta ao baixar a luneta", gun.visible and player.camera.fov > 70.0)
+
+	# Metralhadora: não para, e pesa.
+	gun = await choose_gun(3)
+	press("fire")
+	await wait(2.0)
+	await shot("127_metralhadora")
+	release("fire")
+	check("metralhadora não para", gun.ammo < 80 and gun.ammo > 70, "munição=%d" % gun.ammo)
+	place(main.world.ground(0, 62, 0.1), Vector3(0, 1.5, -20))
+	var z := player.global_position.z
+	press("move_forward")
+	await wait(1.0)
+	release("move_forward")
+	check("metralhadora deixa mais lento", z - player.global_position.z < Player.WALK * 0.86, "%.1f m em 1 s" % (z - player.global_position.z))
+
+	# Lança-foguete: grupo, veículo e recarga automática.
+	gun = await choose_gun(4)
+	e = await target_at(2, 25.0)
+	var other: Enemy = main.enemies[1]
+	other.global_position = e.global_position + Vector3(2.0, 0, 0)
+	press("aim")
+	await wait(0.6)
+	await tap("fire")
+	await wait(0.12)
+	await shot("128_foguete_no_ar")
+	await wait(0.5)
+	await shot("129_foguete_explode")
+	check("foguete mata o grupo", not e.is_alive() and not other.is_alive(), "vidas=%.0f e %.0f" % [e.health, other.health])
+	check("foguete de longe não fere quem atira", player.health == 100.0)
+	release("aim")
+	await wait(1.2)
+	await shot("130_foguete_recarga")
+	await wait(1.9)
+	check("lança-foguete recarrega sozinho", gun.ammo == 1 and gun.reserve == 4, "%d / %d" % [gun.ammo, gun.reserve])
+	var tank := Tank.new()
+	tank.world = main.world
+	tank.position = main.world.ground(0, 32, 0.2)
+	main.add_armor(tank)
+	place(main.world.ground(0, 62, 0.1), tank.position + Vector3(0, 1.2, 0))
+	await wait(0.3)
+	aim_at(tank.center())
+	await wait(0.1)
+	var before := tank.health
+	await tap("fire")
+	await wait(0.8)
+	check("foguete fere o tanque", tank.health <= before - 200.0, "%.0f de %.0f" % [tank.health, before])
+	# Colado na parede, o foguete não pode atravessar.
+	var wall := Kit.body(main.world, main.world.ground(0, 60.9))
+	Kit.solid_box(wall, Vector3(8, 6, 0.3), Vector3(0, 1, 0), World.METAL)
+	place(main.world.ground(0, 61.6, 0.1), main.world.ground(0, 40, 1.7))
+	await wait(3.2)
+	player.health = 100.0
+	before = tank.health
+	await tap("fire")
+	await wait(0.7)
+	check("foguete não atravessa a parede", tank.health == before and player.health < 60.0, "vida=%.0f" % player.health)
+
+	gun = await choose_gun(0)
+	check("volta ao fuzil pelo menu", gun.title == "FUZIL" and gun.ammo == 30)
 
 
 func _grenade() -> void:
@@ -1717,6 +1878,7 @@ func _restart() -> void:
 	var first := tree.current_scene
 	while not first.ready_to_play:
 		await tree.process_frame
+	first._equip(2)
 	first.player.take_damage(500.0, Vector3.ZERO)
 	await wait(2.4)
 	check("derrota antes de reiniciar", first.finished and tree.paused)
@@ -1727,6 +1889,12 @@ func _restart() -> void:
 		await tree.process_frame
 	await wait(0.5)
 	check("reinicia do zero", not tree.paused and not second.finished and second.player.health == 100.0 and second.enemies.size() == 10)
+	check("mantém a arma escolhida", second.player.weapon.gun.scoped)
+	second._to_briefing()
+	await wait(0.5)
+	while not tree.current_scene.ready_to_play:
+		await tree.process_frame
+	check("trocar de arma volta às instruções da mesma missão", Game.mission == 0 and not Game.show_title and not Game.briefing_seen)
 	# Escolher outra missão no menu troca o mapa; voltar traz o deserto.
 	var worlds := [DesertWorld, PlainsWorld, JungleWorld, SeaWorld]
 	for index: int in [3, 2, 1, 0]:
