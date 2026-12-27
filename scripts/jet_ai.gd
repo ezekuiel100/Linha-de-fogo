@@ -6,7 +6,7 @@ enum Job { HUNT, BOMB }
 
 const LOCK_TIME := 2.4
 ## Intervalo mínimo entre mísseis de inimigos diferentes contra o jogador.
-const GAP := 8.0
+const GAP := 7.0
 ## Distância e altura de onde o bombardeiro dispara contra o navio.
 const BOMB_RANGE := 720.0
 const BOMB_HEIGHT := 105.0
@@ -19,13 +19,13 @@ static var _next_missile := 0
 var job := Job.HUNT
 var carrier: Carrier
 ## Chance de soltar iscas contra cada míssil do jogador.
-var wary := 0.35
+var wary := 0.45
 
 var _away := Vector3.ZERO
 var _away_t := 0.0
 var _chase_t := 0.0
 var _burst_t := randf() * 2.6
-var _missile_cd := randf_range(7.0, 12.0)
+var _missile_cd := randf_range(3.0, 8.0)
 var _bombs := BOMBS
 var _bomb_cd := 0.0
 var _leaving := false
@@ -35,7 +35,7 @@ var _judged := {}
 func _ready() -> void:
 	super()
 	alert = true
-	error_rate = 0.02
+	error_rate = 0.013
 	add_to_group("lockers")
 	armor.damaged.connect(func(_from: Vector3) -> void:
 		if job == Job.HUNT and _away_t <= 0.0 and randf() < 0.12:
@@ -91,7 +91,7 @@ func _hunt(jet: Jet, delta: float) -> void:
 		_burst_t = 0.0
 		_reroll()
 	jet.aim_point = prey.center() + _error * dist * error_rate
-	jet.machine_gun = _burst_t < 0.75 and angle < 0.13 and dist < 430.0
+	jet.machine_gun = _burst_t < 1.0 and angle < 0.13 and dist < 430.0
 	_lock_on(jet, prey, angle, dist, delta)
 
 

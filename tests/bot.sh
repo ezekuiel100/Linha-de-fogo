@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Um robô joga a missão várias vezes ao mesmo tempo, para medir a dificuldade.
-# Uso: GODOT=/caminho/do/godot_console.exe tests/bot.sh [partidas] [erro de mira] [bot|tank_bot|chopper_bot]
+# Uso: GODOT=/caminho/do/godot_console.exe tests/bot.sh [partidas] [erro de mira] [bot|tank_bot|chopper_bot|jet_bot]
 cd "$(dirname "$0")/.." || exit 1
 GODOT="${GODOT:-godot_console}"
 for ((i = 0; i < ${1:-6}; i++)); do

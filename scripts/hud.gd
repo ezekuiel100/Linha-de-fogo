@@ -14,7 +14,7 @@ const DANGER := Color(0.9, 0.2, 0.15)
 
 var player: Player
 var enemies: Array[Enemy] = []
-## Setas de objetivo no mundo: {pos, text}
+## Setas de objetivo no mundo: {pos, text}, com "armor" opcional para quem pode ser travado
 var markers: Array[Dictionary] = []
 ## O que a missão manda proteger: a vida aparece no alto da tela.
 var ward: Armor
@@ -261,7 +261,11 @@ func _draw_hud() -> void:
 			_canvas.draw_rect(check.grow(-3), ACCENT)
 		_canvas.draw_rect(check, INK, false, 2.0)
 		_string(Vector2(66, y), _goals[i].text, 21, Color(INK, 0.55) if done else INK)
+	var locking := player.vehicle as Jet
 	for m in markers:
+		# O alvo dos mísseis já tem os colchetes em volta.
+		if locking and is_instance_valid(locking.lock_target) and m.get("armor") == locking.lock_target:
+			continue
 		_draw_marker(m.pos, m.text)
 
 	# Ação em andamento
@@ -375,8 +379,9 @@ func _draw_jet_sight(j: Jet) -> void:
 	var cam := player.camera
 	if not cam.is_position_behind(j.gun_hit):
 		var nose := cam.unproject_position(j.gun_hit)
-		_canvas.draw_arc(nose, 24.0, 0.0, TAU, 40, Color(0, 0, 0, 0.45), 5.0, true)
-		_canvas.draw_arc(nose, 24.0, 0.0, TAU, 40, Color(INK, 0.85), 2.0, true)
+		if nose.distance_to(mid) > 14.0:
+			_canvas.draw_arc(nose, 20.0, 0.0, TAU, 40, Color(0, 0, 0, 0.45), 5.0, true)
+			_canvas.draw_arc(nose, 20.0, 0.0, TAU, 40, Color(INK, 0.85), 2.0, true)
 	if is_instance_valid(j.lock_target) and j.lock_target.alive and not cam.is_position_behind(j.lock_target.center()):
 		_draw_lock(cam.unproject_position(j.lock_target.center()), j)
 	_draw_threat(j)
@@ -385,13 +390,14 @@ func _draw_jet_sight(j: Jet) -> void:
 ## Os colchetes fecham sobre o alvo; ao travar, ficam vermelhos.
 func _draw_lock(at: Vector2, j: Jet) -> void:
 	var locked := j.lock >= 1.0
-	var reach := lerpf(52.0, 24.0, j.lock)
+	var reach := lerpf(58.0, 30.0, j.lock)
 	var color := DANGER if locked else ACCENT
 	for s: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 		var corner := at + s * reach
 		var line := PackedVector2Array([corner - Vector2(s.x * 11.0, 0), corner, corner - Vector2(0, s.y * 11.0)])
 		_canvas.draw_polyline(line, Color(0, 0, 0, 0.5), 5.0)
 		_canvas.draw_polyline(line, color, 3.0)
+	_string(at + Vector2(-120, -reach - 10.0), "%d m" % player.global_position.distance_to(j.lock_target.global_position), 16, INK, HORIZONTAL_ALIGNMENT_CENTER, 240)
 	if locked:
 		_string(at + Vector2(-120, reach + 24.0), "TRAVADO", 16, color, HORIZONTAL_ALIGNMENT_CENTER, 240)
 

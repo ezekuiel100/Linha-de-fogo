@@ -17,8 +17,13 @@ const ISLANDS: Array[Dictionary] = [
 const SHIP := Vector2(520, -1330)
 const SHIP_YAW := 1.1
 const PLAYER_START := Vector2(0.5, -4.0)
+const TOP_CELL := 20.0
 
 var carrier: Carrier
+
+## Altura do relevo em quadros de TOP_CELL metros, com folga: consulta barata para os aviões.
+var _tops := PackedFloat32Array()
+var _tops_side := 0
 
 
 func _configure() -> void:
@@ -49,7 +54,8 @@ func _island(x: float, z: float) -> float:
 	for i in ISLANDS:
 		var d: float = Vector2(x, z).distance_to(i.center) / i.radius
 		if d < 1.3:
-			var rise := maxf(1.0 - d, 0.0)
+			# Cume arredondado: uma agulha no centro escaparia do piloto automático.
+			var rise := maxf(1.0 - maxf(d, 0.12), 0.0)
 			var rough := _noise.get_noise_2d(x, z)
 			h = maxf(h, i.peak * pow(rise, 1.5) * (1.0 + rough * 1.3) + (1.0 - d) * 24.0 - 3.0 + rough * 5.0)
 	return h
@@ -62,13 +68,36 @@ func height(x: float, z: float) -> float:
 
 
 func top(x: float, z: float) -> float:
-	var h := height(x, z)
-	if h == Carrier.DECK and Carrier.TOWER.grow(8.0).has_point(Vector2(x, z)):
-		return h + 28.0
-	var at := (Vector2(x, z) - SHIP).rotated(SHIP_YAW)
-	if absf(at.x) < 12.0 and absf(at.y) < Ship.LENGTH / 2.0 + 8.0:
-		return Ship.DECK + 14.0
-	return h
+	if absf(x) < 40.0 and absf(z) < 140.0:
+		if Carrier.TOWER.grow(8.0).has_point(Vector2(x, z)):
+			return Carrier.DECK + 28.0
+		return Carrier.DECK if Carrier.deck_at(x, z) else 0.0
+	if absf(x - SHIP.x) < 60.0 and absf(z - SHIP.y) < 60.0:
+		var at := (Vector2(x, z) - SHIP).rotated(SHIP_YAW)
+		return Ship.DECK + 14.0 if absf(at.x) < 12.0 and absf(at.y) < Ship.LENGTH / 2.0 + 8.0 else 0.0
+	var ix := int((x + half) / TOP_CELL)
+	var iz := int((z + half) / TOP_CELL)
+	if ix < 0 or iz < 0 or ix >= _tops_side or iz >= _tops_side:
+		return 0.0
+	return _tops[ix * _tops_side + iz]
+
+
+func _map_tops() -> void:
+	_tops_side = int(half * 2.0 / TOP_CELL)
+	_tops.resize(_tops_side * _tops_side)
+	for i in ISLANDS:
+		var reach := int(i.radius * 1.2 / TOP_CELL) + 1
+		var cx := int((i.center.x + half) / TOP_CELL)
+		var cz := int((i.center.y + half) / TOP_CELL)
+		for ix in range(cx - reach, cx + reach + 1):
+			for iz in range(cz - reach, cz + reach + 1):
+				var mid := Vector2(ix + 0.5, iz + 0.5) * TOP_CELL - Vector2.ONE * half
+				var h := 0.0
+				for ox: float in [-15.0, -5.0, 5.0, 15.0]:
+					for oz: float in [-15.0, -5.0, 5.0, 15.0]:
+						h = maxf(h, _island(mid.x + ox, mid.y + oz))
+				# Os picos da malha podem passar um pouco das amostras.
+				_tops[ix * _tops_side + iz] = h + 10.0 if h > 1.0 else 0.0
 
 
 func _tint(normal: Vector3, center: Vector3) -> Color:
@@ -79,6 +108,7 @@ func _tint(normal: Vector3, center: Vector3) -> Color:
 
 func _build_terrain() -> void:
 	_build_sea()
+	_map_tops()
 	for i in ISLANDS:
 		_build_island(i)
 
@@ -118,7 +148,7 @@ void vertex() {
 	lift = h * size;
 }
 void fragment() {
-	vec3 flat_n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	vec3 flat_n = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));
 	vec3 up = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	float far = smoothstep(250.0, 1500.0, length(VERTEX));
 	NORMAL = normalize(mix(flat_n, up, max(far, 1.0 - size)));

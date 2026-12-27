@@ -14,7 +14,7 @@ const CEILING := 620.0
 const CLEARANCE := 9.0
 const MAX_PITCH := 1.25
 const MISSILES := 4
-const MISSILE_RELOAD := 7.0
+const MISSILE_RELOAD := 9.0
 const LOCK_TIME := 0.8
 const LOCK_RANGE := 950.0
 const LOCK_CONE := 0.2
@@ -38,6 +38,8 @@ var speed := 0.0
 var agility := 1.0
 var pace := 1.0
 var heavy := false
+## Os inimigos são maiores do que o natural, para se ver e acertar de longe.
+var size := 1.0
 var paint := Color(0.42, 0.47, 0.52)
 var stripe := Color(0.93, 0.7, 0.2)
 
@@ -162,7 +164,7 @@ func view_roll() -> float:
 
 
 func view_fov() -> float:
-	return clampf((speed - CRUISE) / (FAST - CRUISE), -0.6, 1.0) * 8.0
+	return -7.0 + clampf((speed - CRUISE) / (FAST - CRUISE), -0.6, 1.0) * 9.0
 
 
 func show_inside(on: bool) -> void:
@@ -264,13 +266,19 @@ func turn_speed() -> float:
 
 ## Limita o mergulho ao que ainda dá para recuperar antes do mar, dos morros e dos navios.
 func _safe_pitch(goal: float) -> float:
-	var highest := 0.0
-	for t: float in [0.0, 0.5, 1.0, 1.5, 2.1]:
-		var p := global_position + velocity * t
-		highest = maxf(highest, world.top(p.x, p.z))
-	var radius := maxf(speed, SLOW) / (turn_speed() * 0.6)
-	var room := global_position.y - highest - CLEARANCE
-	var lowest := minf(-room * 0.05, 1.0) if room < 0.0 else -acos(clampf(1.0 - room / radius, -1.0, 1.0))
+	var pace_now := maxf(speed, SLOW)
+	var radius := pace_now / (turn_speed() * 0.6)
+	# O nariz demora um instante para responder: conta com a altura de daqui a pouco.
+	var y := global_position.y + velocity.y * 0.35 - CLEARANCE
+	var lowest := -MAX_PITCH
+	for i in 11:
+		var t := i * 0.3
+		var p := global_position + velocity.rotated(Vector3.UP, _rate.x * t * 0.5) * t
+		var room := y - world.top(p.x, p.z)
+		if room < 0.0:
+			lowest = maxf(lowest, minf(-room * 1.4 / (pace_now * maxf(t - 0.7, 0.2)), 1.1))
+		else:
+			lowest = maxf(lowest, -acos(clampf(1.0 - room / radius, -1.0, 1.0)))
 	var above := CEILING - global_position.y
 	var steepest := maxf(above * 0.02, -0.4) if above < 0.0 else acos(clampf(1.0 - above / radius, -1.0, 1.0))
 	return clampf(goal, lowest, maxf(steepest, lowest))
@@ -434,6 +442,11 @@ func launch_missile(prey: Armor) -> Missile:
 	m.turn = missile_turn
 	m.proximity = 7.0
 	m.life = 7.0
+	# Voa depressa: precisa de mais fumaça para o rastro não ficar falhado.
+	m._trail.amount = 170
+	m._trail.lifetime = 1.7
+	m._trail.scale_amount_min = 0.5
+	m._trail.scale_amount_max = 0.9
 	m.landed.connect(func(kills: Array[bool]) -> void:
 		if is_instance_valid(self):
 			hit_result.emit(kills))
@@ -486,7 +499,9 @@ func _sink() -> void:
 
 func _build() -> void:
 	model.position.y = PlaneBody.STANCE
+	model.scale = Vector3.ONE * size
 	_body = PlaneBody.new(paint, stripe, heavy)
+	_body.trail_size = 1.0 if team == Team.PLAYER else 2.2
 	model.add_child(_body)
 	var dark := Color(0.13, 0.14, 0.15)
 
@@ -500,10 +515,12 @@ func _build() -> void:
 		_build_cockpit(dark)
 	var hull := BoxShape3D.new()
 	hull.size = Vector3(2.6, 2.0, 13.0) if not heavy else Vector3(3.4, 3.4, 20.0)
+	hull.size *= size
 	Kit.collider(self, hull, Vector3(0, PlaneBody.STANCE, 0))
 	var wings := BoxShape3D.new()
 	wings.size = Vector3(10.0, 0.7, 4.6) if not heavy else Vector3(21.0, 1.6, 4.6)
-	Kit.collider(self, wings, Vector3(0, PlaneBody.STANCE + 0.1, 1.6 if not heavy else 0.0))
+	wings.size *= size
+	Kit.collider(self, wings, Vector3(0, PlaneBody.STANCE + 0.1, 1.6 * size if not heavy else 0.0))
 
 
 ## Interior visto pelo piloto, com um nariz e asas próprios: a origem é a altura dos olhos.
@@ -512,16 +529,16 @@ func _build_cockpit(dark: Color) -> void:
 	_cockpit.visible = false
 	model.add_child(_cockpit)
 	var frame := paint.darkened(0.5)
-	Kit.loft(_cockpit, [Kit.hexagon(-2.4, 0.06, 0.05, -0.12), Kit.hexagon(-0.6, 0.42, 0.24), Kit.hexagon(1.7, 0.74, 0.32)],
-		Vector3(0, -1.12, -2.9), paint)
-	Kit.box(_cockpit, Vector3(1.0, 0.22, 0.22), Vector3(0, -0.8, -0.86), dark)
-	Kit.box(_cockpit, Vector3(1.08, 0.05, 0.36), Vector3(0, -0.68, -0.92), frame, Vector3(0.14, 0, 0))
+	Kit.loft(_cockpit, [Kit.hexagon(-2.6, 0.05, 0.04, -0.16), Kit.hexagon(-0.8, 0.3, 0.17), Kit.hexagon(1.7, 0.56, 0.26)],
+		Vector3(0, -1.3, -2.9), paint)
+	Kit.box(_cockpit, Vector3(0.86, 0.2, 0.2), Vector3(0, -0.88, -0.9), dark)
+	Kit.box(_cockpit, Vector3(0.92, 0.04, 0.3), Vector3(0, -0.77, -0.95), frame, Vector3(0.14, 0, 0))
 	for i in 3:
 		var glow := Color(0.3, 0.8, 0.55) if i != 1 else Color(0.95, 0.65, 0.2)
-		Kit.box(_cockpit, Vector3(0.22, 0.13, 0.02), Vector3(-0.28 + i * 0.28, -0.79, -0.74), glow).material_override = Kit.mat(glow.darkened(0.35), 0.7)
+		Kit.box(_cockpit, Vector3(0.22, 0.13, 0.02), Vector3(-0.26 + i * 0.26, -0.87, -0.79), glow).material_override = Kit.mat(glow.darkened(0.35), 0.7)
 	for s: float in [-1.0, 1.0]:
-		Kit.box(_cockpit, Vector3(0.05, 1.5, 0.05), Vector3(s * 0.78, -0.02, -0.72), frame, Vector3(0.5, 0, s * 0.42))
-		Kit.box(_cockpit, Vector3(0.12, 0.12, 2.6), Vector3(s * 0.82, -0.72, 0.3), frame)
+		Kit.box(_cockpit, Vector3(0.035, 1.5, 0.035), Vector3(s * 0.98, 0.0, -0.78), frame, Vector3(0.5, 0, s * 0.42))
+		Kit.box(_cockpit, Vector3(0.08, 0.08, 2.6), Vector3(s * 1.0, -0.78, 0.3), frame)
 		Kit.slab(_cockpit, PackedVector2Array([Vector2(s * 0.9, 1.6), Vector2(s * 5.2, 5.5), Vector2(s * 5.2, 6.8), Vector2(s * 0.9, 7.0)]),
 			0.16, Vector3(0, -1.16, 0), paint)
-	Kit.box(_cockpit, Vector3(1.0, 0.06, 0.08), Vector3(0, 0.63, -0.36), frame)
+	Kit.box(_cockpit, Vector3(1.4, 0.04, 0.04), Vector3(0, 0.59, -0.45), frame)

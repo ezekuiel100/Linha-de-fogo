@@ -10,6 +10,7 @@ const GLASS := Color(0.12, 0.17, 0.21)
 var gear := Node3D.new()
 ## Mísseis sob as asas; somem quando disparados.
 var rails: Array[Node3D] = []
+var trail_size := 1.0
 
 var _paint: Color
 var _stripe: Color
@@ -33,8 +34,9 @@ func _ready() -> void:
 	_trail = Fx.puffs(Color(0.86, 0.88, 0.9), 44, 1.5)
 	_trail.gravity = Vector3.ZERO
 	_trail.initial_velocity_max = 0.6
-	_trail.scale_amount_min = 0.35
-	_trail.scale_amount_max = 0.8
+	# Rastro mais grosso em quem é inimigo: ajuda a achar no céu.
+	_trail.scale_amount_min = 0.35 * trail_size
+	_trail.scale_amount_max = 0.8 * trail_size
 	_trail.position.z = 8.0
 	add_child(_trail)
 

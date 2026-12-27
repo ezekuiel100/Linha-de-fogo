@@ -6,9 +6,10 @@ enum Step { EMBARK, TAKEOFF, RAID, SHIP, LAND, DONE }
 
 const WAVES: Array[Dictionary] = [
 	{"bombers": 2, "fighters": 1, "text": "Bombardeiros vindo do norte: proteja o porta-aviões"},
-	{"bombers": 3, "fighters": 2, "text": "Segunda onda: três bombardeiros com escolta"},
+	{"bombers": 2, "fighters": 2, "text": "Segunda onda: bombardeiros com escolta"},
+	{"bombers": 3, "fighters": 3, "text": "Última onda: eles vêm com tudo"},
 ]
-const ESCORT := 1
+const ESCORT := 2
 ## De onde as ondas vêm.
 const SPAWN_Z := -2050.0
 ## Ponto por onde a volta ao convés começa, em relação ao toque.
@@ -59,19 +60,20 @@ func _build_ship() -> void:
 		var gunner := ArmorAI.new()
 		gunner.sight = 540.0
 		gunner.settle = 0.2
-		gunner.lead = 0.9
+		gunner.lead = 1.0
 		gunner.tolerance = 0.08
-		gunner.error_rate = 0.03
+		gunner.error_rate = 0.018
 		_mount(f, at, gunner)
 		f.shell_speed = 330.0
-		f.shell_damage = 14.0
+		f.shell_damage = 20.0
 	var sam := Sam.new()
 	var operator := SamAI.new()
 	operator.radar = radar
 	_mount(sam, Ship.SAM, operator)
 	operator.sight = 780.0
 	sam.missile_speed = 215.0
-	sam.missile_turn = 0.85
+	sam.missile_turn = 0.7
+	sam.reload_time = 7.0
 	sam.shell_damage = 190.0
 
 
@@ -99,7 +101,7 @@ func _process(delta: float) -> void:
 
 
 func _send_wave() -> void:
-	if not _player.alive or not carrier.alive:
+	if not _player.alive or not carrier.alive or _wave >= WAVES.size():
 		return
 	var wave := WAVES[_wave]
 	_wave += 1
@@ -108,7 +110,7 @@ func _send_wave() -> void:
 	for i: int in wave.bombers:
 		_spawn(JetAI.Job.BOMB, Vector3(side + (i - 1) * 130.0, 130.0 + i * 12.0, SPAWN_Z - i * 260.0))
 	for i: int in wave.fighters:
-		_spawn(JetAI.Job.HUNT, Vector3(side + 220.0 - i * 440.0, 220.0, SPAWN_Z + 250.0))
+		_spawn(JetAI.Job.HUNT, Vector3(side + 220.0 - i * 440.0, 220.0 + i * 25.0, SPAWN_Z + 300.0))
 
 
 func _spawn(job: JetAI.Job, at: Vector3) -> void:
@@ -120,7 +122,8 @@ func _spawn(job: JetAI.Job, at: Vector3) -> void:
 	j.position = at
 	j.rotation.y = PI
 	if j.heavy:
-		j.paint = Color(0.37, 0.39, 0.33)
+		j.paint = Color(0.27, 0.29, 0.23)
+		j.size = 1.3
 		j.max_health = 430.0
 		j.pace = 0.66
 		j.agility = 0.5
@@ -128,19 +131,20 @@ func _spawn(job: JetAI.Job, at: Vector3) -> void:
 		j.missile_speed = 135.0
 		j.missile_turn = 0.8
 	else:
-		j.paint = Color(0.45, 0.42, 0.36)
+		j.paint = Color(0.29, 0.26, 0.22)
+		j.size = 1.6
 		j.max_health = 230.0
 		j.pace = 0.92
-		j.agility = 0.72
+		j.agility = 0.85
 		j.missile_damage = 170.0
 		j.missile_speed = 215.0
-		j.missile_turn = 0.85
+		j.missile_turn = 0.66
 	var brain := JetAI.new()
 	brain.job = job
 	brain.carrier = carrier
 	main.add_armor(j, brain)
-	j.mg_armor_damage = 6.0
-	j.mg_spread = 0.007
+	j.mg_armor_damage = 9.0
+	j.mg_spread = 0.006
 	j.airborne()
 	j.destroyed.connect(_on_raider_down)
 	raiders.append(j)
@@ -218,13 +222,16 @@ func _refresh() -> void:
 				goals.append({"text": "Inimigos no ar: %d" % raiders.size(), "done": false})
 		Step.SHIP:
 			goals = [{"text": "Afunde o navio inimigo", "done": false}]
-			marks.append({"pos": ship.center() + Vector3(0, 22.0, 0), "text": "Navio"})
+			# Com os mísseis já travados no navio, os colchetes bastam.
+			var aimed := is_instance_valid(jet.lock_target) and (jet.lock_target == ship or jet.lock_target in ship.parts)
+			if not aimed:
+				marks.append({"pos": ship.center() + Vector3(0, 22.0, 0), "text": "Navio"})
 		Step.LAND, Step.DONE:
 			goals = [{"text": "Pouse no porta-aviões", "done": step == Step.DONE}]
 			if step == Step.LAND and jet.phase == Jet.Phase.FLYING:
 				var close := jet.can_land()
 				marks.append({"pos": carrier.touchdown() + Vector3(0, 8, 0) if close else approach(), "text": "Convés" if close else "Aproximação"})
 	for r in raiders:
-		marks.append({"pos": r.center() + Vector3(0, 7.0, 0), "text": "Bombardeiro" if r.heavy else "Caça inimigo"})
+		marks.append({"pos": r.center() + Vector3(0, 7.0, 0), "text": "Bombardeiro" if r.heavy else "Caça inimigo", "armor": r})
 	_hud.set_objectives("OBJETIVO", goals)
 	_hud.markers = marks

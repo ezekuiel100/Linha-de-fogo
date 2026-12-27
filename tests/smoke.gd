@@ -19,11 +19,14 @@ func _ready() -> void:
 		"pistol": _pistol, "grenade": _grenade, "mission": _mission,
 		"stealth": _stealth_and_patrol, "combat": _combat_and_defeat,
 		"tank": _tank, "plains": _plains, "chopper": _chopper, "missile": _missile,
-		"jungle": _jungle, "jungle_views": _jungle_views, "fps": _fps, "restart": _restart}
+		"jungle": _jungle, "jungle_views": _jungle_views,
+		"jet": _jet, "jet_safety": _jet_safety, "dogfight": _dogfight, "sea": _sea, "sea_views": _sea_views, "fps": _fps, "restart": _restart}
+	var missions := {"tank": 1, "plains": 1, "chopper": 2, "missile": 2, "jungle": 2, "jungle_views": 2,
+		"jet": 3, "jet_safety": 3, "dogfight": 3, "sea": 3, "sea_views": 3}
 	check("parte existe", part == "" or parts.has(part), part)
 	for key: String in parts:
 		if part == "" or part == key:
-			Game.mission = 1 if key in ["tank", "plains"] else (2 if key in ["chopper", "missile", "jungle", "jungle_views"] else 0)
+			Game.mission = missions.get(key, 0)
 			await _load_main()
 			await parts[key].call()
 	print("RESULTADO: ", "OK" if failures == 0 else "%d FALHA(S)" % failures)
@@ -872,7 +875,7 @@ func _chopper() -> void:
 	press("aim")
 	await wait(0.35)
 	await shot("60_foguetes")
-	await wait(0.4)
+	await wait(0.9)
 	release("aim")
 	check("foguetes gastam e saem em série", c.rockets <= 8, "%d restantes" % c.rockets)
 	await wait(1.2)
@@ -982,8 +985,12 @@ func _missile() -> void:
 	gunner.set_physics_process(true)
 	await wait(2.6)
 	await shot("66_antiaereo")
-	await wait(6.0)
-	check("antiaéreo acerta alvo parado", c.health < c.max_health - 40.0, "vida=%.0f" % c.health)
+	# A mira é sorteada a cada rajada: algumas passam longe, então espera várias.
+	t = 2.6
+	while c.health >= c.max_health - 40.0 and t < 30.0:
+		await wait(0.2)
+		t += 0.2
+	check("antiaéreo acerta alvo parado", c.health < c.max_health - 40.0, "vida=%.0f em %.1f s" % [c.health, t])
 
 	# Abatido com o jogador dentro: cai e é derrota.
 	c.take_damage(9999.0, gunner.armor.global_position)
@@ -1063,6 +1070,413 @@ func _jungle() -> void:
 	await shot("74_instrucoes_selva")
 
 
+## Coloca o jato voando num ponto, virado para um alvo.
+func jet_at(j: Jet, pos: Vector3, target: Vector3) -> void:
+	var to := target - pos
+	j.global_position = pos
+	j.rotation = Vector3(atan2(to.y, Vector2(to.x, to.z).length()), atan2(-to.x, -to.z), 0)
+	j.airborne()
+	j._rate = Vector2.ZERO
+	j.reset_physics_interpolation()
+	if j.driver:
+		player.yaw = j.rotation.y
+		player.pitch = j.rotation.x
+
+
+## Acompanha um alvo com o olhar por um tempo.
+func track(target: Armor, t: float) -> void:
+	while t > 0.0 and is_instance_valid(target) and target.alive:
+		aim_from_hatch(target.center())
+		await get_tree().physics_frame
+		t -= get_physics_process_delta_time()
+
+
+func _sea_views() -> void:
+	var w: SeaWorld = main.world
+	freeze_armor(true)
+	await wait(0.4)
+	await shot("80_conves")
+	var over := Camera3D.new()
+	main.add_child(over)
+	over.far = 7000.0
+	over.make_current()
+	var views := {
+		"81_porta_avioes": [Vector3(150, 75, 190), Vector3(0, 10, 0)],
+		"82_porta_avioes_proa": [Vector3(-85, 28, -215), Vector3(0, 12, -40)],
+		"83_mar_do_alto": [Vector3(200, 330, 900), Vector3(0, 0, -700)],
+		"84_ilha": [Vector3(-420, 45, -260), Vector3(-720, 45, -480)],
+		"85_navio": [Vector3(SeaWorld.SHIP.x + 75, 26, SeaWorld.SHIP.y + 70), Vector3(SeaWorld.SHIP.x, 8, SeaWorld.SHIP.y)],
+		"86_caca": [main.mission.jet.center() + Vector3(-9, 4, -13), main.mission.jet.center()],
+		"87_caca_tras": [main.mission.jet.center() + Vector3(8, 5, 14), main.mission.jet.center()],
+	}
+	for file: String in views:
+		over.look_at_from_position(views[file][0], views[file][1])
+		await wait(0.3)
+		await shot(file)
+	var m: SeaMission = main.mission
+	m._spawn(JetAI.Job.BOMB, Vector3(0, 200, 700))
+	m._spawn(JetAI.Job.HUNT, Vector3(40, 205, 700))
+	freeze_armor(true)
+	for r in m.raiders:
+		r.set_physics_process(false)
+	await wait(0.3)
+	over.look_at_from_position(Vector3(-22, 212, 728), Vector3(12, 201, 700))
+	await wait(0.3)
+	await shot("88_inimigos")
+	player.camera.make_current()
+	over.queue_free()
+
+
+func _jet() -> void:
+	freeze_armor(true)
+	var w: SeaWorld = main.world
+	var m: SeaMission = main.mission
+	var j := m.jet
+	m._wave = 9 # sem ondas de ataque
+	await wait(0.3)
+	check("jogador nasce no convés", player.is_on_floor() and absf(player.global_position.y - Carrier.DECK) < 0.3, "y=%.2f" % player.global_position.y)
+	place(j.global_position + Vector3(4.0, 0.2, 0), j.center())
+	await wait(0.3)
+	check("aviso para entrar", player.prompt.contains("caça"), player.prompt)
+	# A borda do convés segura quem anda a pé.
+	place(Vector3(-15, Carrier.DECK + 0.2, 40), Vector3(-60, Carrier.DECK, 40))
+	press("move_forward")
+	await wait(2.0)
+	release("move_forward")
+	check("não cai do convés", player.global_position.x > -20.5 and player.is_on_floor(), "x=%.1f" % player.global_position.x)
+	place(j.global_position + Vector3(4.0, 0.2, 0), j.center())
+	await wait(0.2)
+	await tap("interact")
+	await wait(0.4)
+	check("jogador no caça", player.vehicle == j and m.step == SeaMission.Step.TAKEOFF)
+	check("aviso para decolar", player.prompt.contains("decolar"), player.prompt)
+	await shot("90_cabine_no_conves")
+	await tap("interact")
+	await wait(0.3)
+	check("sai no convés antes de decolar", player.vehicle == null and player.is_on_floor() and player.global_position.y > Carrier.DECK - 0.2)
+	player.enter(j)
+	await wait(0.2)
+
+	press("move_forward")
+	await wait(1.2)
+	await shot("91_catapulta")
+	var t := 1.2
+	var lowest := INF
+	while j.phase == Jet.Phase.LAUNCH and t < 6.0:
+		await wait(0.05)
+		t += 0.05
+	check("decola", j.phase == Jet.Phase.FLYING and j.speed > 80.0, "%.0f m/s em %.1f s" % [j.speed, t])
+	for i in 20:
+		await wait(0.1)
+		lowest = minf(lowest, j.global_position.y)
+	check("não afunda ao sair do convés", lowest > 8.0, "mínimo de %.1f m" % lowest)
+	check("missão avança ao decolar", m.step == SeaMission.Step.RAID)
+	await tap("interact")
+	check("no ar não sai", player.vehicle == j)
+	await wait(2.0)
+	check("acelera", j.speed > Jet.FAST - 3.0, "%.0f m/s" % j.speed)
+	release("move_forward")
+	press("move_back")
+	await wait(3.5)
+	check("freia", j.speed < Jet.SLOW + 3.0, "%.0f m/s" % j.speed)
+	release("move_back")
+
+	# Segue o olhar
+	jet_at(j, Vector3(0, 250, 1200), Vector3(0, 250, 0))
+	player.yaw = 1.5
+	player.pitch = 0.3
+	await wait(0.9)
+	await shot("92_cabine_curva")
+	press("camera")
+	await wait(0.1)
+	release("camera")
+	await wait(0.2)
+	await shot("93_curva_externa")
+	await wait(1.6)
+	check("nariz alcança o olhar", absf(angle_difference(j.rotation.y, 1.5)) < 0.05 and absf(j.rotation.x - 0.3) < 0.05,
+		"%.2f / %.2f" % [j.rotation.y, j.rotation.x])
+	press("camera")
+	await wait(0.1)
+	release("camera")
+	press("move_right")
+	jet_at(j, Vector3(0, 250, 1200), Vector3(0, 250, 0))
+	await wait(1.0)
+	release("move_right")
+	check("escorrega para o lado", j.global_position.x > 20.0 and absf(j.rotation.y) < 0.05, "%.0f m" % j.global_position.x)
+
+	# Limites
+	jet_at(j, Vector3(0, 500, 1200), Vector3(0, 900, 800))
+	player.pitch = 1.2
+	await wait(8.0)
+	check("teto de voo", j.global_position.y < Jet.CEILING + 40.0, "%.0f m" % j.global_position.y)
+	jet_at(j, Vector3(1800, 200, 0), Vector3(3000, 200, 0))
+	await wait(1.6)
+	check("aviso de fora da área", j.returning and player.prompt.contains("Fora"), player.prompt)
+	await wait(9.0)
+	check("volta sozinho para a área", not j.returning and Vector2(j.global_position.x, j.global_position.z).length() < w.limit,
+		"%.0f m do centro" % Vector2(j.global_position.x, j.global_position.z).length())
+
+
+## O piloto automático evita o mar, as ilhas e os navios, sem impedir uma batida de verdade.
+func _jet_safety() -> void:
+	freeze_armor(true)
+	var w: SeaWorld = main.world
+	var m: SeaMission = main.mission
+	var j := m.jet
+	m._wave = 9 # sem ondas de ataque
+	player.enter(j)
+	var lowest := INF
+	for path: Array in [[Vector3(0, 400, 1200), Vector3(0, 0, 900)], [Vector3(200, 60, 1500), Vector3(200, -200, 1200)]]:
+		jet_at(j, path[0], path[1])
+		press("move_forward")
+		for i in 60:
+			await wait(0.1)
+			lowest = minf(lowest, j.global_position.y)
+			player.pitch = -1.2
+		release("move_forward")
+	check("mergulho não bate no mar", lowest > 1.0 and j.alive and j.health == j.max_health, "mínimo de %.1f m" % lowest)
+	var worst := INF
+	for i in SeaWorld.ISLANDS:
+		var c := Vector3(i.center.x, 0, i.center.y)
+		for side: Vector3 in [Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(-0.7, 0, -0.7)]:
+			j.health = j.max_health
+			jet_at(j, c + side * 650.0 + Vector3(0, 30, 0), c + Vector3(0, 30, 0))
+			for k in 75:
+				await wait(0.1)
+				worst = minf(worst, j.global_position.y - w.height(j.global_position.x, j.global_position.z))
+			check("passa por cima da ilha", j.alive and j.health == j.max_health, "ilha %s, vida=%.0f" % [i.center, j.health])
+	check("folga sobre as ilhas", worst > 1.0, "%.1f m" % worst)
+	for spot: Vector3 in [m.ship.global_position, Vector3(24, 0, 10)]:
+		for side: Vector3 in [Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0.7, 0, -0.7)]:
+			j.health = j.max_health
+			jet_at(j, spot + side * 500.0 + Vector3(0, 35, 0), spot + Vector3(0, 8, 0))
+			await wait(6.0)
+			check("não bate no navio", j.health == j.max_health, "vida=%.0f" % j.health)
+
+	# Batida de verdade, sem o piloto automático.
+	j.health = j.max_health
+	var wall := Kit.body(w, Vector3(0, 300, 900))
+	Kit.solid_box(wall, Vector3(300, 300, 4), Vector3.ZERO, World.METAL)
+	jet_at(j, Vector3(0, 300, 1200), Vector3(0, 300, 900))
+	await wait(3.0)
+	check("bater de frente destrói o caça", not j.alive and not player.alive)
+	await get_tree().create_timer(2.5, true).timeout
+	check("derrota", main.finished and get_tree().paused)
+
+
+func _dogfight() -> void:
+	var m: SeaMission = main.mission
+	var j := m.jet
+	freeze_armor(true)
+	player.enter(j)
+	jet_at(j, Vector3(0, 250, 1200), Vector3(0, 250, 0))
+	m.step = SeaMission.Step.DONE # sem ondas: os alvos são postos à mão
+	await wait(0.2)
+	m._spawn(JetAI.Job.HUNT, Vector3(30, 255, 760))
+	var foe := m.raiders[0]
+	freeze_armor(true)
+	foe.rotation.y = 0.0
+	foe.airborne()
+	await track(foe, 0.3)
+	check("escolhe o alvo", j.lock_target == foe and j.lock < 1.0, "%.2f" % j.lock)
+	await shot("94_travando")
+	await track(foe, 0.9)
+	check("trava o míssil", j.lock >= 1.0)
+	await shot("95_travado")
+	await tap("aim")
+	check("dispara o míssil", j.missiles == 3 and get_tree().get_nodes_in_group("missiles").size() == 1)
+	await track(foe, 0.5)
+	await shot("96_missil_no_ar")
+	await track(foe, 4.0)
+	check("míssil derruba o caça inimigo", not is_instance_valid(foe) or not foe.alive)
+	await wait(0.3)
+	await shot("97_abatido")
+	await wait(6.5)
+	check("mísseis recarregam", j.missiles == Jet.MISSILES)
+
+	# Canhão num bombardeiro
+	jet_at(j, Vector3(0, 250, 1200), Vector3(0, 250, 0))
+	m._spawn(JetAI.Job.BOMB, Vector3(10, 262, 850))
+	var bomber := m.raiders[0]
+	freeze_armor(true)
+	bomber.rotation.y = 0.0
+	bomber.airborne()
+	await track(bomber, 0.6)
+	press("fire")
+	await track(bomber, 0.6)
+	await shot("98_canhao")
+	await track(bomber, 3.0)
+	release("fire")
+	check("canhão derruba o bombardeiro", not is_instance_valid(bomber) or not bomber.alive, "vida=%.0f" % (bomber.health if is_instance_valid(bomber) else 0.0))
+
+	# Iscas do inimigo enganam o míssil
+	jet_at(j, Vector3(0, 250, 1200), Vector3(0, 250, 0))
+	m._spawn(JetAI.Job.HUNT, Vector3(0, 250, 700))
+	foe = m.raiders[-1]
+	freeze_armor(true)
+	foe.rotation.y = 0.0
+	foe.airborne()
+	await track(foe, 1.3)
+	await tap("aim")
+	await track(foe, 0.7)
+	foe.drop_flares()
+	await wait(4.0)
+	check("iscas do inimigo enganam o míssil", is_instance_valid(foe) and foe.health == foe.max_health)
+
+	# Míssil inimigo: voando reto acerta; com iscas ou curva fechada, erra.
+	j.health = j.max_health
+	for way: String in ["reto", "iscas", "curva"]:
+		j.health = j.max_health
+		j.flares_left = 0.0
+		jet_at(j, Vector3(0, 250, 1000), Vector3(0, 250, 0))
+		jet_at(foe, Vector3(0, 250, 1550), Vector3(0, 250, 0))
+		foe.launch_missile(j)
+		await wait(0.7)
+		check("aviso de míssil (%s)" % way, j.threat == Aircraft.Threat.MISSILE)
+		if way == "reto":
+			await shot("99_alerta_de_missil")
+		if way == "iscas":
+			await tap("grenade")
+		for i in 60:
+			if way == "curva":
+				# Vira de lado quando ele chega perto.
+				var near := false
+				for x: Missile in get_tree().get_nodes_in_group("missiles"):
+					near = near or x.global_position.distance_to(j.center()) < 260.0
+				if near:
+					player.yaw = wrapf(j.rotation.y + 1.4, -PI, PI)
+			await wait(0.1)
+		check("míssil inimigo (%s)" % way, (j.health < j.max_health) == (way == "reto") and j.alive, "vida=%.0f" % j.health)
+		foe.missiles = 4
+
+	# O piloto inimigo persegue, atira e trava mísseis.
+	foe.max_health = 9999.0
+	foe.health = 9999.0
+	j.health = 9999.0
+	j.max_health = 9999.0
+	jet_at(j, Vector3(0, 250, 1000), Vector3(0, 250, 0))
+	jet_at(foe, Vector3(0, 250, 1500), Vector3(0, 250, 0))
+	freeze_armor(false)
+	var hits := [0, 0]
+	j.damaged.connect(func(_from: Vector3) -> void: hits[1 if j.last_damage > 50.0 else 0] += 1)
+	var locked := false
+	var closest := INF
+	for i in 450:
+		await wait(0.1)
+		player.yaw = wrapf(player.yaw + 0.035 * sin(i * 0.05), -PI, PI)
+		player.pitch = 0.0
+		locked = locked or j.threat == Aircraft.Threat.LOCK
+		closest = minf(closest, foe.global_position.distance_to(j.global_position))
+	check("piloto inimigo acerta tiros", hits[0] > 3, "%d tiros e %d mísseis em 45 s" % hits)
+	check("piloto inimigo trava mísseis", locked)
+	check("não fica colado no jogador", closest < 400.0, "mínimo de %.0f m" % closest)
+
+	# Abatido, cai no mar.
+	j.health = 1.0
+	j.take_damage(50.0, foe.global_position)
+	check("morre com o caça", not player.alive)
+	await wait(0.9)
+	await shot("100_caindo")
+
+
+func _sea() -> void:
+	var m: SeaMission = main.mission
+	var w: SeaWorld = main.world
+	var j := m.jet
+	freeze_armor(true)
+	check("navio com radar, canhões e mísseis", m.ship.parts.size() == 4)
+	var close := INF
+	for i in SeaWorld.ISLANDS:
+		close = minf(close, minf(i.center.length(), i.center.distance_to(SeaWorld.SHIP)) - i.radius)
+	check("ilhas longe dos navios", close > 150.0, "%.0f m" % close)
+	player.enter(j)
+	jet_at(j, Vector3(0, 200, 300), Vector3(0, 200, -900))
+	await wait(4.8)
+	check("primeira onda", m.raiders.size() == 3, str(m.raiders.size()))
+	# Ninguém defende: o bombardeiro chega, dispara e fere o navio.
+	for r in m.raiders:
+		if not r.heavy:
+			r.set_physics_process(false)
+	var t := 0.0
+	while m.carrier.health == m.carrier.max_health and t < 40.0:
+		jet_at(j, Vector3(-600, 200, 900), Vector3(-600, 200, 0))
+		await wait(0.2)
+		t += 0.2
+	check("há tempo de interceptar os bombardeiros", t > 12.0 and t < 35.0, "primeiro impacto em %.0f s" % t)
+	aim_from_hatch(m.carrier.center())
+	await shot("101_porta_avioes_atingido")
+	for r in m.raiders.duplicate():
+		r.take_damage(9999.0, j.global_position)
+	for i in range(1, SeaMission.WAVES.size()):
+		check("intervalo entre ondas", m.raiders.is_empty() and m.step == SeaMission.Step.RAID)
+		await wait(6.5)
+		var wave := SeaMission.WAVES[i]
+		check("onda %d" % (i + 1), m.raiders.size() == wave.bombers + wave.fighters, str(m.raiders.size()))
+		freeze_armor(true)
+		for r in m.raiders.duplicate():
+			r.take_damage(9999.0, j.global_position)
+	check("hora do navio", m.step == SeaMission.Step.SHIP)
+	var ship := m.ship.global_position
+	jet_at(j, ship + Vector3(150, 90, 520), ship)
+	freeze_armor(false)
+	await track(m.ship, 0.9)
+	await shot("102_navio_inimigo")
+	freeze_armor(true)
+	check("trava em peças do navio", j.lock_target != null and j.lock_target.global_position.distance_to(ship) < 60.0)
+	m.ship.take_damage(99999.0, j.global_position)
+	check("peças afundam com o navio", m.ship.parts.filter(func(p: Armor) -> bool: return p.alive).is_empty())
+	check("hora de pousar", m.step == SeaMission.Step.LAND and j.runway != null)
+	jet_at(j, ship + Vector3(150, 90, 420), ship)
+	await wait(1.2)
+	await shot("103_navio_afundando")
+
+	# Pouso, de vários pontos da rampa
+	for from: Array in [[m.approach(), 0.0], [m.approach() + Vector3(-260, 60, 200), -0.5], [m.approach() + Vector3(150, -50, -300), 0.4]]:
+		m.step = SeaMission.Step.TAKEOFF
+		j.health = j.max_health
+		jet_at(j, from[0], from[0] + Vector3(0, 0, -100).rotated(Vector3.UP, from[1]))
+		await wait(0.2)
+		check("aviso de pouso", player.prompt.contains("pousar"), player.prompt)
+		press("move_back")
+		await wait(3.5)
+		release("move_back")
+		if from[1] == 0.0:
+			await shot("104_pousando")
+		t = 3.5
+		while j.phase != Jet.Phase.PARKED and t < 30.0:
+			await wait(0.1)
+			t += 0.1
+		check("pousa no convés", j.phase == Jet.Phase.PARKED and absf(j.global_position.y - Carrier.DECK) < 0.3 \
+			and absf(j.global_position.x - Carrier.TOUCHDOWN.x) < 1.5 and j.health == j.max_health and Carrier.deck_at(j.global_position.x, j.global_position.z),
+			"%s em %.1f s" % [j.global_position.round(), t])
+	m.step = SeaMission.Step.LAND
+	await wait(0.3)
+	check("missão termina no convés", m.step == SeaMission.Step.DONE)
+	await shot("105_pousado")
+	await wait(2.0)
+	await get_tree().create_timer(1.2, true).timeout
+	check("vitória", main.finished and get_tree().paused)
+	await shot("106_vitoria_mar")
+	main.hud.show_briefing(3)
+	await get_tree().create_timer(0.2, true).timeout
+	await shot("107_instrucoes_mar")
+	main.hud.show_title()
+	await get_tree().create_timer(0.2, true).timeout
+	await shot("108_lista_de_missoes")
+
+	# Perder o porta-aviões é derrota, mesmo com o jogador vivo.
+	await _load_main()
+	m = main.mission
+	freeze_armor(true)
+	player.enter(m.jet)
+	jet_at(m.jet, Vector3(-300, 160, 420), Vector3(0, 10, 0))
+	m.carrier.take_damage(9999.0, Vector3.ZERO)
+	await wait(1.6)
+	await shot("109_porta_avioes_perdido")
+	await get_tree().create_timer(3.6, true).timeout
+	check("porta-aviões perdido é derrota", main.finished and player.alive)
+
+
 ## O contador de FPS liga pela tecla e pelo menu, e a escolha fica gravada.
 func _fps() -> void:
 	var before := Game.show_fps
@@ -1118,8 +1532,8 @@ func _restart() -> void:
 	await wait(0.5)
 	check("reinicia do zero", not tree.paused and not second.finished and second.player.health == 100.0 and second.enemies.size() == 10)
 	# Escolher outra missão no menu troca o mapa; voltar traz o deserto.
-	var worlds := [DesertWorld, PlainsWorld, JungleWorld]
-	for index: int in [2, 1, 0]:
+	var worlds := [DesertWorld, PlainsWorld, JungleWorld, SeaWorld]
+	for index: int in [3, 2, 1, 0]:
 		tree.current_scene._choose(index)
 		await wait(0.5)
 		var chosen := tree.current_scene

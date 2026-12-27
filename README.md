@@ -2,7 +2,7 @@
 
 Jogo de guerra em primeira pessoa para PC, com visual low poly e missões curtas em cenários diferentes. O nome é provisório.
 
-**Situação atual:** etapa 3 (veículos) em andamento. O tanque e o helicóptero estão prontos, com as primeiras versões das missões da planície e da selva. Falta o caça. As etapas 1 e 2 e os dois veículos aguardam a avaliação de quem joga.
+**Situação atual:** etapa 3 (veículos) pronta para avaliar. O tanque, o helicóptero e o caça funcionam, cada um com a primeira versão da sua missão: planície, selva e mar. As etapas 1, 2 e 3 aguardam a avaliação de quem joga.
 
 ## Como jogar
 
@@ -54,6 +54,20 @@ No helicóptero:
 | V | Alternar entre cabine e câmera externa |
 | E | Entrar e sair, com o helicóptero pousado |
 
+No caça:
+
+| Tecla | Ação |
+|---|---|
+| Mouse | Apontar: o nariz persegue o olhar |
+| W | Decolar e acelerar |
+| S | Frear (devagar vira mais) e pousar, com o aviso na tela |
+| A D | Escorregar para os lados |
+| Mouse esquerdo | Canhão |
+| Mouse direito | Míssil, quando o alvo estiver travado |
+| G | Iscas contra mísseis (recarregam em 8 s) |
+| V | Alternar entre cabine e câmera externa |
+| E | Entrar e sair, parado no convés |
+
 ## O jogo
 
 Você é membro de uma força especial que combate uma organização terrorista fictícia. O porta-aviões é a base: nele você treina, escolhe o equipamento e parte para as missões.
@@ -90,6 +104,15 @@ A blindagem é forte na frente e fraca atrás, e se repara sozinha depois de 6 s
 3. Volte e pouse na base. Um helicóptero inimigo tenta impedir.
 
 Solto, o helicóptero para no ar e mantém a altura, e sobe sozinho diante de morros, mas não desvia de árvores. Os radares guiam os mísseis do local: sem radar, os lançadores ficam cegos. Contra um míssil, solte iscas ou desça para trás das árvores. A fuselagem se repara depois de 6 s sem levar dano.
+
+### Missão 5: mar (primeira versão)
+
+1. Entre no caça e decole do porta-aviões.
+2. Derrube as três ondas de atacantes. Os bombardeiros miram o porta-aviões, e os caças miram você.
+3. Afunde o navio inimigo, ao norte.
+4. Volte pelo marcador de aproximação, atrás do porta-aviões, e segure S: o pouso é automático.
+
+Perder o porta-aviões é derrota. O caça não deixa bater no mar nem nos morros e volta sozinho se sair da área. Para travar um míssil, mantenha o alvo perto da mira por cerca de 1 s. Contra um míssil, solte iscas ou faça uma curva fechada e contínua quando ele chegar perto; frear só ajuda o míssil. O navio perde os mísseis se o radar dele cair.
 
 ## Missões da versão 1.0
 
@@ -130,10 +153,12 @@ Regra: só avançamos quando a etapa atual estiver divertida.
 - [ ] Jogar e ajustar o tanque
 - [x] Helicóptero: voo, metralhadora, foguetes, iscas, defesa antiaérea e piloto inimigo
 - [ ] Jogar e ajustar o helicóptero
-- [ ] Caça
+- [x] Caça: decolagem e pouso no porta-aviões, canhão, mísseis guiados e pilotos inimigos
+- [ ] Jogar e ajustar o caça
 
 ### 4. Porta-aviões e treino
 
+- [x] Modelo do porta-aviões, com convés por onde andar (feito junto com o caça)
 - [ ] Base com briefing e escolha de equipamento
 - [ ] Área de treino de tiro e veículos
 
@@ -141,7 +166,8 @@ Regra: só avançamos quando a etapa atual estiver divertida.
 
 - [ ] Planície (primeira versão feita junto com o tanque)
 - [ ] Selva (primeira versão feita junto com o helicóptero)
-- [ ] Cidade, mar e montanha
+- [ ] Mar (primeira versão feita junto com o caça)
+- [ ] Cidade e montanha
 - [ ] História e progressão
 
 ### 6. Finalização
@@ -160,9 +186,9 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/main.gd` | Monta a partida, cuida dos menus e do resultado |
 | `scripts/mission_list.gd` | Lista de missões e textos dos menus |
 | `scripts/mission.gd` | Base das missões |
-| `scripts/desert_mission.gd`, `plains_mission.gd` e `jungle_mission.gd` | Objetivos de cada missão |
+| `scripts/desert_mission.gd`, `plains_mission.gd`, `jungle_mission.gd` e `sea_mission.gd` | Objetivos de cada missão |
 | `scripts/world.gd` | Base dos mapas: céu, terreno, navegação e construções |
-| `scripts/desert_world.gd`, `plains_world.gd` e `jungle_world.gd` | Cada mapa e a posição dos inimigos |
+| `scripts/desert_world.gd`, `plains_world.gd`, `jungle_world.gd` e `sea_world.gd` | Cada mapa e a posição dos inimigos |
 | `scripts/player.gd` | Movimento, câmera, vida e uso dos veículos |
 | `scripts/weapon.gd` | Tiro, recarga, troca de arma e arremesso de granada |
 | `scripts/gun.gd` | Características e modelo de cada arma |
@@ -173,11 +199,15 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/armor.gd` | Base de veículos, canhões e construções: torre, tiro e dano |
 | `scripts/vehicle.gd` | Base do que se dirige: entrada, metralhadora, reparo e visão |
 | `scripts/tank.gd`, `at_gun.gd` e `bunker.gd` | Tanque, canhão antitanque e posto de comando |
-| `scripts/chopper.gd` | Helicóptero de combate: voo, foguetes, iscas e queda |
+| `scripts/aircraft.gd` | Base do que voa: aviso de mísseis, iscas e queda |
+| `scripts/chopper.gd` | Helicóptero de combate: voo e foguetes |
+| `scripts/jet.gd` | Caça e bombardeiro: voo, mísseis, decolagem e pouso |
+| `scripts/plane_body.gd` | Modelos de avião |
+| `scripts/carrier.gd` e `ship.gd` | Porta-aviões e navio inimigo |
 | `scripts/radar.gd`, `sam.gd` e `flak.gd` | Radar, lançador de mísseis e canhão antiaéreo |
 | `scripts/missile.gd` | Míssil guiado |
 | `scripts/armor_ai.gd` | Comportamento dos blindados e canhões inimigos |
-| `scripts/sam_ai.gd` e `chopper_ai.gd` | Operador dos mísseis e piloto inimigo |
+| `scripts/sam_ai.gd`, `chopper_ai.gd` e `jet_ai.gd` | Operador dos mísseis e pilotos inimigos |
 | `scripts/shell.gd` | Projéteis de canhão, foguetes e balas antiaéreas |
 | `scripts/crushable.gd` | O que o tanque derruba |
 | `scripts/enemy.gd` | Comportamento dos inimigos |
@@ -195,6 +225,8 @@ Na planície, ajuste em `scripts/armor_ai.gd` o `VOLLEY_GAP` (intervalo entre ti
 
 Na selva, o dano das balas antiaéreas (`shell_damage`) está em `scripts/flak.gd`, o dos mísseis em `scripts/sam.gd`, e a vida dos helicópteros em `scripts/jungle_mission.gd`. A mira dos antiaéreos fica em `_build_defences`, no mesmo arquivo.
 
+No mar, o tamanho das ondas (`WAVES`) e a vida e o dano dos aviões e do navio estão em `scripts/sea_mission.gd`. A vida do porta-aviões está em `scripts/carrier.gd`, e a pontaria dos pilotos (`error_rate`), em `scripts/jet_ai.gd`.
+
 ### Testes
 
 No Git Bash, dentro da pasta do projeto:
@@ -205,10 +237,11 @@ GODOT=/caminho/do/Godot_console.exe tests/run.sh
 
 Os testes rodam sem abrir janela e gravam os registros em `tests/out`.
 
-Para medir a dificuldade, um robô joga a missão inteira várias vezes. Os números são o total de partidas e o erro de mira. No deserto, 0.022 é um jogador médio e 0.04 um ruim; no tanque, 0.012 e 0.025; no helicóptero, 0.015 e 0.03:
+Para medir a dificuldade, um robô joga a missão inteira várias vezes. Os números são o total de partidas e o erro de mira. No deserto, 0.022 é um jogador médio e 0.04 um ruim; no tanque, 0.012 e 0.025; no helicóptero e no caça, 0.015 e 0.03:
 
 ```
 GODOT=/caminho/do/Godot_console.exe tests/bot.sh 12 0.022
 GODOT=/caminho/do/Godot_console.exe tests/bot.sh 7 0.012 tank_bot
 GODOT=/caminho/do/Godot_console.exe tests/bot.sh 7 0.015 chopper_bot
+GODOT=/caminho/do/Godot_console.exe tests/bot.sh 7 0.015 jet_bot
 ```

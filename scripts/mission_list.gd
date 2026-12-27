@@ -6,7 +6,7 @@ const IN_TANK := "W A S D  dirigir      Mouse  mirar      Mouse esq.  canhão   
 
 const IN_CHOPPER := "W A S D  voar      Mouse  apontar      Espaço  subir      Ctrl ou C  descer\nMouse esq.  metralhadora      Mouse dir.  foguetes      G  iscas\nV  câmera externa      E  entrar e sair (pousado)      Esc  pausar"
 
-const IN_JET := "Mouse  apontar o nariz      W  acelerar      S  frear      A D  escorregar para os lados\nMouse esq.  canhão      Mouse dir.  míssil, com o alvo travado      G  iscas\nV  câmera externa      E  entrar e sair (pousado)      Esc  pausar"
+const IN_JET := "Mouse  apontar o nariz      W  acelerar      S  frear      A D  deslizar\nMouse esq.  canhão      Mouse dir.  míssil, com o alvo travado      G  iscas\nV  câmera externa      E  entrar e sair (pousado)      Esc  pausar"
 
 const ALL: Array[Dictionary] = [
 	{
