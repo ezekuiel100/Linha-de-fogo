@@ -1,0 +1,228 @@
+extends Node
+## Autoload: efeitos sonoros provisórios, sintetizados ao abrir o jogo.
+## Para trocar por gravações, basta colocar outro AudioStream em `_sounds`.
+
+const RATE := 22050
+
+var _sounds: Dictionary = {}
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_rng.seed = 7
+	_sounds["shot"] = _gunshot(0.42, 95.0, 0.55)
+	_sounds["enemy_shot"] = _gunshot(0.5, 70.0, 0.32)
+	_sounds["step"] = _noise_hit(0.11, 38.0, 0.16, 0.35)
+	_sounds["impact"] = _noise_hit(0.12, 45.0, 0.5, 0.5)
+	_sounds["body"] = _noise_hit(0.16, 30.0, 0.12, 0.8)
+	_sounds["hurt"] = _noise_hit(0.25, 16.0, 0.08, 0.9)
+	_sounds["click"] = _clicks([0.0], 0.08)
+	_sounds["reload"] = _clicks([0.15, 0.95, 1.05, 1.65, 1.75], 2.0)
+	_sounds["hit"] = _tone([1500.0], 0.05, 0.35)
+	_sounds["kill"] = _tone([900.0, 1350.0], 0.07, 0.35)
+	_sounds["win"] = _tone([392.0, 523.0, 659.0, 784.0], 0.2, 0.3)
+	_sounds["lose"] = _tone([330.0, 262.0, 196.0], 0.32, 0.3)
+	_sounds["wind"] = _wind(5.0)
+	_sounds["shot_silenced"] = _gunshot(0.2, 150.0, 0.16, 0.45)
+	_sounds["explosion"] = _explosion(2.2)
+	_sounds["rotor"] = _rotor(1.0, 11)
+	_sounds["cannon"] = _explosion(1.3, 1.5)
+	_sounds["engine"] = _engine(1.0)
+	_sounds["jet"] = _jet(1.6)
+	_sounds["machine_gun"] = _gunshot(0.22, 80.0, 0.42, 0.6)
+	_sounds["rocket"] = _whoosh(0.9)
+	_sounds["ping"] = _tone([2300.0], 0.09, 0.3)
+	_sounds["crack"] = _clicks([0.0, 0.04, 0.1, 0.16, 0.3], 0.5)
+	_sounds["swap"] = _clicks([0.03, 0.19], 0.3)
+	_sounds["throw"] = _noise_hit(0.22, 14.0, 0.25, 0.3)
+	_sounds["bounce"] = _tone([620.0], 0.06, 0.25)
+	_sounds["beep"] = _tone([1250.0], 0.07, 0.3)
+	_sounds["done"] = _tone([660.0, 990.0], 0.11, 0.3)
+
+	var wind := AudioStreamPlayer.new()
+	wind.stream = _sounds["wind"]
+	wind.volume_db = -22.0
+	add_child(wind)
+	wind.play()
+
+
+func stream(sound: String) -> AudioStream:
+	return _sounds[sound]
+
+
+func play(sound: String, volume_db := 0.0, pitch_var := 0.05, pitch := 1.0) -> void:
+	var p := AudioStreamPlayer.new()
+	p.stream = _sounds[sound]
+	p.volume_db = volume_db
+	p.pitch_scale = pitch * randf_range(1.0 - pitch_var, 1.0 + pitch_var)
+	p.finished.connect(p.queue_free)
+	add_child(p)
+	p.play()
+
+
+func play_at(sound: String, pos: Vector3, volume_db := 0.0, max_dist := 120.0) -> void:
+	var p := AudioStreamPlayer3D.new()
+	p.stream = _sounds[sound]
+	p.volume_db = volume_db
+	p.unit_size = 12.0
+	p.max_distance = max_dist
+	p.pitch_scale = randf_range(0.93, 1.07)
+	p.finished.connect(p.queue_free)
+	add_child(p)
+	p.global_position = pos
+	p.play()
+
+
+func _wav(samples: PackedFloat32Array, loop := false) -> AudioStreamWAV:
+	var bytes := PackedByteArray()
+	bytes.resize(samples.size() * 2)
+	for i in samples.size():
+		bytes.encode_s16(i * 2, int(clampf(samples[i], -1.0, 1.0) * 32000.0))
+	var s := AudioStreamWAV.new()
+	s.format = AudioStreamWAV.FORMAT_16_BITS
+	s.mix_rate = RATE
+	s.data = bytes
+	if loop:
+		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		s.loop_end = samples.size()
+	return s
+
+
+func _gunshot(dur: float, thump_hz: float, brightness: float, gain := 0.8) -> AudioStreamWAV:
+	var out := PackedFloat32Array()
+	out.resize(int(dur * RATE))
+	var low := 0.0
+	for i in out.size():
+		var t := float(i) / RATE
+		var n := _rng.randf_range(-1.0, 1.0)
+		low += (n - low) * brightness
+		var crack := low * exp(-t * 32.0) * 1.1
+		var tail := low * exp(-t * 9.0) * 0.28
+		var thump := sin(TAU * thump_hz * t * (1.0 - t * 0.8)) * exp(-t * 20.0) * 0.8
+		out[i] = (crack + tail + thump) * gain * clampf((dur - t) * 20.0, 0.0, 1.0)
+	return _wav(out)
+
+
+func _noise_hit(dur: float, decay: float, brightness: float, gain: float) -> AudioStreamWAV:
+	var out := PackedFloat32Array()
+	out.resize(int(dur * RATE))
+	var low := 0.0
+	for i in out.size():
+		var t := float(i) / RATE
+		low += (_rng.randf_range(-1.0, 1.0) - low) * brightness
+		out[i] = low * exp(-t * decay) * gain * 1.8
+	return _wav(out)
+
+
+func _clicks(times: Array, dur: float) -> AudioStreamWAV:
+	var out := PackedFloat32Array()
+	out.resize(int(dur * RATE))
+	for start: float in times:
+		var first := int(start * RATE)
+		for k in int(0.05 * RATE):
+			if first + k >= out.size():
+				break
+			var t := float(k) / RATE
+			out[first + k] += (_rng.randf_range(-0.4, 0.4) + sin(TAU * 1900.0 * t) * 0.3) * exp(-t * 110.0)
+	return _wav(out)
+
+
+func _tone(notes: Array, note_dur: float, gain: float) -> AudioStreamWAV:
+	var out := PackedFloat32Array()
+	var per := int(note_dur * RATE)
+	out.resize(per * notes.size())
+	for n in notes.size():
+		for k in per:
+			var t := float(k) / RATE
+			var env := minf(t * 200.0, 1.0) * (1.0 - float(k) / per)
+			out[n * per + k] = sin(TAU * float(notes[n]) * t) * env * gain
+	return _wav(out)
+
+
+func _explosion(dur: float, punch := 1.0) -> AudioStreamWAV:
+	var out := PackedFloat32Array()
+	out.resize(int(dur * RATE))
+	var low := 0.0
+	var rumble := 0.0
+	for i in out.size():
+		var t := float(i) / RATE
+		var n := _rng.randf_range(-1.0, 1.0)
+		low += (n - low) * 0.3
+		rumble += (n - rumble) * 0.035
+		var boom := sin(TAU * 48.0 * punch * t * (1.0 - t * 0.25)) * exp(-t * 5.0 * punch) * punch
+		out[i] = (low * exp(-t * 11.0) * 1.3 + rumble * exp(-t * 2.2) * 4.5 + boom) * 0.8 * clampf((dur - t) * 4.0, 0.0, 1.0)
+	return _wav(out)
+
+
+## Motor a diesel: harmônicos graves de ciclo inteiro, para o laço fechar sem estalo.
+func _engine(dur: float) -> AudioStreamWAV:
+	var out := PackedFloat32Array()
+	out.resize(int(dur * RATE))
+	var low := 0.0
+	for i in out.size():
+		var t := float(i) / out.size()
+		low += (_rng.randf_range(-1.0, 1.0) - low) * 0.08
+		var fire := 0.6 + 0.4 * sin(TAU * t * 22.0)
+		var tone := sin(TAU * t * 44.0) * 0.5 + sin(TAU * t * 88.0) * 0.28 + sin(TAU * t * 131.0) * 0.14
+		out[i] = (tone * fire + low * 1.1 * fire) * 0.55
+	return _wav(out, true)
+
+
+## Turbina: chiado grave com um apito fino. O fim se mistura ao começo, para o laço não estalar.
+func _jet(dur: float) -> AudioStreamWAV:
+	var n := int(dur * RATE)
+	var fade := int(0.25 * RATE)
+	var raw := PackedFloat32Array()
+	raw.resize(n + fade)
+	var low := 0.0
+	var mid := 0.0
+	for i in raw.size():
+		var white := _rng.randf_range(-1.0, 1.0)
+		low += (white - low) * 0.05
+		mid += (white - mid) * 0.35
+		var t := float(i) / n
+		raw[i] = low * 2.0 + mid * 0.28 + sin(TAU * t * dur * 1240.0) * 0.035 + sin(TAU * t * dur * 1865.0) * 0.02
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		var k := clampf(float(i) / fade, 0.0, 1.0)
+		out[i] = (raw[i] * sqrt(k) + (raw[n + i] * sqrt(1.0 - k) if i < fade else 0.0)) * 0.6
+	return _wav(out, true)
+
+
+func _whoosh(dur: float) -> AudioStreamWAV:
+	var out := PackedFloat32Array()
+	out.resize(int(dur * RATE))
+	var low := 0.0
+	for i in out.size():
+		var t := float(i) / out.size()
+		low += (_rng.randf_range(-1.0, 1.0) - low) * lerpf(0.6, 0.12, t)
+		out[i] = low * minf(t * 25.0, 1.0) * pow(1.0 - t, 1.5) * 1.2
+	return _wav(out)
+
+
+## Batida das pás: pulsos graves que terminam em silêncio, para o laço não estalar.
+func _rotor(dur: float, pulses: int) -> AudioStreamWAV:
+	var out := PackedFloat32Array()
+	out.resize(int(dur * RATE))
+	var low := 0.0
+	for i in out.size():
+		low += (_rng.randf_range(-1.0, 1.0) - low) * 0.12
+		var phase := fposmod(float(i) / out.size() * pulses, 1.0)
+		var env := minf(phase * 12.0, 1.0) * exp(-phase * 5.0) * minf((1.0 - phase) * 8.0, 1.0)
+		out[i] = (low * 2.4 + sin(TAU * phase * 3.0) * 0.5) * env
+	return _wav(out, true)
+
+
+func _wind(dur: float) -> AudioStreamWAV:
+	var n := int(dur * RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var low := 0.0
+	for i in n:
+		var t := float(i) / n
+		low += (_rng.randf_range(-1.0, 1.0) - low) * 0.03
+		# O volume cai a zero nas pontas para o laço não estalar.
+		out[i] = low * 3.0 * (0.6 + 0.4 * sin(TAU * t * 2.0)) * minf(minf(t, 1.0 - t) * 12.0, 1.0)
+	return _wav(out, true)

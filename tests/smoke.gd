@@ -1,0 +1,1097 @@
+extends Node
+## Teste automático: joga trechos da missão e salva imagens em tests/out.
+## Uso: tests/run.sh (roda as partes ao mesmo tempo) ou uma parte só:
+##   godot --path . res://tests/smoke.tscn -- --test --part=movement
+
+var main: Node
+var player: Player
+var failures := 0
+
+
+func _ready() -> void:
+	DirAccess.make_dir_recursive_absolute("res://tests/out")
+	var part := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--part="):
+			part = arg.trim_prefix("--part=")
+	var parts := {
+		"movement": _movement, "views": _views, "shooting": _shooting,
+		"pistol": _pistol, "grenade": _grenade, "mission": _mission,
+		"stealth": _stealth_and_patrol, "combat": _combat_and_defeat,
+		"tank": _tank, "plains": _plains, "chopper": _chopper, "missile": _missile,
+		"jungle": _jungle, "jungle_views": _jungle_views, "restart": _restart}
+	check("parte existe", part == "" or parts.has(part), part)
+	for key: String in parts:
+		if part == "" or part == key:
+			Game.mission = 1 if key in ["tank", "plains"] else (2 if key in ["chopper", "missile", "jungle", "jungle_views"] else 0)
+			await _load_main()
+			await parts[key].call()
+	print("RESULTADO: ", "OK" if failures == 0 else "%d FALHA(S)" % failures)
+	get_tree().quit(failures)
+
+
+func check(what: String, ok: bool, detail := "") -> void:
+	print("[ok]    " if ok else "[FALHA] ", what, "  ", detail)
+	if not ok:
+		failures += 1
+
+
+func _load_main() -> void:
+	get_tree().paused = false
+	if main:
+		main.queue_free()
+		await get_tree().process_frame
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	while not main.ready_to_play:
+		await get_tree().process_frame
+	player = main.player
+	await wait(0.4)
+
+
+func wait(t: float) -> void:
+	await get_tree().create_timer(t).timeout
+
+
+## Passa pela fila de eventos, como uma tecla real, para valer um quadro inteiro.
+func press(action: String, on := true) -> void:
+	var ev := InputEventAction.new()
+	ev.action = action
+	ev.pressed = on
+	Input.parse_input_event(ev)
+
+
+func release(action: String) -> void:
+	press(action, false)
+
+
+func shot(file: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("res://tests/out/%s.png" % file)
+
+
+func place(pos: Vector3, target: Vector3) -> void:
+	player.global_position = pos
+	player.velocity = Vector3.ZERO
+	player.reset_physics_interpolation()
+	aim_at(target)
+
+
+func aim_at(target: Vector3) -> void:
+	var to := target - (player.global_position + Vector3(0, 1.62, 0))
+	player.yaw = atan2(-to.x, -to.z)
+	player.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+
+
+func freeze(on: bool) -> void:
+	for e: Enemy in main.enemies:
+		e.set_physics_process(not on)
+
+
+func _movement() -> void:
+	freeze(true)
+	check("jogador nasce no chão", player.is_on_floor(), str(player.global_position))
+	await shot("01_inicio")
+	var z := player.global_position.z
+	press("move_forward")
+	await wait(1.0)
+	var walked := z - player.global_position.z
+	check("anda para a frente", walked > 3.5 and walked < 5.5, "%.1f m em 1 s" % walked)
+	press("sprint")
+	z = player.global_position.z
+	await wait(1.0)
+	check("corre mais rápido", z - player.global_position.z > walked, "%.1f m em 1 s" % (z - player.global_position.z))
+	release("sprint")
+	release("move_forward")
+	var y := player.global_position.y
+	press("jump")
+	await wait(0.25)
+	release("jump")
+	check("pula", player.global_position.y > y + 0.4)
+	await wait(0.8)
+	press("crouch")
+	await wait(0.4)
+	check("agacha", player.crouching)
+	release("crouch")
+	await wait(0.2)
+	check("levanta", not player.crouching)
+	# O limite do mapa segura o jogador.
+	place(main.world.ground(0, 73, 0.3), main.world.ground(0, 100, 1))
+	press("move_forward")
+	await wait(1.5)
+	release("move_forward")
+	check("limite do mapa", player.global_position.z < main.world.limit + 0.5, "z=%.1f" % player.global_position.z)
+
+
+func _views() -> void:
+	freeze(true)
+	place(Vector3(0, 0.1, 14), Vector3(0, 1.5, -20))
+	await wait(0.4)
+	await shot("02_entrada")
+	place(Vector3(-4, 0.1, 0.5), Vector3(-13, 1.5, -30))
+	await wait(0.3)
+	await shot("03_patio")
+	place(Vector3(-13, 0.1, -30), Vector3(-13, 1.2, -20))
+	await wait(0.3)
+	await shot("04_dentro_da_casa")
+	var over := Camera3D.new()
+	main.add_child(over)
+	over.look_at_from_position(Vector3(38, 34, 34), Vector3(0, 0, -14))
+	over.make_current()
+	await wait(0.2)
+	await shot("05_vista_aerea")
+	player.camera.make_current()
+	over.queue_free()
+
+
+func _shooting() -> void:
+	freeze(true)
+	var e: Enemy = main.enemies[4]
+	# Tira os outros da linha de tiro.
+	for other: Enemy in main.enemies:
+		if other != e:
+			other.collision_layer = 0
+	place(e.global_position + Vector3(0, 0, 9), e.global_position + Vector3(0, 1.2, 0))
+	e.rotation.y = PI
+	press("aim")
+	await wait(0.5)
+	await shot("06_mirando")
+	check("mira fecha", player.weapon.aim_amount > 0.95)
+	press("fire")
+	await wait(0.06)
+	await shot("07_tiro")
+	await wait(0.6)
+	release("fire")
+	release("aim")
+	check("tiros matam", not e.is_alive(), "vida=%.0f, munição=%d" % [e.health, player.weapon.ammo])
+	check("contador da missão", main.enemies.size() == 9)
+	await wait(0.6)
+	await shot("08_abatido")
+	var before := player.weapon.ammo + player.weapon.reserve
+	press("reload")
+	await wait(0.9)
+	release("reload")
+	await shot("09_recarga")
+	await wait(1.6)
+	check("recarrega sem criar balas", player.weapon.ammo == 30 and player.weapon.ammo + player.weapon.reserve == before)
+	var head: Enemy = main.enemies[3]
+	head.take_damage(0.0, Vector3.ZERO)
+	check("reconhece cabeça", head.is_head(head.global_position + Vector3(0, 1.6, 0)) and not head.is_head(head.global_position + Vector3(0, 1.2, 0)))
+	player.global_position = main.world.ammo_points[0] + Vector3(0, 0.1, 1.3)
+	await wait(0.2)
+	press("interact")
+	await wait(0.1)
+	release("interact")
+	check("caixa de munição", player.weapon.is_full(), "reserva=%d" % player.weapon.reserve)
+
+
+func tap(action: String) -> void:
+	press(action)
+	await wait(0.06)
+	release(action)
+
+
+func _pistol() -> void:
+	freeze(true)
+	await tap("weapon_2")
+	await wait(0.6)
+	var w := player.weapon
+	check("troca para a pistola", w.gun == w.guns[1] and w.gun.visible and not w.guns[0].visible)
+	place(Vector3(0, 0.1, 14), Vector3(0, 1.5, -20))
+	await wait(0.3)
+	await shot("14_pistola")
+	press("aim")
+	await wait(0.5)
+	await shot("15_pistola_mira")
+	# Um tiro por clique, mesmo segurando o botão.
+	press("fire")
+	await wait(0.6)
+	release("fire")
+	check("pistola é semiautomática", w.ammo == 11, "munição=%d" % w.ammo)
+	var near: Enemy = main.enemies[2]
+	place(near.global_position + Vector3(0, 0, 8), near.global_position)
+	await wait(0.4)
+	aim_at(near.global_position + Vector3(0, 1.6, 0))
+	await wait(0.1)
+	await tap("fire")
+	await wait(0.2)
+	check("tiro na cabeça com a pistola mata", not near.is_alive(), "vida=%.0f" % near.health)
+	release("aim")
+	var alert := 0
+	for e: Enemy in main.enemies:
+		alert += 1 if e.state != Enemy.State.PATROL else 0
+	check("pistola não alerta o acampamento", alert <= 2, "%d alertas" % alert)
+	await tap("weapon_1")
+	await wait(0.6)
+	check("volta para o fuzil", w.gun == w.guns[0] and w.ammo == 30)
+	w._fire()
+	alert = 0
+	for e: Enemy in main.enemies:
+		alert += 1 if e.state != Enemy.State.PATROL else 0
+	check("fuzil alerta o acampamento", alert >= 8, "%d alertas" % alert)
+
+
+func _grenade() -> void:
+	freeze(true)
+	var target: Enemy = main.enemies[4]
+	target.global_position = main.world.ground(0, 11.5)
+	var hidden: Enemy = main.enemies[3]
+	# Atrás dos sacos de areia da entrada (z = 4): protegido de uma explosão do outro lado.
+	place(main.world.ground(0, 30, 0.3), Vector3.ZERO)
+	await wait(0.4)
+	aim_at(player.global_position + Vector3(0, 1.7, -15))
+	await wait(0.1)
+	await tap("grenade")
+	await wait(0.35)
+	await shot("16_granada_no_ar")
+	check("gasta uma granada", player.weapon.grenades == 2)
+	var live: Grenade = null
+	for n in Fx.root.get_children():
+		if n is Grenade:
+			live = n
+	check("granada existe", live != null)
+	var touch := Vector3.INF
+	for i in 32:
+		await wait(0.05)
+		if touch == Vector3.INF and live.linear_damp > 1.0:
+			touch = live.global_position
+	var fell := live.global_position
+	check("granada rola pouco", fell.distance_to(touch) < 4.0, "%.1f m depois de tocar o chão, arremesso de %.1f m" % [
+		fell.distance_to(touch), fell.distance_to(player.global_position)])
+	check("granada cai perto do alvo", fell.distance_to(target.global_position) < 4.0 and fell.y > -0.5, "a %.1f m" % fell.distance_to(target.global_position))
+	while is_instance_valid(live):
+		await get_tree().process_frame
+	await wait(0.05)
+	await shot("17_explosao")
+	await wait(0.4)
+	await shot("18_explosao_fumaca")
+	check("explosão mata", not target.is_alive(), "vida=%.0f" % target.health)
+	hidden.health = 100.0
+	hidden.global_position = Vector3(9, 0, 2.6)
+	await wait(0.1)
+	Blast.at(Vector3(9, 0.1, 5.6), 7.0, 165.0)
+	check("sacos de areia protegem", hidden.health > 99.0, "vida=%.0f" % hidden.health)
+	player.health = 100.0
+	Blast.at(player.global_position + Vector3(3.5, 0, 0), 7.0, 165.0)
+	check("explosão fere o jogador", player.health < 80.0 and player.alive, "vida=%.0f" % player.health)
+	# Solto, o inimigo corre da granada (cada um tem 65% de chance de perceber).
+	var ran := 0
+	for i in 5:
+		var e: Enemy = main.enemies[2 + i]
+		e.set_physics_process(true)
+		for k in 12:
+			e.flee_grenade(e.global_position + Vector3(1, 0, 1))
+		ran += 1 if e._flee_t > 0.0 else 0
+	check("inimigos fogem da granada", ran == 5, "%d de 5" % ran)
+
+
+## Espera mantendo parados também os reforços que forem chegando.
+func calm_wait(t: float) -> void:
+	while t > 0.0:
+		freeze(true)
+		await wait(0.1)
+		t -= 0.1
+
+
+func hold(action: String, t: float) -> void:
+	press(action)
+	await calm_wait(t)
+	release(action)
+	await calm_wait(0.1)
+
+
+func _mission() -> void:
+	freeze(true)
+	var m: DesertMission = main.mission
+	var w: DesertWorld = main.world
+	check("dois objetivos no início", m.step == DesertMission.Step.CAMP and main.hud.markers.size() == 2)
+	# Do lado de fora, com a parede no meio, não pode dar para pegar os documentos.
+	place(w.docs_point + Basis(Vector3.UP, -0.25) * Vector3(0, 0, -1.75) - Vector3(0, w.docs_point.y - 0.1, 0), w.docs_point)
+	await calm_wait(0.3)
+	check("parede bloqueia os documentos", player.prompt == "", player.prompt)
+
+	place(w.radio_point + Vector3(0.2, -0.5, 1.3), w.radio_point + Vector3(0, 0.3, 0))
+	await calm_wait(0.3)
+	check("aviso para armar o explosivo", player.prompt.contains("explosivo"), player.prompt)
+	await hold("interact", 1.0)
+	check("soltar a tecla cancela", m._fuse <= 0.0 and player.use_progress == 0.0)
+	press("interact")
+	await calm_wait(1.4)
+	await shot("19_armando_explosivo")
+	await calm_wait(1.4)
+	release("interact")
+	check("explosivo armado", m._fuse > 0.0)
+	place(Vector3(-3, 0.1, -9.5), Vector3(-3, 4.0, -29))
+	await calm_wait(DesertMission.FUSE - 0.7)
+	while not m.radio_down:
+		await get_tree().process_frame
+	await calm_wait(0.1)
+	await shot("20_antena_explode")
+	await calm_wait(1.5)
+	await shot("21_antena_caindo")
+	check("antena destruída", m.radio_down and w._mast.rotation.x < -0.3)
+	check("reforços chegam", main.enemies.size() > 10, "%d inimigos" % main.enemies.size())
+	var close := INF
+	for e: Enemy in main.enemies:
+		if e.hunter:
+			close = minf(close, e.global_position.distance_to(player.global_position))
+	check("reforços nascem longe", close > 30.0, "%.0f m" % close)
+
+	place(w.docs_point + Basis(Vector3.UP, -0.25) * Vector3(0.4, 0, 1.4) - Vector3(0, w.docs_point.y - 0.1, 0), w.docs_point)
+	await calm_wait(0.4)
+	await shot("22_documentos")
+	check("aviso dos documentos", player.prompt.contains("documentos"), player.prompt)
+	await hold("interact", 1.5)
+	check("documentos recuperados", m.has_docs and m.step == DesertMission.Step.SIGNAL)
+	await calm_wait(3.0)
+
+	place(m.landing(0.2) + Vector3(2, 0, 1), m.landing(1.0) + Vector3(20, 1, 0))
+	await calm_wait(0.4)
+	await hold("interact", 1.5)
+	check("fumaça solta", m.step == DesertMission.Step.DEFEND)
+	place(m.landing(0.2) + Vector3(9, 0, 5), m.landing(6.0) + Vector3(-3, 0, 6))
+	await calm_wait(8.0)
+	aim_at(m.helicopter.global_position)
+	await calm_wait(0.1)
+	await shot("23_helicoptero_chegando")
+	await calm_wait(10.0)
+	aim_at(m.landing(4.0))
+	await calm_wait(0.1)
+	await shot("24_helicoptero_descendo")
+	while m.step == DesertMission.Step.DEFEND:
+		await calm_wait(0.1)
+	await calm_wait(0.5)
+	await shot("25_helicoptero_pousado")
+	check("helicóptero pousa no lugar", m.helicopter.global_position.distance_to(m.landing()) < 0.1)
+	check("nunca passa do teto de inimigos", main.enemies.size() <= DesertMission.MAX_ALIVE, "%d vivos" % main.enemies.size())
+	place(m.landing(0.2) + Vector3(2.6, 0, 0), m.landing(1.5))
+	await calm_wait(0.3)
+	check("aviso para embarcar", player.prompt.contains("embarcar"), player.prompt)
+	await tap("interact")
+	await calm_wait(0.1)
+	check("a bordo", player.seat != null and m.step == DesertMission.Step.LEAVING)
+	player.take_damage(500.0, Vector3.ZERO, true)
+	check("a bordo não leva dano", player.alive)
+	await calm_wait(1.0)
+	await shot("26_embarcado")
+	await calm_wait(3.4)
+	await shot("27_decolagem")
+	await calm_wait(1.8)
+	await get_tree().create_timer(1.2, true).timeout
+	check("vitória ao fugir", main.finished and get_tree().paused)
+	await shot("12_vitoria")
+	main.hud.show_briefing(0)
+	await wait(0.2)
+	await shot("13_menu")
+
+
+func _stealth_and_patrol() -> void:
+	var starts: Array[Vector3] = []
+	for e: Enemy in main.enemies:
+		starts.append(e.global_position)
+	var farthest: Array[float] = []
+	farthest.resize(starts.size())
+	farthest.fill(0.0)
+	for i in 80:
+		await wait(0.1)
+		for k in starts.size():
+			farthest[k] = maxf(farthest[k], main.enemies[k].global_position.distance_to(starts[k]))
+	var moved := 0
+	for d in farthest:
+		moved += 1 if d > 2.0 else 0
+	check("patrulhas andam", moved >= 5, "%d de 6 com rota" % moved)
+	var calm := 0
+	for e: Enemy in main.enemies:
+		calm += 1 if e.state == Enemy.State.PATROL else 0
+	check("não notam o jogador no ponto de partida", calm == 10, "%d calmos" % calm)
+	check("sentinelas ficam nas torres", main.enemies[0].global_position.y > 3.8 and main.enemies[1].global_position.y > 3.8)
+	get_tree().call_group("enemies", "hear", Vector3(0, 0, 20), 65.0)
+	await wait(3.0)
+	var close := INF
+	for e: Enemy in main.enemies:
+		close = minf(close, e.global_position.distance_to(Vector3(0, 0, 20)))
+	check("investigam barulho", close < 11.0, "mais próximo a %.1f m" % close)
+
+
+func _combat_and_defeat() -> void:
+	place(Vector3(0, 0.1, 16), Vector3(0, 1.4, 0))
+	var t := 0.0
+	var first_hit := -1.0
+	var took := false
+	while player.alive and t < 45.0:
+		await wait(0.1)
+		t += 0.1
+		if player.health < 100.0 and first_hit < 0.0:
+			first_hit = t
+		if player.health < 60.0 and not took:
+			took = true
+			await shot("10_sob_fogo")
+	check("inimigos acertam o jogador", first_hit > 0.0, "primeiro dano em %.1f s" % first_hit)
+	check("jogador parado em campo aberto morre", not player.alive, "em %.1f s" % t)
+	check("há tempo para reagir", t - first_hit > 3.0, "%.1f s entre o primeiro dano e a morte" % (t - first_hit))
+	await get_tree().create_timer(2.4, true).timeout
+	check("tela de derrota pausa o jogo", get_tree().paused)
+	await shot("11_derrota")
+
+
+func freeze_armor(on: bool) -> void:
+	for a in get_tree().get_nodes_in_group("armor"):
+		for n in a.get_children():
+			if n is ArmorAI:
+				n.set_physics_process(not on)
+
+
+func _tank() -> void:
+	freeze(true)
+	freeze_armor(true)
+	var w: PlainsWorld = main.world
+	var m: PlainsMission = main.mission
+	var t := m.player_tank
+	await wait(0.2)
+	await shot("30_planicie_base")
+	check("mapa de navegação dos tanques", w.tank_path(t.global_position, w.ground(PlainsWorld.HQ.x, PlainsWorld.HQ.y + 20)).size() > 3)
+	place(t.global_position + Vector3(3.2, 0.3, 0), t.global_position + Vector3(0, 1, 0))
+	await wait(0.3)
+	check("aviso para entrar", player.prompt.contains("tanque"), player.prompt)
+	await tap("interact")
+	await wait(0.4)
+	check("jogador no tanque", player.vehicle == t and t.driver == player and m.step == PlainsMission.Step.GUNS)
+	await shot("31_escotilha")
+	var from := t.global_position
+	press("move_forward")
+	await wait(3.0)
+	check("tanque anda", from.distance_to(t.global_position) > 18.0, "%.1f m em 3 s" % from.distance_to(t.global_position))
+	press("camera")
+	await wait(0.3)
+	release("camera")
+	await shot("32_camera_externa")
+	var yaw := t.rotation.y
+	press("move_left")
+	await wait(1.0)
+	release("move_left")
+	check("tanque vira", angle_difference(yaw, t.rotation.y) > 0.6, "%.2f rad em 1 s" % angle_difference(yaw, t.rotation.y))
+	release("move_forward")
+	await wait(1.5)
+	check("tanque para", absf(t.speed) < 0.1)
+	var gap := absf(t.global_position.y - w.height(t.global_position.x, t.global_position.z))
+	check("tanque apoiado no terreno", gap < 0.8, "folga de %.2f m" % gap)
+
+	# W anda para o lado que se vê na tela, mesmo olhando para trás do casco; S, ao contrário.
+	for turned: float in [0.0, 2.6, PI, -2.6]:
+		player.yaw = wrapf(t.rotation.y + turned, -PI, PI)
+		await wait(0.1)
+		for action: String in ["move_forward", "move_back"]:
+			var view := Basis(Vector3.UP, player.yaw) * Vector3.FORWARD
+			from = t.global_position
+			press(action)
+			await wait(1.0)
+			release(action)
+			var went := (t.global_position - from).dot(view) * (1.0 if action == "move_forward" else -1.0)
+			check("%s olhando a %d graus do casco" % ["W" if action == "move_forward" else "S", rad_to_deg(turned)], went > 1.0, "%.1f m" % went)
+			await wait(1.0)
+	# Olhar em volta com o W apertado não inverte a marcha.
+	player.yaw = t.rotation.y
+	await wait(0.1)
+	press("move_forward")
+	await wait(0.8)
+	player.yaw = wrapf(t.rotation.y + PI, -PI, PI)
+	await wait(0.8)
+	check("olhar para trás andando não inverte", t.speed > 5.0, "velocidade=%.1f" % t.speed)
+	release("move_forward")
+	player.yaw = t.rotation.y
+	await wait(1.5)
+
+	# Contra uma parede, para e a velocidade mostrada cai junto.
+	var wall := Kit.body(w, t.global_position - t.global_basis.z * 8.0, t.rotation.y)
+	Kit.solid_box(wall, Vector3(12, 6, 1), Vector3(0, 1, 0), World.METAL)
+	press("move_forward")
+	await wait(2.5)
+	check("parede segura o tanque", absf(t.speed) < 1.0 and t.global_position.distance_to(wall.global_position) > 3.0, "velocidade=%.1f" % t.speed)
+	release("move_forward")
+	press("move_back")
+	await wait(0.6)
+	release("move_back")
+	wall.queue_free()
+	await wait(1.0)
+
+	# Árvore no caminho.
+	var ahead := t.global_position - t.global_basis.z * 9.0
+	var tree := Crushable.make(w, w.ground(ahead.x, ahead.z), 0.0, true)
+	Kit.cylinder(tree, 0.2, 0.3, 3.5, Vector3(0, 1.7, 0), World.WOOD)
+	Kit.cylinder(tree, 0.0, 1.6, 3.0, Vector3(0, 4.0, 0), Color(0.3, 0.45, 0.2))
+	var trunk := CylinderShape3D.new()
+	trunk.radius = 0.3
+	trunk.height = 3.0
+	Kit.collider(tree, trunk, Vector3(0, 1.5, 0))
+	from = t.global_position
+	press("move_forward")
+	await wait(1.7)
+	await shot("33_derruba_arvore")
+	await wait(0.8)
+	release("move_forward")
+	check("derruba árvore e segue", tree._down and from.distance_to(t.global_position) > 10.0, "%.1f m" % from.distance_to(t.global_position))
+
+	# Blindagem conforme o lado.
+	await wait(1.0)
+	var hits: Array[float] = []
+	for side: Vector3 in [Vector3(0, 0, -20), Vector3(20, 0, 0), Vector3(0, 0, 20)]:
+		t.health = 1000.0
+		t.take_damage(100.0, t.to_global(side))
+		hits.append(1000.0 - t.health)
+	check("frente resiste mais que lado e traseira", hits[0] < hits[1] and hits[1] < hits[2], str(hits))
+	t.health = 1000.0
+
+	# Tiro num canhão antitanque.
+	var g: AtGun = m.guns[1]
+	var spot := Vector3.INF
+	for i in 40:
+		var a := -0.8 + 0.04 * i
+		var p := w.ground(g.global_position.x + sin(a) * 45.0, g.global_position.z + cos(a) * 45.0)
+		if sees(p + Vector3(0, 2.1, 0), g.center()) and sees(p + Vector3(0, 3.2, 0), g.center()):
+			spot = p
+			break
+	check("há de onde atirar no canhão", spot != Vector3.INF)
+	t.global_position = spot
+	t.rotation.y = 0.0
+	t.reset_physics_interpolation()
+	player.third_person = false
+	await wait(0.2)
+	aim_from_hatch(g.center())
+	await wait(3.0)
+	aim_from_hatch(g.center())
+	await wait(0.4)
+	await shot("34_mirando_canhao")
+	press("aim")
+	await wait(0.5)
+	aim_from_hatch(g.center())
+	await wait(0.4)
+	await shot("35_luneta")
+	press("fire")
+	await wait(0.08)
+	release("fire")
+	await shot("36_disparo")
+	release("aim")
+	check("canhão recarrega", t.reload_left > 1.5)
+	await wait(1.0)
+	await shot("37_canhao_destruido")
+	check("um tiro destrói o canhão antitanque", not g.alive and m.guns.size() == 5, "vida=%.0f" % g.health)
+
+	# Nenhuma rota de tanque pode atravessar caixas, barreiras ou destroços.
+	var blocked := 0
+	for i in m.guns.size():
+		var path := w.tank_path(w.ground(0, 120), m.guns[i].global_position)
+		for k in path.size() - 1:
+			var q := PhysicsRayQueryParameters3D.create(path[k] + Vector3(0, 0.7, 0), path[k + 1] + Vector3(0, 0.7, 0), Game.LAYER_SOLID)
+			blocked += 0 if player.get_world_3d().direct_space_state.intersect_ray(q).is_empty() else 1
+	check("rotas dos tanques desviam de obstáculos", blocked == 0, "%d trechos bloqueados" % blocked)
+
+	# Um tiro nos sacos de areia também acaba com o canhão atrás deles.
+	var behind: AtGun = m.guns[0]
+	Blast.at(behind.global_position + Vector3(0, 0.6, 4.2), 5.0, 150.0, null, 0.25)
+	check("explosão nos sacos de areia destrói o canhão", not behind.alive, "vida=%.0f" % behind.health)
+
+	# Metralhadora na infantaria.
+	var e: Enemy = main.enemies[8]
+	for i in 24:
+		var p := t.global_position + Vector3(0, 0, 22).rotated(Vector3.UP, i * TAU / 24.0)
+		e.global_position = w.ground(p.x, p.z)
+		if sees(player.eyes(), e.global_position + Vector3(0, 0.5, 0)):
+			break
+	await wait(0.1)
+	aim_from_hatch(e.global_position + Vector3(0, 1.1, 0))
+	await wait(3.2)
+	aim_from_hatch(e.global_position + Vector3(0, 1.1, 0))
+	press("machine_gun")
+	await wait(0.5)
+	await shot("38_metralhadora")
+	await wait(3.0)
+	release("machine_gun")
+	check("metralhadora mata soldado", not e.is_alive())
+	check("metralhadora superaquece", t.overheated or t.heat > 0.6, "calor=%.2f" % t.heat)
+	# Atropelamento
+	var victim: Enemy = main.enemies[3]
+	victim.global_position = w.ground(t.global_position.x, t.global_position.z - 9.0)
+	player.yaw = t.rotation.y
+	await wait(0.1)
+	press("move_forward")
+	await wait(2.0)
+	release("move_forward")
+	check("atropela soldado", not victim.is_alive())
+	await wait(1.5)
+	await tap("interact")
+	await wait(0.4)
+	check("sai do tanque", player.vehicle == null and player.weapon.visible and player.is_on_floor(),
+		"a %.1f m do tanque" % player.global_position.distance_to(t.global_position))
+	await shot("39_fora_do_tanque")
+	# Vazio e destruído: vem outro.
+	t.health = 1.0
+	t.take_damage(50.0, t.global_position + Vector3(0, 0, -30))
+	await wait(3.5)
+	check("tanque reserva na base", m.player_tank != t and m.player_tank.alive and player.alive)
+
+
+func sees(from: Vector3, to: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(from, to, Game.LAYER_WORLD)
+	return player.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## Aponta a câmera do tanque, que fica na escotilha.
+func aim_from_hatch(target: Vector3) -> void:
+	var to := target - player.camera.global_position
+	player.yaw = atan2(-to.x, -to.z)
+	player.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+
+
+func _plains() -> void:
+	var m: PlainsMission = main.mission
+	var w: PlainsWorld = main.world
+	check("seis canhões, dois blindados e o posto", m.guns.size() == 6 and m.tanks.size() == 2 and m.bunker.alive)
+	await wait(0.2)
+	# Parte do campo ao sul, entre 30 e 110 m, que cada canhão enxerga.
+	var worst := 1.0
+	var fields: Array[String] = []
+	for g in m.guns:
+		var seen := 0
+		for i in 13:
+			for k in 9:
+				var a := -1.2 + 0.2 * i
+				var p := w.ground(g.global_position.x + sin(a) * (30.0 + k * 10.0), g.global_position.z + cos(a) * (30.0 + k * 10.0), 1.8)
+				seen += 1 if sees(g.turret.global_position + Vector3(0, 0.9, 0), p) else 0
+		fields.append("%d%%" % (seen * 100 / 117))
+		worst = minf(worst, seen / 117.0)
+	check("canhões dominam o campo, mas deixam cobertura", worst > 0.25 and worst < 0.9, ", ".join(fields))
+	var over := Camera3D.new()
+	main.add_child(over)
+	over.far = 600.0
+	over.look_at_from_position(Vector3(70, 60, 130), Vector3(0, 0, -10))
+	over.make_current()
+	freeze(true)
+	freeze_armor(true)
+	await wait(0.3)
+	await shot("40_planicie_aerea")
+	over.look_at_from_position(w.ground(-24, 14, 5), w.ground(-31, -8, 1))
+	await wait(0.2)
+	await shot("41_ninho_de_canhao")
+	over.look_at_from_position(w.ground(PlainsWorld.HQ.x - 16, PlainsWorld.HQ.y + 34, 7), w.ground(PlainsWorld.HQ.x, PlainsWorld.HQ.y, 2))
+	await wait(0.2)
+	await shot("42_posto_de_comando")
+	player.camera.make_current()
+	over.queue_free()
+	player.enter(m.player_tank)
+	await wait(0.2)
+	for g in m.guns.duplicate():
+		g.take_damage(999.0, player.global_position)
+	check("contra-ataque começa", m.step == PlainsMission.Step.COUNTER)
+	for i in 115:
+		await wait(0.2)
+		freeze_armor(true)
+	check("cinco blindados em campo", m.tanks.size() == 5, str(m.tanks.size()))
+	for t in m.tanks.duplicate():
+		t.take_damage(9999.0, player.global_position)
+	check("caminho livre para o posto", m.step == PlainsMission.Step.HQ)
+	m.bunker.take_damage(9999.0, player.global_position)
+	await wait(1.0)
+	check("missão espera o posto desabar", m.step == PlainsMission.Step.DONE and not main.finished)
+	await wait(4.0)
+	check("vitória", main.finished and get_tree().paused)
+	await shot("43_vitoria_planicie")
+	main.hud.show_title()
+	await wait(0.1)
+	await shot("44_lista_de_missoes")
+
+	# Tanque destruído com o jogador dentro é derrota.
+	await _load_main()
+	m = main.mission
+	freeze(true)
+	freeze_armor(true)
+	player.enter(m.player_tank)
+	await wait(0.2)
+	m.player_tank.take_damage(5000.0, player.global_position + Vector3(0, 0, -30))
+	check("morre com o tanque", not player.alive)
+	await wait(1.0)
+	await shot("45_tanque_perdido")
+	await get_tree().create_timer(2.0, true).timeout
+	check("derrota", main.finished and get_tree().paused)
+
+
+## Coloca o helicóptero voando num ponto, virado para um alvo.
+func fly_at(c: Chopper, pos: Vector3, target: Vector3) -> void:
+	c.global_position = pos
+	c.velocity = Vector3.ZERO
+	c.landed = false
+	var to := target - pos
+	c.rotation.y = atan2(-to.x, -to.z)
+	c.reset_physics_interpolation()
+	player.yaw = c.rotation.y
+	player.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+
+
+## Ponto no ar de onde se enxerga o alvo, a uma certa distância e altura.
+func vantage(target: Vector3, dist: float, up: float, ignore: Armor = null) -> Vector3:
+	for i in 40:
+		var a := PI / 2.0 + (i / 2) * 0.16 * (1.0 if i % 2 == 0 else -1.0)
+		var p := target + Vector3(cos(a) * dist, up, sin(a) * dist)
+		var skip: Array[RID] = []
+		if ignore:
+			skip.append(ignore.get_rid())
+		var q := PhysicsRayQueryParameters3D.create(p, target, Game.LAYER_SIGHT, skip)
+		if player.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			return p
+	check("há de onde ver o alvo", false, str(target))
+	return target + Vector3(0, up, dist)
+
+
+func _jungle_views() -> void:
+	freeze(true)
+	freeze_armor(true)
+	var w: JungleWorld = main.world
+	var over := Camera3D.new()
+	main.add_child(over)
+	over.far = 900.0
+	over.make_current()
+	await wait(0.3)
+	var views := {
+		"50_selva_aerea": [Vector3(-60, 95, 235), Vector3(0, 0, 0)],
+		"51_selva_base": [w.ground(0, 214, 12), w.ground(-22, 178, 1)],
+		"52_radar": [w.ground(140, 6, 9), w.ground(112, -30, 6)],
+		"53_rio": [Vector3(w.river_x(110), 6, 110), Vector3(w.river_x(40), 0, 40)],
+		"54_equipe": [w.ground(-118, -104, 4), w.ground(-143, -122, 1)],
+	}
+	for file: String in views:
+		over.look_at_from_position(views[file][0], views[file][1])
+		await wait(0.4)
+		await shot(file)
+	player.camera.make_current()
+	over.queue_free()
+
+
+func _chopper() -> void:
+	freeze(true)
+	freeze_armor(true)
+	var w: JungleWorld = main.world
+	var m: JungleMission = main.mission
+	var c := m.chopper
+	await wait(0.4)
+	check("helicóptero pousado na base", c.landed and absf(c.altitude) < 0.3, "altitude=%.2f" % c.altitude)
+	place(c.global_position + Vector3(3.0, 0.2, 0), c.center())
+	await wait(0.4)
+	check("aviso para entrar", player.prompt.contains("helicóptero"), player.prompt)
+	await tap("interact")
+	await wait(0.4)
+	check("jogador no helicóptero", player.vehicle == c and m.step == JungleMission.Step.RADARS)
+	await shot("55_cabine_no_chao")
+	press("move_forward")
+	await wait(1.0)
+	release("move_forward")
+	check("no chão não desliza", c.velocity.length() < 0.1)
+	press("jump")
+	await wait(2.5)
+	release("jump")
+	check("sobe", c.altitude > 18.0, "%.1f m em 2,5 s" % c.altitude)
+	await wait(1.0)
+	var y := c.global_position.y
+	await wait(1.0)
+	check("mantém a altura sozinho", absf(c.global_position.y - y) < 0.3)
+	await tap("interact")
+	check("no ar não sai", player.vehicle == c)
+	await shot("56_cabine_voando")
+	var from := c.global_position
+	press("move_forward")
+	await wait(3.0)
+	check("voa para a frente", from.distance_to(c.global_position) > 55.0, "%.0f m em 3 s" % from.distance_to(c.global_position))
+	press("camera")
+	await wait(0.3)
+	release("camera")
+	await shot("57_helicoptero_externo")
+	release("move_forward")
+	await wait(2.5)
+	check("para sozinho no ar", c.velocity.length() < 0.5, "%.1f m/s" % c.velocity.length())
+	player.yaw = wrapf(player.yaw + 1.6, -PI, PI)
+	await wait(1.6)
+	check("acompanha o olhar", absf(angle_difference(c.rotation.y, player.yaw)) < 0.1)
+	press("camera")
+	await wait(0.1)
+	release("camera")
+
+	# Teto e limite do mapa.
+	press("jump")
+	await wait(6.0)
+	check("teto de voo", c.altitude < Chopper.CEILING + 6.0, "%.0f m" % c.altitude)
+	release("jump")
+	fly_at(c, w.ground(200, 60, 45), w.ground(400, 60, 45))
+	press("move_forward")
+	await wait(4.0)
+	release("move_forward")
+	check("limite do mapa segura o helicóptero", c.global_position.x < w.limit + 2.0, "x=%.0f" % c.global_position.x)
+
+	# Voar baixo de encontro a um morro: sobe sozinho.
+	var worst := INF
+	for path: Array in [[Vector2(-20, 130), Vector2(-112, 44)], [Vector2(20, -60), Vector2(44, -146)]]:
+		var a: Vector2 = path[0]
+		var b: Vector2 = path[1]
+		# Só o terreno: as copas não entram nesta conta.
+		c.collision_mask = 0
+		fly_at(c, w.ground(a.x, a.y, 7), w.ground(b.x, b.y, 7))
+		player.pitch = 0.0
+		press("move_forward")
+		for i in 32:
+			await wait(0.1)
+			worst = minf(worst, c.global_position.y - w.height(c.global_position.x, c.global_position.z))
+		release("move_forward")
+		await wait(0.8)
+	c.collision_mask = Game.LAYER_SIGHT | Game.LAYER_VEHICLE
+	check("não bate em morro voando reto", worst > 1.0, "folga mínima de %.1f m" % worst)
+
+	# Batida
+	c.health = c.max_health
+	fly_at(c, w.ground(-22, 178, 6), w.ground(-22, 100, 6))
+	var wall := Kit.body(w, w.ground(-22, 150))
+	Kit.solid_box(wall, Vector3(30, 40, 2), Vector3(0, 10, 0), World.METAL)
+	press("move_forward")
+	await wait(2.0)
+	release("move_forward")
+	check("bater machuca, mas não mata", c.health < 780.0 and c.health > 400.0 and c.alive, "vida=%.0f" % c.health)
+	wall.queue_free()
+	c.health = c.max_health
+
+	# Armas
+	var r := m.radars[0]
+	fly_at(c, vantage(r.center() + Vector3(0, 2, 0), 85, 14, r) - Vector3(0, 2, 0), r.dish())
+	await wait(0.6)
+	aim_from_hatch(r.dish())
+	await wait(0.4)
+	await shot("58_mirando_radar")
+	press("fire")
+	await wait(1.4)
+	await shot("59_metralhadora")
+	release("fire")
+	check("metralhadora danifica o radar", r.health < r.max_health, "vida=%.0f" % r.health)
+	aim_from_hatch(r.center() + Vector3(0, 2, 0))
+	press("aim")
+	await wait(0.35)
+	await shot("60_foguetes")
+	await wait(0.4)
+	release("aim")
+	check("foguetes gastam e saem em série", c.rockets <= 8, "%d restantes" % c.rockets)
+	await wait(1.2)
+	await shot("61_radar_destruido")
+	check("foguetes destroem o radar", not r.alive and m.radars.size() == 2)
+	await wait(18.0)
+	check("foguetes recarregam", c.rockets == Chopper.ROCKETS, str(c.rockets))
+	var foe: Enemy = main.enemies[0]
+	fly_at(c, vantage(foe.global_position + Vector3(0, 1, 0), 40, 22), foe.global_position)
+	await wait(0.5)
+	aim_from_hatch(foe.global_position + Vector3(0, 1, 0))
+	press("fire")
+	await wait(2.0)
+	release("fire")
+	check("metralhadora mata soldado", not foe.is_alive())
+
+	# Pouso e saída
+	fly_at(c, w.ground(-22, 178, 25), w.ground(-22, 100, 25))
+	var before := c.health
+	press("crouch")
+	await wait(6.0)
+	release("crouch")
+	check("pousa sem dano", c.landed and c.health >= before, "altitude=%.2f" % c.altitude)
+	await tap("interact")
+	await wait(0.4)
+	check("sai do helicóptero", player.vehicle == null and player.is_on_floor() and player.weapon.visible)
+	await shot("62_fora_do_helicoptero")
+
+	# Vazio e destruído: vem outro.
+	c.take_damage(9999.0, c.global_position)
+	await wait(6.0)
+	check("helicóptero reserva na base", m.chopper != c and m.chopper.alive and player.alive)
+
+
+func _missile() -> void:
+	freeze(true)
+	freeze_armor(true)
+	var w: JungleWorld = main.world
+	var m: JungleMission = main.mission
+	var c := m.chopper
+	var brain: SamAI = get_tree().get_nodes_in_group("sam_ai")[0]
+	var sam: Sam = brain.armor
+	player.enter(c)
+	await wait(0.2)
+	# Parado no ar, à vista do radar: trava, dispara e acerta.
+	var spot := vantage(brain.radar.dish(), 110, 14, brain.radar)
+	fly_at(c, spot, brain.radar.dish())
+	brain.set_physics_process(true)
+	var t := 0.0
+	while c.threat != Aircraft.Threat.LOCK and t < 6.0:
+		await wait(0.1)
+		t += 0.1
+	check("aviso de radar travando", c.threat == Aircraft.Threat.LOCK, "em %.1f s" % t)
+	await wait(0.6)
+	await shot("63_radar_travando")
+	while get_tree().get_nodes_in_group("missiles").is_empty() and t < 12.0:
+		await wait(0.1)
+		t += 0.1
+	check("lança o míssil", t < 12.0, "em %.1f s" % t)
+	brain.set_physics_process(false)
+	await wait(1.0)
+	check("aviso de míssil", c.threat == Aircraft.Threat.MISSILE)
+	await shot("64_missil")
+	await wait(4.0)
+	check("parado, o míssil acerta", c.health < 700.0 and c.alive, "vida=%.0f" % c.health)
+
+	# Com iscas, erra.
+	c.health = c.max_health
+	fly_at(c, spot, brain.radar.dish())
+	sam.launch(c)
+	await wait(1.4)
+	await tap("grenade")
+	await wait(0.3)
+	await shot("65_iscas")
+	check("iscas gastam e recarregam", c.flares_left > 6.0)
+	await wait(4.0)
+	check("iscas enganam o míssil", c.health == c.max_health, "vida=%.0f" % c.health)
+
+	# Descer para trás das árvores também o despista.
+	await wait(4.5)
+	fly_at(c, spot, brain.radar.dish())
+	sam.launch(c)
+	await wait(1.3)
+	var ground := w.ground(c.global_position.x, c.global_position.z)
+	c.collision_mask = 0
+	fly_at(c, ground + Vector3(0, 2.0, 0), brain.radar.dish())
+	await wait(6.0)
+	check("esconder-se nas árvores despista o míssil", c.health > 700.0, "vida=%.0f" % c.health)
+	c.collision_mask = Game.LAYER_SIGHT | Game.LAYER_VEHICLE
+
+	# Sem radar, não trava.
+	brain.radar.take_damage(9999.0, c.global_position)
+	sam.reload_left = 0.0
+	fly_at(c, spot, brain.radar.dish())
+	brain.set_physics_process(true)
+	await wait(5.0)
+	check("sem radar os mísseis ficam cegos", brain.lock == 0.0 and get_tree().get_nodes_in_group("missiles").is_empty())
+	brain.set_physics_process(false)
+
+	# Rajada antiaérea contra um alvo parado.
+	c.health = c.max_health
+	var gunner: ArmorAI
+	for a in get_tree().get_nodes_in_group("armor"):
+		if a is Flak and gunner == null:
+			gunner = a.get_children().filter(func(n: Node) -> bool: return n is ArmorAI)[0]
+	fly_at(c, vantage(gunner.armor.global_position + Vector3(0, 1.4, 0), 65, 26, gunner.armor), gunner.armor.global_position)
+	gunner.set_physics_process(true)
+	await wait(2.6)
+	await shot("66_antiaereo")
+	await wait(6.0)
+	check("antiaéreo acerta alvo parado", c.health < c.max_health - 40.0, "vida=%.0f" % c.health)
+
+	# Abatido com o jogador dentro: cai e é derrota.
+	c.take_damage(9999.0, gunner.armor.global_position)
+	check("morre com o helicóptero", not player.alive)
+	await wait(1.2)
+	await shot("67_caindo")
+	await get_tree().create_timer(1.5, true).timeout
+	check("derrota", main.finished and get_tree().paused)
+
+
+func _jungle() -> void:
+	freeze(true)
+	freeze_armor(true)
+	var m: JungleMission = main.mission
+	var w: JungleWorld = main.world
+	var c := m.chopper
+	check("três radares e a equipe", m.radars.size() == 3 and m.team.size() == 4 and main.enemies.size() == 12)
+	var clear := INF
+	for s in JungleWorld.SITES:
+		clear = minf(clear, absf(s.center.x - w.river_x(s.center.y)))
+	check("locais longe do rio", clear > 40.0, "%.0f m" % clear)
+	player.enter(c)
+	await wait(0.2)
+	for r in m.radars.duplicate():
+		r.take_damage(9999.0, player.global_position)
+	check("hora do resgate", m.step == JungleMission.Step.PICKUP)
+	fly_at(c, m.pickup(22), m.pickup(22) + Vector3(0, -4, -20))
+	await calm_wait(0.5)
+	check("emboscada começa", main.enemies.size() == 16, str(main.enemies.size()))
+	await shot("68_resgate_do_alto")
+	press("crouch")
+	await calm_wait(4.0)
+	release("crouch")
+	check("pousado junto da equipe", c.landed)
+	player.yaw = wrapf(c.rotation.y + 1.2, -PI, PI)
+	await calm_wait(0.3)
+	await shot("69_equipe_embarcando")
+	check("embarcam um de cada vez", m.aboard < 4, "%d a bordo" % m.aboard)
+	await calm_wait(8.0)
+	check("equipe a bordo", m.aboard == 4 and m.step == JungleMission.Step.RETURN, str(m.aboard))
+	press("jump")
+	await calm_wait(3.0)
+	release("jump")
+	for i in 35:
+		await calm_wait(0.1)
+		freeze_armor(true)
+	check("interceptador a caminho", m.interceptor != null and m.interceptor.alive)
+	fly_at(m.interceptor, c.global_position + Vector3(6, 3, -38), c.global_position + Vector3(20, 0, 10))
+	fly_at(c, c.global_position, m.interceptor.global_position)
+	await calm_wait(0.3)
+	await shot("70_helicoptero_inimigo")
+	m.interceptor.take_damage(9999.0, c.global_position)
+	await calm_wait(1.0)
+	await shot("71_inimigo_abatido")
+	fly_at(c, m.pad(12), m.pad(12) + Vector3(0, 0, -20))
+	press("crouch")
+	await calm_wait(4.0)
+	release("crouch")
+	check("pousou na base", m.step == JungleMission.Step.DONE)
+	await calm_wait(2.0)
+	await get_tree().create_timer(1.2, true).timeout
+	check("vitória", main.finished and get_tree().paused)
+	await shot("72_vitoria_selva")
+
+	# Perder o helicóptero vazio com a equipe a bordo também é derrota.
+	await _load_main()
+	m = main.mission
+	freeze(true)
+	freeze_armor(true)
+	m.aboard = 2
+	m.chopper.take_damage(9999.0, Vector3.ZERO)
+	await get_tree().create_timer(2.6, true).timeout
+	check("equipe perdida é derrota", main.finished and player.alive)
+	await shot("73_equipe_perdida")
+	main.hud.show_briefing(2)
+	await get_tree().create_timer(0.2, true).timeout
+	await shot("74_instrucoes_selva")
+
+
+## Reinicia pelo mesmo caminho do botão "Jogar de novo".
+func _restart() -> void:
+	main.queue_free()
+	main = null
+	var tree := get_tree()
+	# Sem isto, a troca de cena apagaria o próprio teste.
+	tree.current_scene = null
+	Game.briefing_seen = true
+	tree.change_scene_to_file("res://scenes/main.tscn")
+	await wait(0.5)
+	var first := tree.current_scene
+	while not first.ready_to_play:
+		await tree.process_frame
+	first.player.take_damage(500.0, Vector3.ZERO)
+	await wait(2.4)
+	check("derrota antes de reiniciar", first.finished and tree.paused)
+	first._restart()
+	await wait(0.5)
+	var second := tree.current_scene
+	while not second.ready_to_play:
+		await tree.process_frame
+	await wait(0.5)
+	check("reinicia do zero", not tree.paused and not second.finished and second.player.health == 100.0 and second.enemies.size() == 10)
+	# Escolher outra missão no menu troca o mapa; voltar traz o deserto.
+	var worlds := [DesertWorld, PlainsWorld, JungleWorld]
+	for index: int in [2, 1, 0]:
+		tree.current_scene._choose(index)
+		await wait(0.5)
+		var chosen := tree.current_scene
+		while not chosen.ready_to_play:
+			await tree.process_frame
+		check("menu abre a missão %d" % index, Game.mission == index and is_instance_of(chosen.world, worlds[index]))

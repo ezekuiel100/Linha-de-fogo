@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Roda as partes do teste ao mesmo tempo, sem janela e em tempo acelerado.
+# Uso: GODOT=/caminho/do/godot_console.exe tests/run.sh
+cd "$(dirname "$0")/.." || exit 1
+GODOT="${GODOT:-godot_console}"
+mkdir -p tests/out
+# Sem isto, o Godot importaria as capturas de tela como recursos do jogo.
+touch tests/out/.gdignore
+pids=()
+parts=(movement shooting pistol grenade stealth combat mission tank plains chopper missile jungle restart)
+for p in "${parts[@]}"; do
+	timeout 120 "$GODOT" --headless --fixed-fps 60 --path . res://tests/smoke.tscn -- --test --part=$p > "tests/out/$p.log" 2>&1 &
+	pids+=($!)
+done
+status=0
+for i in "${!parts[@]}"; do
+	wait "${pids[$i]}" || status=1
+	grep -qE "SCRIPT ERROR|FALHA|Parse Error" "tests/out/${parts[$i]}.log" && status=1
+	echo "== ${parts[$i]}"
+	grep -v -e '^Godot Engine' -e '^$' "tests/out/${parts[$i]}.log"
+done
+exit $status

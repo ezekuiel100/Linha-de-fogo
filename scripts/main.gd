@@ -1,0 +1,187 @@
+extends Node3D
+## Partida: monta o mapa, cria os personagens, cuida dos menus e do resultado.
+## Qual mapa e quais objetivos usar vem de mission_list.gd.
+
+var world: World
+var player: Player
+var hud: Hud
+var mission: Mission
+var enemies: Array[Enemy] = []
+var finished := false
+var ready_to_play := false
+
+var _level: Node3D
+var _kills := 0
+var _headshots := 0
+var _wrecks := 0
+var _time := 0.0
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_level = Node3D.new()
+	var level := _level
+	level.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(level)
+	level.add_child(Fx.new())
+	world = MissionList.make_world(Game.mission)
+	level.add_child(world)
+
+	player = Player.new()
+	player.position = world.ground(world.player_spawn.x, world.player_spawn.z, 0.1)
+	level.add_child(player)
+	player.camera.far = world.view_distance
+	for p in world.ammo_points:
+		var crate := Interactable.new(p + Vector3(0, 0.4, 0), 2.2, "pegar munição")
+		crate.blocked = func() -> String: return "Munição completa" if player.weapon.is_full() else ""
+		crate.used.connect(player.weapon.refill)
+		player.interactables.append(crate)
+
+	hud = Hud.new()
+	add_child(hud)
+	hud.bind(player)
+	hud.start_pressed.connect(_start)
+	hud.resume_pressed.connect(_resume)
+	hud.restart_pressed.connect(_restart)
+	hud.title_pressed.connect(_to_title)
+	hud.mission_chosen.connect(_choose)
+	player.died.connect(_finish.bind(false))
+	player.weapon.hit_enemy.connect(func(_killed: bool, head: bool) -> void:
+		if head:
+			_headshots += 1)
+
+	# O mapa de navegação só responde depois que a física sincroniza.
+	var nav_map := get_world_3d().navigation_map
+	while NavigationServer3D.map_get_iteration_id(nav_map) == 0:
+		await get_tree().physics_frame
+	for data in world.enemy_spawns:
+		var e := Enemy.new()
+		e.position = data.pos
+		e.rotation.y = PI # de frente para a entrada
+		e.stationary = data.tower
+		e.route = data.route
+		e.rocket = data.get("rocket", false)
+		add_enemy(e)
+	hud.enemies = enemies
+
+	mission = MissionList.make_mission(Game.mission)
+	mission.main = self
+	mission.completed.connect(_finish.bind(true))
+	mission.failed.connect(_finish.bind(false))
+	level.add_child(mission)
+	ready_to_play = true
+
+	if Game.briefing_seen or Game.testing:
+		_resume()
+	else:
+		get_tree().paused = true
+		Game.capture_mouse(false)
+		if Game.show_title:
+			hud.show_title()
+		else:
+			hud.show_briefing(Game.mission)
+
+
+func add_enemy(e: Enemy) -> void:
+	e.player = player
+	e.died.connect(_on_enemy_died)
+	_level.add_child(e)
+	enemies.append(e)
+
+
+## Blindado, canhão ou construção com vida; `brain` controla os inimigos.
+func add_armor(a: Armor, brain: ArmorAI = null) -> void:
+	_level.add_child(a)
+	if a is Vehicle and a.team == Armor.Team.PLAYER:
+		a.entry = Interactable.new(a.center(), 4.6, a.entry_action)
+		a.entry.needs_sight = false
+		a.entry.used.connect(player.enter.bind(a))
+		player.interactables.append(a.entry)
+	if a.team == Armor.Team.ENEMY:
+		a.destroyed.connect(func(_a: Armor) -> void: _wrecks += 1)
+	if brain:
+		brain.armor = a
+		brain.player = player
+		brain.world = world
+		a.add_child(brain)
+
+
+func _process(delta: float) -> void:
+	if not get_tree().paused and not finished:
+		_time += delta
+
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("pause") and ready_to_play and not finished and Game.briefing_seen:
+		if get_tree().paused:
+			_resume()
+		else:
+			_pause()
+
+
+func _notification(what: int) -> void:
+	# Pausa sozinho ao trocar de janela com Alt+Tab.
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and ready_to_play and not finished \
+			and Game.briefing_seen and not Game.testing and not get_tree().paused:
+		_pause()
+
+
+func _start() -> void:
+	Game.briefing_seen = true
+	_resume()
+	hud.banner(MissionList.ALL[Game.mission].order)
+
+
+func _pause() -> void:
+	get_tree().paused = true
+	Game.capture_mouse(false)
+	hud.show_pause()
+
+
+func _resume() -> void:
+	hud.hide_menu()
+	get_tree().paused = false
+	Game.capture_mouse(true)
+
+
+func _to_title() -> void:
+	Game.show_title = true
+	Game.briefing_seen = false
+	_restart()
+
+
+func _choose(index: int) -> void:
+	Game.show_title = false
+	if index == Game.mission:
+		hud.show_briefing(index)
+		return
+	Game.mission = index
+	_restart()
+
+
+func _restart() -> void:
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+func _on_enemy_died(enemy: Enemy) -> void:
+	enemies.erase(enemy)
+	_kills += 1
+
+
+func _finish(won: bool) -> void:
+	if finished:
+		return
+	finished = true
+	Sfx.play("win" if won else "lose", -4.0, 0.0)
+	await get_tree().create_timer(0.6 if won else 1.8).timeout
+	Game.capture_mouse(false)
+	get_tree().paused = true
+	var info := MissionList.ALL[Game.mission]
+	var stats := "Tempo: %d:%02d" % [int(_time) / 60, int(_time) % 60]
+	if info.has("wrecks"):
+		stats += "     %s: %d" % [info.wrecks, _wrecks]
+	else:
+		stats += "     Abatidos: %d" % _kills
+		stats += "     Veículos e canhões: %d" % _wrecks if _wrecks > 0 else "     Tiros na cabeça: %d" % _headshots
+	hud.show_result(won, info["won" if won else "lost"], stats)

@@ -1,0 +1,65 @@
+class_name MissionList
+## Missões disponíveis: textos dos menus e qual mapa e roteiro cada uma usa.
+
+const ON_FOOT := "W A S D  mover      Shift  correr      Ctrl ou C  agachar      Espaço  pular\nMouse esq.  atirar      Mouse dir.  mirar      R  recarregar      G  granada\n1, 2 ou Q  trocar de arma      E  usar      Esc  pausar"
+const IN_TANK := "W A S D  dirigir      Mouse  mirar      Mouse esq.  canhão      Espaço  metralhadora\nMouse dir.  luneta      V  câmera externa      E  entrar e sair      Esc  pausar"
+
+const IN_CHOPPER := "W A S D  voar      Mouse  apontar      Espaço  subir      Ctrl ou C  descer\nMouse esq.  metralhadora      Mouse dir.  foguetes      G  iscas\nV  câmera externa      E  entrar e sair (pousado)      Esc  pausar"
+
+const IN_JET := "Mouse  apontar o nariz      W  acelerar      S  frear      A D  escorregar para os lados\nMouse esq.  canhão      Mouse dir.  míssil, com o alvo travado      G  iscas\nV  câmera externa      E  entrar e sair (pousado)      Esc  pausar"
+
+const ALL: Array[Dictionary] = [
+	{
+		"title": "Missão 1 · Deserto", "feature": "Infantaria",
+		"text": "Um grupo armado coordena ataques a partir de um acampamento. Exploda a antena de rádio, pegue os documentos na casa do fundo e fuja para a zona de pouso. Não é preciso eliminar todos.",
+		"hint": "Os inimigos ouvem o fuzil de longe. A pistola silenciada permite entrar sem alarde.",
+		"controls": ON_FOOT,
+		"order": "Exploda a antena e pegue os documentos",
+		"won": "Rádio destruído e documentos a salvo.",
+		"lost": "Os documentos continuam nas mãos do inimigo.",
+	},
+	{
+		"title": "Missão 3 · Planície", "feature": "Tanque",
+		"text": "O inimigo montou uma linha de canhões antitanque na planície. Assuma o tanque, destrua os canhões, resista ao contra-ataque e derrube o posto de comando ao norte.",
+		"hint": "A blindagem é forte na frente e fraca atrás. Use as colinas para esconder o casco e recarregar.",
+		"controls": IN_TANK,
+		"order": "Entre no tanque",
+		"won": "A linha inimiga foi rompida.",
+		"lost": "A linha inimiga continua de pé.",
+	},
+	{
+		"title": "Missão 4 · Selva", "feature": "Helicóptero",
+		"text": "Uma equipe nossa está cercada na selva, e três radares impedem o resgate. Assuma o helicóptero, destrua os radares, pouse para embarcar a equipe e volte para a base.",
+		"hint": "Os radares guiam os mísseis: voe baixo, atrás das árvores e dos morros, e solte iscas quando o alarme acelerar.",
+		"controls": IN_CHOPPER,
+		"order": "Entre no helicóptero",
+		"won": "Radares destruídos e equipe a salvo.",
+		"lost": "A equipe continua cercada na selva.",
+	},
+	{
+		"title": "Missão 5 · Mar", "feature": "Caça",
+		"text": "O inimigo localizou o nosso porta-aviões. Decole, derrube os bombardeiros antes que eles o alcancem, afunde o navio que comanda o ataque e pouse de volta no convés.",
+		"hint": "Os bombardeiros são a prioridade: os caças só querem distrair você. Mantenha o alvo perto da mira para travar os mísseis.",
+		"controls": IN_JET,
+		"order": "Entre no caça",
+		"won": "O porta-aviões está a salvo.",
+		"lost": "O ataque ao porta-aviões continua.",
+		"wrecks": "Aeronaves e navios",
+	},
+]
+
+
+static func make_world(index: int) -> World:
+	match index:
+		0: return DesertWorld.new()
+		1: return PlainsWorld.new()
+		2: return JungleWorld.new()
+	return SeaWorld.new()
+
+
+static func make_mission(index: int) -> Mission:
+	match index:
+		0: return DesertMission.new()
+		1: return PlainsMission.new()
+		2: return JungleMission.new()
+	return SeaMission.new()

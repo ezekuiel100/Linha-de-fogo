@@ -1,0 +1,213 @@
+# Linha de Fogo
+
+Jogo de guerra em primeira pessoa para PC, com visual low poly e missões curtas em cenários diferentes. O nome é provisório.
+
+**Situação atual:** etapa 3 (veículos) em andamento. O tanque e o helicóptero estão prontos, com as primeiras versões das missões da planície e da selva. Falta o caça. As etapas 1 e 2 e os dois veículos aguardam a avaliação de quem joga.
+
+## Como jogar
+
+Dê dois cliques em `Jogar.bat`. É preciso ter o Godot 4.8 instalado:
+
+```
+winget install GodotEngine.GodotEngine
+```
+
+| Tecla | Ação |
+|---|---|
+| W A S D | Mover |
+| Shift | Correr |
+| Ctrl ou C | Agachar |
+| Espaço | Pular |
+| Mouse esquerdo | Atirar |
+| Mouse direito | Mirar |
+| R | Recarregar |
+| 1, 2, Q ou roda do mouse | Trocar de arma |
+| G | Granada |
+| E | Usar: munição, explosivo, documentos, embarque |
+| Esc | Pausar e ajustar a sensibilidade |
+| F11 | Alternar tela cheia |
+
+No tanque:
+
+| Tecla | Ação |
+|---|---|
+| W A S D | Dirigir: W anda para o lado que você está olhando, S recua, A e D viram |
+| Mouse | Mirar (a torre leva um tempo para acompanhar) |
+| Mouse esquerdo | Canhão |
+| Mouse direito | Luneta |
+| Espaço | Metralhadora (esquenta e trava se abusar) |
+| V | Alternar entre escotilha e câmera externa |
+| E | Entrar e sair |
+
+No helicóptero:
+
+| Tecla | Ação |
+|---|---|
+| W A S D | Voar para a frente, para trás e para os lados |
+| Mouse | Apontar: o nariz acompanha o olhar |
+| Espaço | Subir |
+| Ctrl ou C | Descer e pousar |
+| Mouse esquerdo | Metralhadora |
+| Mouse direito | Foguetes (recarregam sozinhos) |
+| G | Iscas contra mísseis (recarregam em 8 s) |
+| V | Alternar entre cabine e câmera externa |
+| E | Entrar e sair, com o helicóptero pousado |
+
+## O jogo
+
+Você é membro de uma força especial que combate uma organização terrorista fictícia. O porta-aviões é a base: nele você treina, escolhe o equipamento e parte para as missões.
+
+**Ciclo:** porta-aviões → briefing → missão → recompensa → nova missão ou equipamento
+
+### Decisões tomadas
+
+- **Um jogador.** Multiplayer fica fora da primeira versão, porque complica quase todos os sistemas.
+- **Primeira pessoa**, com foco em ação e não em simulação.
+- **Low poly**, com mapas médios e missões curtas.
+- **Godot 4**, com o código em GDScript.
+
+### Missão 1: deserto
+
+1. Exploda a antena de rádio e pegue os documentos na casa do fundo, em qualquer ordem. A explosão atrai reforços.
+2. Fuja para a zona de pouso, a oeste, e solte a fumaça.
+3. Resista até o helicóptero pousar e embarque.
+
+Não é preciso eliminar todos. O fuzil é ouvido a 65 m, e a pistola silenciada, a 9 m. Um arco amarelo em volta da mira avisa que alguém está começando a notar você.
+
+### Missão 3: planície (primeira versão)
+
+1. Entre no tanque e destrua os seis canhões antitanque.
+2. Vença o contra-ataque dos blindados.
+3. Destrua o posto de comando, ao norte.
+
+A blindagem é forte na frente e fraca atrás, e se repara sozinha depois de 6 s sem levar tiro. O tanque derruba árvores, cercas e sacos de areia, e colinas e destroços servem de cobertura. Os soldados com lança-foguete são a ameaça da infantaria.
+
+### Missão 4: selva (primeira versão)
+
+1. Entre no helicóptero e destrua os três radares, em qualquer ordem.
+2. Pouse junto da fumaça verde, a noroeste, e espere os quatro soldados embarcarem.
+3. Volte e pouse na base. Um helicóptero inimigo tenta impedir.
+
+Solto, o helicóptero para no ar e mantém a altura, e sobe sozinho diante de morros, mas não desvia de árvores. Os radares guiam os mísseis do local: sem radar, os lançadores ficam cegos. Contra um míssil, solte iscas ou desça para trás das árvores. A fuselagem se repara depois de 6 s sem levar dano.
+
+## Missões da versão 1.0
+
+| # | Local | Missão | Destaque |
+|---|---|---|---|
+| 0 | Porta-aviões | Treino | Tiro e veículos |
+| 1 | Deserto | Invadir um acampamento | Infantaria |
+| 2 | Cidade | Resgatar reféns | Combate urbano |
+| 3 | Planície | Romper a linha inimiga | Tanque |
+| 4 | Selva | Destruir radares e extrair a equipe | Helicóptero |
+| 5 | Mar | Defender o porta-aviões | Caça |
+| 6 | Montanha | Atacar o quartel-general | Tudo combinado |
+
+## Etapas
+
+Regra: só avançamos quando a etapa atual estiver divertida.
+
+### 1. Protótipo (feito, falta avaliar)
+
+- [x] Andar, correr, pular e agachar
+- [x] Fuzil com mira, recuo e recarga
+- [x] Inimigos que patrulham, investigam barulhos e combatem
+- [x] Mapa de teste no deserto
+- [x] Vida, munição, vitória, derrota e menus
+- [ ] Jogar e ajustar tiro, dificuldade e inimigos
+
+### 2. Missão do deserto completa (feito, falta avaliar)
+
+- [x] Objetivos variados: sabotar o rádio e pegar documentos
+- [x] Fuga até um ponto de extração, com reforços e helicóptero
+- [x] Granadas
+- [x] Segunda arma: pistola silenciada
+- [ ] Jogar e ajustar ritmo, reforços e furtividade
+
+### 3. Veículos
+
+- [x] Tanque: direção, torre, canhão, metralhadora e blindados inimigos
+- [ ] Jogar e ajustar o tanque
+- [x] Helicóptero: voo, metralhadora, foguetes, iscas, defesa antiaérea e piloto inimigo
+- [ ] Jogar e ajustar o helicóptero
+- [ ] Caça
+
+### 4. Porta-aviões e treino
+
+- [ ] Base com briefing e escolha de equipamento
+- [ ] Área de treino de tiro e veículos
+
+### 5. Demais missões
+
+- [ ] Planície (primeira versão feita junto com o tanque)
+- [ ] Selva (primeira versão feita junto com o helicóptero)
+- [ ] Cidade, mar e montanha
+- [ ] História e progressão
+
+### 6. Finalização
+
+- [ ] Sons definitivos (os atuais são gerados por código)
+- [ ] Desempenho e níveis de dificuldade
+- [ ] Gerar um `.exe` que dispense o Godot
+- [ ] Publicação
+
+## Para quem for mexer no projeto
+
+Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interface são montados por código, então a cena principal aparece quase vazia no editor.
+
+| Arquivo | Função |
+|---|---|
+| `scripts/main.gd` | Monta a partida, cuida dos menus e do resultado |
+| `scripts/mission_list.gd` | Lista de missões e textos dos menus |
+| `scripts/mission.gd` | Base das missões |
+| `scripts/desert_mission.gd`, `plains_mission.gd` e `jungle_mission.gd` | Objetivos de cada missão |
+| `scripts/world.gd` | Base dos mapas: céu, terreno, navegação e construções |
+| `scripts/desert_world.gd`, `plains_world.gd` e `jungle_world.gd` | Cada mapa e a posição dos inimigos |
+| `scripts/player.gd` | Movimento, câmera, vida e uso dos veículos |
+| `scripts/weapon.gd` | Tiro, recarga, troca de arma e arremesso de granada |
+| `scripts/gun.gd` | Características e modelo de cada arma |
+| `scripts/grenade.gd` e `blast.gd` | Granada e dano de explosão |
+| `scripts/interactable.gd` | O que se usa com a tecla E |
+| `scripts/airframe.gd` | Modelo de helicóptero, comum a todos |
+| `scripts/helicopter.gd` | Helicóptero de resgate do deserto |
+| `scripts/armor.gd` | Base de veículos, canhões e construções: torre, tiro e dano |
+| `scripts/vehicle.gd` | Base do que se dirige: entrada, metralhadora, reparo e visão |
+| `scripts/tank.gd`, `at_gun.gd` e `bunker.gd` | Tanque, canhão antitanque e posto de comando |
+| `scripts/chopper.gd` | Helicóptero de combate: voo, foguetes, iscas e queda |
+| `scripts/radar.gd`, `sam.gd` e `flak.gd` | Radar, lançador de mísseis e canhão antiaéreo |
+| `scripts/missile.gd` | Míssil guiado |
+| `scripts/armor_ai.gd` | Comportamento dos blindados e canhões inimigos |
+| `scripts/sam_ai.gd` e `chopper_ai.gd` | Operador dos mísseis e piloto inimigo |
+| `scripts/shell.gd` | Projéteis de canhão, foguetes e balas antiaéreas |
+| `scripts/crushable.gd` | O que o tanque derruba |
+| `scripts/enemy.gd` | Comportamento dos inimigos |
+| `scripts/ally.gd` | Soldados da equipe resgatada |
+| `scripts/soldier_body.gd` | Modelo de soldado, comum a inimigos e aliados |
+| `scripts/hud.gd` | Interface e menus |
+| `scripts/game.gd` | Teclas e preferências |
+| `scripts/kit.gd` | Peças low poly usadas no cenário |
+| `scripts/fx.gd` | Efeitos visuais: tiros, explosões e fumaça |
+| `scripts/sfx.gd` | Sons |
+
+Para mudar a dificuldade, ajuste no início de `scripts/enemy.gd`: `DAMAGE` (dano por tiro), `SPREAD` (quanto maior, pior a mira) e `MAX_SHOOTERS` (quantos atiram ao mesmo tempo). O tamanho dos reforços está nas chamadas de `_send_wave` em `scripts/desert_mission.gd`.
+
+Na planície, ajuste em `scripts/armor_ai.gd` o `VOLLEY_GAP` (intervalo entre tiros inimigos) e o `error_rate` (quanto maior, pior a mira). A vida e o dano dos tanques estão em `scripts/plains_mission.gd`.
+
+Na selva, o dano das balas antiaéreas (`shell_damage`) está em `scripts/flak.gd`, o dos mísseis em `scripts/sam.gd`, e a vida dos helicópteros em `scripts/jungle_mission.gd`. A mira dos antiaéreos fica em `_build_defences`, no mesmo arquivo.
+
+### Testes
+
+No Git Bash, dentro da pasta do projeto:
+
+```
+GODOT=/caminho/do/Godot_console.exe tests/run.sh
+```
+
+Os testes rodam sem abrir janela e gravam os registros em `tests/out`.
+
+Para medir a dificuldade, um robô joga a missão inteira várias vezes. Os números são o total de partidas e o erro de mira. No deserto, 0.022 é um jogador médio e 0.04 um ruim; no tanque, 0.012 e 0.025; no helicóptero, 0.015 e 0.03:
+
+```
+GODOT=/caminho/do/Godot_console.exe tests/bot.sh 12 0.022
+GODOT=/caminho/do/Godot_console.exe tests/bot.sh 7 0.012 tank_bot
+GODOT=/caminho/do/Godot_console.exe tests/bot.sh 7 0.015 chopper_bot
+```

@@ -1,0 +1,542 @@
+class_name Hud
+extends CanvasLayer
+## Interface: mira, vida, munição, avisos e menus.
+
+signal start_pressed
+signal resume_pressed
+signal restart_pressed
+signal title_pressed
+signal mission_chosen(index: int)
+
+const INK := Color(0.96, 0.93, 0.85)
+const ACCENT := Color(0.95, 0.65, 0.2)
+const DANGER := Color(0.9, 0.2, 0.15)
+
+var player: Player
+var enemies: Array[Enemy] = []
+## Setas de objetivo no mundo: {pos, text}
+var markers: Array[Dictionary] = []
+## O que a missão manda proteger: a vida aparece no alto da tela.
+var ward: Armor
+var ward_name := ""
+
+var _canvas: Control
+var _menu: Control
+var _box: VBoxContainer
+var _ammo: Label
+var _reserve: Label
+var _prompt: Label
+var _banner: Label
+var _banner_tween: Tween
+var _goal_title := ""
+var _goals: Array[Dictionary] = []
+var _hit_t := 0.0
+var _hit_kill := false
+var _hurt := 0.0
+var _hits_from: Array[Dictionary] = []
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_canvas = Control.new()
+	_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_canvas.draw.connect(_draw_hud)
+	add_child(_canvas)
+
+	_ammo = _label(56, Vector2(1, 1), Vector2(-250, -112), HORIZONTAL_ALIGNMENT_RIGHT, 120)
+	_reserve = _label(26, Vector2(1, 1), Vector2(-120, -82), HORIZONTAL_ALIGNMENT_LEFT, 90)
+	_prompt = _label(24, Vector2(0.5, 0.5), Vector2(-250, 110), HORIZONTAL_ALIGNMENT_CENTER, 500)
+	_banner = _label(34, Vector2(0.5, 0.0), Vector2(-450, 130), HORIZONTAL_ALIGNMENT_CENTER, 900)
+	_banner.modulate.a = 0.0
+
+	_menu = ColorRect.new()
+	_menu.color = Color(0.07, 0.055, 0.04, 0.82)
+	_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu.visible = false
+	add_child(_menu)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu.add_child(center)
+	_box = VBoxContainer.new()
+	_box.custom_minimum_size.x = 560
+	_box.add_theme_constant_override("separation", 14)
+	center.add_child(_box)
+
+
+func bind(p: Player) -> void:
+	player = p
+	player.damaged.connect(func(from: Vector3) -> void:
+		_hurt = 1.0
+		_hits_from.append({"pos": from, "t": 1.4}))
+	player.weapon.hit_enemy.connect(func(killed: bool, _head: bool) -> void:
+		_hit_t = 0.3 if killed else 0.16
+		_hit_kill = killed)
+
+
+## Cada objetivo: {text, done}
+func set_objectives(title: String, goals: Array[Dictionary]) -> void:
+	_goal_title = title
+	_goals = goals
+
+
+func banner(text: String) -> void:
+	_banner.text = text
+	if _banner_tween:
+		_banner_tween.kill()
+	_banner_tween = _banner.create_tween()
+	_banner_tween.tween_property(_banner, "modulate:a", 1.0, 0.2)
+	_banner_tween.tween_interval(3.2)
+	_banner_tween.tween_property(_banner, "modulate:a", 0.0, 0.6)
+
+
+func hide_menu() -> void:
+	_canvas.visible = true
+	_menu.visible = false
+
+
+func show_title() -> void:
+	_open("LINHA DE FOGO", "Escolha a missão")
+	for i in MissionList.ALL.size():
+		var m := MissionList.ALL[i]
+		_button("%s  —  %s" % [m.title, m.feature], mission_chosen.emit.bind(i))
+	_sensitivity()
+	_button("Sair", get_tree().quit)
+
+
+func show_briefing(index: int) -> void:
+	var m := MissionList.ALL[index]
+	_open("LINHA DE FOGO", m.title)
+	_text(m.text, 20)
+	_text(m.hint, 20, ACCENT)
+	_text(m.controls, 18, INK.darkened(0.2))
+	_button("COMEÇAR MISSÃO", start_pressed.emit)
+	_button("Voltar", show_title)
+
+
+func show_pause() -> void:
+	_open("PAUSADO", "")
+	_text(MissionList.ALL[Game.mission].controls, 18, INK.darkened(0.2))
+	_button("Continuar", resume_pressed.emit)
+	_button("Reiniciar missão", restart_pressed.emit)
+	_button("Escolher outra missão", title_pressed.emit)
+	_sensitivity()
+	_button("Sair do jogo", get_tree().quit)
+
+
+func show_result(won: bool, summary: String, stats: String) -> void:
+	_open("MISSÃO CUMPRIDA" if won else ("MISSÃO FRACASSADA" if player.alive else "VOCÊ FOI ABATIDO"), summary)
+	_text(stats, 22)
+	_button("Jogar de novo" if won else "Tentar de novo", restart_pressed.emit)
+	_button("Escolher outra missão", title_pressed.emit)
+	_button("Sair do jogo", get_tree().quit)
+
+
+func _process(delta: float) -> void:
+	if player == null:
+		return
+	if not get_tree().paused:
+		_hit_t = maxf(_hit_t - delta, 0.0)
+		_hurt = maxf(_hurt - delta * 1.6, 0.0)
+		for h in _hits_from:
+			h.t -= delta
+		_hits_from = _hits_from.filter(func(h: Dictionary) -> bool: return h.t > 0.0)
+	var w := player.weapon
+	_ammo.visible = player.seat == null and player.vehicle == null
+	_reserve.visible = _ammo.visible
+	_ammo.text = str(w.ammo)
+	_ammo.modulate = DANGER if w.ammo <= w.gun.mag_size / 5 else Color.WHITE
+	_reserve.text = "/ %d" % w.reserve
+	_prompt.text = "Recarregando..." if w.reloading and not player.vehicle else player.prompt
+	if not player.vehicle and not w.reloading and w.ammo == 0 and w.reserve == 0:
+		_prompt.text = "Sem munição: procure uma caixa verde"
+	_canvas.queue_redraw()
+
+
+func _draw_hud() -> void:
+	if player == null or _menu.visible or player.seat:
+		return
+	var size := _canvas.size
+	var c := size / 2.0
+
+	# Dano: bordas vermelhas, mais fortes com pouca vida
+	var low := clampf(1.0 - player.health / 45.0, 0.0, 1.0)
+	var strength := clampf(_hurt * 0.4 + low * 0.45, 0.0, 0.7)
+	if strength > 0.01:
+		var edge := size.y * 0.24
+		var on := Color(0.6, 0.02, 0.0, strength)
+		var off := Color(0.6, 0.02, 0.0, 0.0)
+		var tl := Vector2.ZERO
+		var tr := Vector2(size.x, 0)
+		var bl := Vector2(0, size.y)
+		var cols := PackedColorArray([on, on, off, off])
+		var itl := Vector2(edge, edge)
+		var itr := Vector2(size.x - edge, edge)
+		var ibl := Vector2(edge, size.y - edge)
+		var ibr := size - Vector2(edge, edge)
+		_canvas.draw_polygon(PackedVector2Array([tl, tr, itr, itl]), cols)
+		_canvas.draw_polygon(PackedVector2Array([bl, size, ibr, ibl]), cols)
+		_canvas.draw_polygon(PackedVector2Array([tl, bl, ibl, itl]), cols)
+		_canvas.draw_polygon(PackedVector2Array([tr, size, ibr, itr]), cols)
+
+	# De onde veio o tiro
+	for h in _hits_from:
+		var to: Vector3 = h.pos - player.global_position
+		var angle := atan2(to.x, -to.z) + player.yaw - PI / 2.0
+		_canvas.draw_arc(c, 120.0, angle - 0.28, angle + 0.28, 12, Color(DANGER, clampf(h.t, 0.0, 1.0)), 7.0, true)
+
+	# Quem está começando a notar o jogador: o arco cresce até virar combate.
+	for e in enemies:
+		if e.state == Enemy.State.COMBAT or e.awareness < 0.08 or not e.sees_player():
+			continue
+		var to := e.global_position - player.global_position
+		var angle := atan2(to.x, -to.z) + player.yaw - PI / 2.0
+		var half := 0.05 + 0.2 * e.awareness
+		_canvas.draw_arc(c, 160.0, angle - half, angle + half, 12, Color(1.0, 0.85, 0.3, 0.35 + e.awareness * 0.6), 5.0, true)
+
+	var w := player.weapon
+	if player.vehicle:
+		if player.alive:
+			if player.vehicle is Chopper:
+				_draw_chopper_sight(player.vehicle)
+			elif player.vehicle is Jet:
+				_draw_jet_sight(player.vehicle)
+			else:
+				_draw_tank_sight(player.vehicle)
+	# Mira
+	elif w.aim_amount < 0.6 and player.alive and not player.sprinting:
+		var px_per_rad := size.y / (2.0 * tan(deg_to_rad(player.camera.fov / 2.0)))
+		var gap := 4.0 + w.spread * px_per_rad
+		for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			_canvas.draw_line(c + d * gap, c + d * (gap + 10.0), Color(0, 0, 0, 0.5), 4.0)
+			_canvas.draw_line(c + d * gap, c + d * (gap + 10.0), INK, 2.0)
+	if _hit_t > 0.0:
+		var color := DANGER if _hit_kill else Color.WHITE
+		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			_canvas.draw_line(c + d * 9.0, c + d * 18.0, color, 3.0)
+
+	# Vida
+	var bar := Rect2(38, size.y - 62, 260, 14)
+	_canvas.draw_rect(bar.grow(3), Color(0, 0, 0, 0.45))
+	var ratio := player.health / Player.MAX_HEALTH
+	if player.vehicle:
+		ratio = player.vehicle.health / player.vehicle.max_health
+	_canvas.draw_rect(Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)), DANGER if ratio < 0.35 else INK)
+	_string(bar.position - Vector2(0, 12), player.vehicle.hull_name if player.vehicle else "VIDA", 16)
+
+	if player.vehicle is Chopper:
+		_draw_chopper_panel(player.vehicle)
+	elif player.vehicle is Jet:
+		_draw_jet_panel(player.vehicle)
+	elif player.vehicle:
+		_draw_tank_panel(player.vehicle)
+	else:
+		_draw_infantry_panel(w)
+
+	if ward:
+		var full := Rect2(size.x / 2.0 - 190.0, 58, 380, 12)
+		var left := ward.health / ward.max_health
+		_string(Vector2(size.x / 2.0 - 190.0, 46), ward_name, 16, INK, HORIZONTAL_ALIGNMENT_CENTER, 380)
+		_bar(full, left, DANGER if left < 0.35 else ACCENT)
+
+	# Objetivos
+	_string(Vector2(38, 48), _goal_title, 16, ACCENT)
+	for i in _goals.size():
+		var y := 80.0 + i * 32.0
+		var done: bool = _goals[i].done
+		var check := Rect2(38, y - 15, 16, 16)
+		_canvas.draw_rect(check, Color(0, 0, 0, 0.45))
+		if done:
+			_canvas.draw_rect(check.grow(-3), ACCENT)
+		_canvas.draw_rect(check, INK, false, 2.0)
+		_string(Vector2(66, y), _goals[i].text, 21, Color(INK, 0.55) if done else INK)
+	for m in markers:
+		_draw_marker(m.pos, m.text)
+
+	# Ação em andamento
+	if player.use_progress > 0.0:
+		var at := c + Vector2(0, 80)
+		_canvas.draw_arc(at, 20.0, 0.0, TAU, 32, Color(0, 0, 0, 0.5), 8.0, true)
+		_canvas.draw_arc(at, 20.0, -PI / 2.0, -PI / 2.0 + TAU * player.use_progress, 32, ACCENT, 5.0, true)
+
+
+## Arma e granadas
+func _draw_infantry_panel(w: Weapon) -> void:
+	var size := _canvas.size
+	_string(Vector2(size.x - 460, size.y - 106), w.gun.title, 16, INK, HORIZONTAL_ALIGNMENT_RIGHT, 424)
+	for i in Weapon.MAX_GRENADES:
+		var at := Vector2(size.x - 48 - i * 24, size.y - 34)
+		_canvas.draw_circle(at, 8.5, Color(0, 0, 0, 0.5))
+		if i < w.grenades:
+			_canvas.draw_circle(at, 6.0, ACCENT)
+	_string(Vector2(size.x - 260, size.y - 28), "GRANADAS", 16, INK, HORIZONTAL_ALIGNMENT_RIGHT, 140)
+
+
+## A cruz é para onde o jogador olha; o círculo é para onde o cano aponta agora.
+func _draw_tank_sight(tank: Tank) -> void:
+	var c := _canvas.size / 2.0
+	for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		_canvas.draw_line(c + d * 5.0, c + d * 14.0, Color(0, 0, 0, 0.5), 4.0)
+		_canvas.draw_line(c + d * 5.0, c + d * 14.0, INK, 2.0)
+	var cam := player.camera
+	if not cam.is_position_behind(tank.gun_hit):
+		var at := cam.unproject_position(tank.gun_hit)
+		var loaded := tank.reload_left <= 0.0
+		_canvas.draw_arc(at, 22.0, 0.0, TAU, 40, Color(0, 0, 0, 0.45), 5.0, true)
+		if loaded:
+			_canvas.draw_arc(at, 22.0, 0.0, TAU, 40, INK, 2.5, true)
+		else:
+			var done := 1.0 - tank.reload_left / tank.reload_time
+			_canvas.draw_arc(at, 22.0, -PI / 2.0, -PI / 2.0 + TAU * done, 40, ACCENT, 3.5, true)
+
+
+## Canhão, metralhadora e a posição do casco em relação ao olhar.
+func _draw_tank_panel(tank: Tank) -> void:
+	var size := _canvas.size
+	var x := size.x - 260.0
+	var loaded := tank.reload_left <= 0.0
+	_string(Vector2(x, size.y - 88), "CANHÃO", 16)
+	_string(Vector2(x, size.y - 88), "PRONTO" if loaded else "%.1f s" % tank.reload_left, 16,
+		INK if loaded else ACCENT, HORIZONTAL_ALIGNMENT_RIGHT, 222)
+	_bar(Rect2(x, size.y - 78, 222, 8), 1.0 - tank.reload_left / tank.reload_time, INK if loaded else ACCENT)
+	_string(Vector2(x, size.y - 40), "METRALHADORA", 16)
+	if tank.overheated:
+		_string(Vector2(x, size.y - 40), "ESFRIANDO", 16, DANGER, HORIZONTAL_ALIGNMENT_RIGHT, 222)
+	_bar(Rect2(x, size.y - 30, 222, 8), tank.heat, DANGER if tank.overheated else ACCENT)
+
+	var mid := Vector2(size.x - 325.0, size.y - 62.0)
+	var hull := player.yaw - tank.global_rotation.y
+	_canvas.draw_set_transform(mid, hull)
+	_canvas.draw_rect(Rect2(-13, -22, 26, 44), Color(0, 0, 0, 0.5))
+	_canvas.draw_rect(Rect2(-13, -22, 26, 44), INK, false, 2.0)
+	_canvas.draw_line(Vector2(-13, -22), Vector2(13, -22), ACCENT, 4.0)
+	_canvas.draw_set_transform(mid, hull - tank.turret.rotation.y)
+	_canvas.draw_circle(Vector2.ZERO, 7.0, INK)
+	_canvas.draw_line(Vector2.ZERO, Vector2(0, -28), INK, 3.0)
+	_canvas.draw_set_transform(Vector2.ZERO)
+
+
+## Cruz de mira, para onde a metralhadora aponta e o aviso de míssil.
+func _draw_chopper_sight(c: Chopper) -> void:
+	var mid := _canvas.size / 2.0
+	for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		_canvas.draw_line(mid + d * 6.0, mid + d * 16.0, Color(0, 0, 0, 0.5), 4.0)
+		_canvas.draw_line(mid + d * 6.0, mid + d * 16.0, INK, 2.0)
+	for s: float in [-1.0, 1.0]:
+		var bracket := PackedVector2Array([mid + Vector2(s * 26, -16), mid + Vector2(s * 34, -16), mid + Vector2(s * 34, 16), mid + Vector2(s * 26, 16)])
+		_canvas.draw_polyline(bracket, Color(0, 0, 0, 0.5), 4.0)
+		_canvas.draw_polyline(bracket, INK if c.rockets > 0 else DANGER, 2.0)
+	var cam := player.camera
+	if not cam.is_position_behind(c.gun_hit):
+		var at := cam.unproject_position(c.gun_hit)
+		if at.distance_to(mid) > 14.0:
+			_canvas.draw_arc(at, 7.0, 0.0, TAU, 20, Color(INK, 0.7), 2.0, true)
+	_draw_threat(c)
+
+
+## Arco vermelho ou amarelo do lado de onde vem o míssil ou o radar.
+func _draw_threat(c: Aircraft) -> void:
+	var mid := _canvas.size / 2.0
+	if c.threat == Aircraft.Threat.NONE:
+		return
+	var missile := c.threat == Aircraft.Threat.MISSILE
+	var color := DANGER if missile else ACCENT
+	var to := c.threat_pos - c.global_position
+	var angle := atan2(to.x, -to.z) + player.yaw - PI / 2.0
+	_canvas.draw_arc(mid, 150.0, angle - 0.22, angle + 0.22, 12, Color(0, 0, 0, 0.5), 11.0, true)
+	_canvas.draw_arc(mid, 150.0, angle - 0.22, angle + 0.22, 12, color, 7.0, true)
+	if missile and Engine.get_physics_frames() / 6 % 4 == 0:
+		return
+	var text := "RADAR TRAVANDO"
+	if missile:
+		text = "MÍSSIL!  [G] ISCAS" if c.flares_left <= 0.0 else "MÍSSIL!  DESVIE"
+	_string(mid + Vector2(-250, -178), text, 26, color, HORIZONTAL_ALIGNMENT_CENTER, 500)
+
+
+## Cruz para onde se olha, círculo para onde o nariz aponta e colchetes no alvo dos mísseis.
+func _draw_jet_sight(j: Jet) -> void:
+	var mid := _canvas.size / 2.0
+	for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		_canvas.draw_line(mid + d * 6.0, mid + d * 16.0, Color(0, 0, 0, 0.5), 4.0)
+		_canvas.draw_line(mid + d * 6.0, mid + d * 16.0, INK, 2.0)
+	if j.phase != Jet.Phase.FLYING:
+		return
+	var cam := player.camera
+	if not cam.is_position_behind(j.gun_hit):
+		var nose := cam.unproject_position(j.gun_hit)
+		_canvas.draw_arc(nose, 24.0, 0.0, TAU, 40, Color(0, 0, 0, 0.45), 5.0, true)
+		_canvas.draw_arc(nose, 24.0, 0.0, TAU, 40, Color(INK, 0.85), 2.0, true)
+	if is_instance_valid(j.lock_target) and j.lock_target.alive and not cam.is_position_behind(j.lock_target.center()):
+		_draw_lock(cam.unproject_position(j.lock_target.center()), j)
+	_draw_threat(j)
+
+
+## Os colchetes fecham sobre o alvo; ao travar, ficam vermelhos.
+func _draw_lock(at: Vector2, j: Jet) -> void:
+	var locked := j.lock >= 1.0
+	var reach := lerpf(52.0, 24.0, j.lock)
+	var color := DANGER if locked else ACCENT
+	for s: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+		var corner := at + s * reach
+		var line := PackedVector2Array([corner - Vector2(s.x * 11.0, 0), corner, corner - Vector2(0, s.y * 11.0)])
+		_canvas.draw_polyline(line, Color(0, 0, 0, 0.5), 5.0)
+		_canvas.draw_polyline(line, color, 3.0)
+	if locked:
+		_string(at + Vector2(-120, reach + 24.0), "TRAVADO", 16, color, HORIZONTAL_ALIGNMENT_CENTER, 240)
+
+
+## Canhão, mísseis, iscas, altitude, velocidade e potência.
+func _draw_jet_panel(j: Jet) -> void:
+	var size := _canvas.size
+	var x := size.x - 260.0
+	_string(Vector2(x, size.y - 124), "CANHÃO", 16)
+	if j.overheated:
+		_string(Vector2(x, size.y - 124), "ESFRIANDO", 16, DANGER, HORIZONTAL_ALIGNMENT_RIGHT, 222)
+	_bar(Rect2(x, size.y - 114, 222, 8), j.heat, DANGER if j.overheated else ACCENT)
+	_string(Vector2(x, size.y - 78), "MÍSSEIS", 16)
+	for i in Jet.MISSILES:
+		var slot := Rect2(x + i * 57.0, size.y - 69, 51, 10)
+		_canvas.draw_rect(slot.grow(2), Color(0, 0, 0, 0.45))
+		if i < j.missiles:
+			_canvas.draw_rect(slot, INK)
+	_draw_flares(j)
+	_string(Vector2(38, size.y - 108), "ALTITUDE  %d m" % roundi(j.altitude), 18)
+	_string(Vector2(210, size.y - 108), "%d km/h" % roundi(j.speed * 3.6), 18)
+
+
+func _draw_flares(c: Aircraft) -> void:
+	var size := _canvas.size
+	var x := size.x - 260.0
+	var ready := c.flares_left <= 0.0
+	_string(Vector2(x, size.y - 34), "ISCAS", 16)
+	_string(Vector2(x, size.y - 34), "PRONTAS" if ready else "%.0f s" % ceilf(c.flares_left), 16,
+		INK if ready else ACCENT, HORIZONTAL_ALIGNMENT_RIGHT, 222)
+	_bar(Rect2(x, size.y - 25, 222, 8), 1.0 - c.flares_left / Aircraft.FLARE_RELOAD, INK if ready else ACCENT)
+
+
+## Metralhadora, foguetes, iscas, altitude e velocidade.
+func _draw_chopper_panel(c: Chopper) -> void:
+	var size := _canvas.size
+	var x := size.x - 260.0
+	_string(Vector2(x, size.y - 124), "METRALHADORA", 16)
+	if c.overheated:
+		_string(Vector2(x, size.y - 124), "ESFRIANDO", 16, DANGER, HORIZONTAL_ALIGNMENT_RIGHT, 222)
+	_bar(Rect2(x, size.y - 114, 222, 8), c.heat, DANGER if c.overheated else ACCENT)
+	_string(Vector2(x, size.y - 78), "FOGUETES", 16)
+	for i in Chopper.ROCKETS:
+		var slot := Rect2(x + i * 18.6, size.y - 69, 13, 10)
+		_canvas.draw_rect(slot.grow(2), Color(0, 0, 0, 0.45))
+		if i < c.rockets:
+			_canvas.draw_rect(slot, INK)
+	_draw_flares(c)
+	var speed := Vector2(c.velocity.x, c.velocity.z).length() * 3.6
+	_string(Vector2(38, size.y - 108), "ALTITUDE  %d m" % maxi(roundi(c.altitude), 0), 18)
+	_string(Vector2(196, size.y - 108), "%d km/h" % roundi(speed), 18)
+
+
+func _bar(rect: Rect2, ratio: float, color: Color) -> void:
+	_canvas.draw_rect(rect.grow(2), Color(0, 0, 0, 0.45))
+	_canvas.draw_rect(Rect2(rect.position, Vector2(rect.size.x * clampf(ratio, 0.0, 1.0), rect.size.y)), color)
+
+
+## Losango sobre o objetivo; fora da tela, fica preso à borda apontando o lado certo.
+func _draw_marker(pos: Vector3, text: String) -> void:
+	var cam := player.camera
+	var size := _canvas.size
+	var area := Rect2(Vector2(70, 150), size - Vector2(140, 330))
+	var local := cam.global_transform.affine_inverse() * pos
+	var p := Vector2.ZERO
+	if local.z < -0.1:
+		p = cam.unproject_position(pos)
+	if local.z >= -0.1 or not area.has_point(p):
+		var dir := Vector2(local.x, -local.y)
+		if local.z > 0.0:
+			dir.y = maxf(absf(dir.y), local.z * 0.5)
+		if dir.length() < 0.01:
+			dir = Vector2.DOWN
+		var mid := area.get_center()
+		var reach := area.size / 2.0
+		if local.z < -0.1:
+			dir = p - mid
+		p = mid + dir * minf(reach.x / maxf(absf(dir.x), 0.001), reach.y / maxf(absf(dir.y), 0.001))
+	# Perto do centro fica discreto, para não atrapalhar a mira.
+	var alpha := 0.35 if p.distance_to(size / 2.0) < 90.0 else 0.95
+	for ring: Array in [[11.0, Color(0, 0, 0, alpha * 0.5)], [8.0, Color(ACCENT, alpha)]]:
+		var r: float = ring[0]
+		_canvas.draw_colored_polygon(PackedVector2Array([
+			p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)]), ring[1])
+	_string(p + Vector2(-100, -18), "%s  %d m" % [text, player.global_position.distance_to(pos)], 16,
+		Color(INK, alpha), HORIZONTAL_ALIGNMENT_CENTER, 200)
+
+
+func _string(at: Vector2, text: String, font_size: int, color := INK,
+		align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
+	var font := ThemeDB.fallback_font
+	_canvas.draw_string_outline(font, at, text, align, width, font_size, 3, Color(0, 0, 0, 0.55 * color.a))
+	_canvas.draw_string(font, at, text, align, width, font_size, color)
+
+
+func _label(font_size: int, anchor: Vector2, offset: Vector2, align: HorizontalAlignment, width := 600.0) -> Label:
+	var l := Label.new()
+	l.anchor_left = anchor.x
+	l.anchor_right = anchor.x
+	l.anchor_top = anchor.y
+	l.anchor_bottom = anchor.y
+	l.offset_left = offset.x
+	l.offset_top = offset.y
+	l.offset_right = offset.x + width
+	l.horizontal_alignment = align
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_color", INK)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+	l.add_theme_constant_override("outline_size", 6)
+	_canvas.add_child(l)
+	return l
+
+
+func _open(title: String, subtitle: String) -> void:
+	for child in _box.get_children():
+		child.queue_free()
+	_text(title, 58, ACCENT)
+	if subtitle != "":
+		_text(subtitle, 22)
+	_menu.visible = true
+	_canvas.visible = false
+
+
+func _text(text: String, font_size: int, color := INK) -> void:
+	var l := Label.new()
+	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 640
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_color", color)
+	_box.add_child(l)
+
+
+func _button(text: String, action: Callable) -> void:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size.y = 52
+	b.add_theme_font_size_override("font_size", 22)
+	b.pressed.connect(action)
+	_box.add_child(b)
+
+
+func _sensitivity() -> void:
+	var label := Label.new()
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 18)
+	label.text = "Sensibilidade do mouse: %.1f" % Game.sensitivity
+	_box.add_child(label)
+	var s := HSlider.new()
+	s.min_value = 0.2
+	s.max_value = 3.0
+	s.step = 0.1
+	s.value = Game.sensitivity
+	s.value_changed.connect(func(v: float) -> void:
+		Game.sensitivity = v
+		label.text = "Sensibilidade do mouse: %.1f" % v
+		Game.save_config())
+	_box.add_child(s)

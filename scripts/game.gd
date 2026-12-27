@@ -1,0 +1,93 @@
+extends Node
+## Autoload: controles, preferências e estado que sobrevive ao reinício da missão.
+
+const CONFIG_PATH := "user://config.cfg"
+
+const LAYER_WORLD := 1
+const LAYER_PLAYER := 2
+const LAYER_ENEMY := 4
+const LAYER_LIMIT := 8
+const LAYER_VEHICLE := 16
+## Obstáculos que param um tanque: tudo do mundo, menos o próprio terreno.
+const LAYER_SOLID := 32
+const LAYER_GROUND := 64
+## Copas das árvores: tapam a visão e param tiros e helicópteros, mas não quem está no chão.
+const LAYER_CANOPY := 128
+const LAYER_SIGHT := LAYER_WORLD | LAYER_CANOPY
+
+var sensitivity := 1.0
+## Missão escolhida, como posição em MissionList.ALL.
+var mission := 0
+## Mostra a lista de missões; falso quando uma já foi escolhida.
+var show_title := true
+var briefing_seen := false
+## Ligado pelos testes automáticos: não prende o mouse nem mostra o menu inicial.
+var testing := false
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	testing = "--test" in OS.get_cmdline_user_args()
+	_key("move_forward", KEY_W)
+	_key("move_back", KEY_S)
+	_key("move_left", KEY_A)
+	_key("move_right", KEY_D)
+	_key("jump", KEY_SPACE)
+	_key("sprint", KEY_SHIFT)
+	_key("crouch", KEY_CTRL)
+	_key("crouch", KEY_C)
+	_key("reload", KEY_R)
+	_key("interact", KEY_E)
+	_key("grenade", KEY_G)
+	_key("machine_gun", KEY_SPACE)
+	_key("camera", KEY_V)
+	_key("weapon_1", KEY_1)
+	_key("weapon_2", KEY_2)
+	_key("weapon_swap", KEY_Q)
+	_mouse("weapon_swap", MOUSE_BUTTON_WHEEL_UP)
+	_mouse("weapon_swap", MOUSE_BUTTON_WHEEL_DOWN)
+	_key("pause", KEY_ESCAPE)
+	_key("fullscreen", KEY_F11)
+	_mouse("fire", MOUSE_BUTTON_LEFT)
+	_mouse("aim", MOUSE_BUTTON_RIGHT)
+
+	var cfg := ConfigFile.new()
+	if cfg.load(CONFIG_PATH) == OK:
+		sensitivity = clampf(cfg.get_value("controles", "sensibilidade", 1.0), 0.2, 3.0)
+
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("fullscreen"):
+		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+		DisplayServer.window_set_mode(
+			DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+
+func save_config() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("controles", "sensibilidade", sensitivity)
+	cfg.save(CONFIG_PATH)
+
+
+func capture_mouse(on: bool) -> void:
+	if testing:
+		return
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
+
+
+func _add(action: String, event: InputEvent) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
+	InputMap.action_add_event(action, event)
+
+
+func _key(action: String, code: Key) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	_add(action, e)
+
+
+func _mouse(action: String, button: MouseButton) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = button
+	_add(action, e)
