@@ -60,7 +60,7 @@ func _ready() -> void:
 		e.rotation.y = PI # de frente para a entrada
 		e.stationary = data.tower
 		e.route = data.route
-		e.rocket = data.get("rocket", false)
+		e.kind = data.get("kind", Enemy.Kind.SOLDIER)
 		add_enemy(e)
 	hud.enemies = enemies
 
@@ -85,6 +85,11 @@ func _ready() -> void:
 func add_enemy(e: Enemy) -> void:
 	e.player = player
 	e.died.connect(_on_enemy_died)
+	e.call_started.connect(func(_e: Enemy) -> void:
+		hud.banner("Um oficial está chamando reforços: impeça!"))
+	e.call_finished.connect(func(officer: Enemy) -> void:
+		if not finished and mission.send_backup(officer):
+			hud.banner("O oficial conseguiu: reforços a caminho"))
 	_level.add_child(e)
 	enemies.append(e)
 

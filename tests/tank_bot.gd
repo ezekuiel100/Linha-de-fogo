@@ -158,7 +158,7 @@ func _pick_target(delta: float) -> void:
 			best_score = d
 	for e: Enemy in main.enemies:
 		# Lança-foguete é prioridade; soldado comum só quando não há blindado.
-		var d := _flat(e).length() + (0.0 if e.rocket else 90.0)
+		var d := _flat(e).length() + (0.0 if e.kind == Enemy.Kind.ROCKET else 90.0)
 		if d < 100.0 and d < best_score and _visible(e.global_position + Vector3(0, 1.3, 0)):
 			best = e
 			best_score = d

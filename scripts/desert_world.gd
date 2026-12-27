@@ -127,15 +127,15 @@ func _build_approach() -> void:
 func _define_enemies() -> void:
 	enemy_spawns = [
 		{"pos": Vector3(-21, 4.1, 1), "tower": true, "route": []},
-		{"pos": Vector3(21, 4.1, -1), "tower": true, "route": []},
+		{"pos": Vector3(21, 4.1, -1), "tower": true, "route": [], "kind": Enemy.Kind.SNIPER},
 		{"pos": Vector3(-4, 0.1, 7), "tower": false, "route": [Vector3(-14, 0, 8), Vector3(-2, 0, 7)]},
 		{"pos": Vector3(4, 0.1, 7), "tower": false, "route": [Vector3(14, 0, 8), Vector3(2, 0, 7)]},
 		{"pos": Vector3(0, 0.1, -4), "tower": false, "route": [Vector3(0, 0, -5), Vector3(-7, 0, -8), Vector3(2, 0, -18)]},
 		{"pos": Vector3(-11, 0.1, -16), "tower": false, "route": []},
 		{"pos": Vector3(12, 0.1, -9), "tower": false, "route": [Vector3(12, 0, -9), Vector3(9, 0, -16), Vector3(12, 0, -26)]},
-		# Guarda os documentos dentro da casa.
-		{"pos": Vector3(13.5, 0.1, -32.5), "tower": false, "route": []},
-		{"pos": Vector3(0, 0.1, -32), "tower": false, "route": [Vector3(-6, 0, -26), Vector3(8, 0, -28)]},
+		# O oficial guarda os documentos dentro da casa, e o blindado ronda a antena.
+		{"pos": Vector3(13.5, 0.1, -32.5), "tower": false, "route": [], "kind": Enemy.Kind.OFFICER},
+		{"pos": Vector3(0, 0.1, -32), "tower": false, "route": [Vector3(-6, 0, -26), Vector3(8, 0, -28)], "kind": Enemy.Kind.HEAVY},
 		{"pos": Vector3(24, 0.1, -25), "tower": false, "route": [Vector3(24, 0, -36), Vector3(24, 0, -8)]},
 	]
 

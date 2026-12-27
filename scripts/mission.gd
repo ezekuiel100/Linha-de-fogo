@@ -3,6 +3,9 @@ extends Node
 ## Base das missões: acesso à partida e ferramentas comuns.
 ## Os objetivos de cada uma ficam em desert_mission.gd, plains_mission.gd, jungle_mission.gd e sea_mission.gd.
 
+## A que distância do oficial surgem os reforços que ele pede.
+const BACKUP_DIST := 45.0
+
 signal completed
 ## Fim por outro motivo que não a morte do jogador.
 signal failed
@@ -12,6 +15,8 @@ var main: Node
 
 var _player: Player
 var _hud: Hud
+## Quem vem quando um oficial chama.
+var _backup: Array[Enemy.Kind] = [Enemy.Kind.SOLDIER, Enemy.Kind.SOLDIER]
 
 
 func _ready() -> void:
@@ -23,6 +28,42 @@ func _ready() -> void:
 ## Prepara os objetivos; o mapa e os personagens já existem.
 func _begin() -> void:
 	pass
+
+
+## Reforços pedidos por um oficial: surgem em volta dele, longe e fora da vista do jogador.
+## Devolve se alguém veio.
+func send_backup(officer: Enemy) -> bool:
+	if not _player.alive:
+		return false
+	var world: World = main.world
+	var map := world.get_world_3d().navigation_map
+	var eye := _player.camera.global_position
+	var best := officer.global_position
+	var best_score := -INF
+	for i in 16:
+		var o := Vector2.from_angle(TAU * i / 16.0) * BACKUP_DIST
+		var p := NavigationServer3D.map_get_closest_point(map,
+			world.ground(officer.global_position.x + o.x, officer.global_position.z + o.y))
+		var q := PhysicsRayQueryParameters3D.create(eye, p + Vector3(0, 1.5, 0), Game.LAYER_SIGHT)
+		var hidden := not world.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+		var score := p.distance_to(eye) + (200.0 if hidden else 0.0)
+		if score > best_score:
+			best_score = score
+			best = p
+	for i in _backup.size():
+		_spawn_hunter(best + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)), _backup[i])
+	return true
+
+
+## Inimigo que já chega procurando o jogador.
+func _spawn_hunter(near: Vector3, kind := Enemy.Kind.SOLDIER) -> void:
+	var world: World = main.world
+	var e := Enemy.new()
+	e.hunter = true
+	e.kind = kind
+	e.position = NavigationServer3D.map_get_closest_point(
+		world.get_world_3d().navigation_map, world.ground(near.x, near.z))
+	main.add_enemy(e)
 
 
 func _add(pos: Vector3, radius: float, action: String, hold: float, done: Callable) -> Interactable:

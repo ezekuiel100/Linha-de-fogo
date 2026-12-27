@@ -1,10 +1,25 @@
 class_name Enemy
 extends CharacterBody3D
 ## Inimigo de infantaria: patrulha, investiga barulhos, combate, se reposiciona e foge de granadas.
+## `kind` diz qual tipo de soldado é; cada um muda a vida, o ritmo e o jeito de atacar.
 
 signal died(enemy: Enemy)
+## O oficial começou a transmitir e, se ninguém impedir, termina o pedido.
+signal call_started(enemy: Enemy)
+signal call_finished(enemy: Enemy)
 
-enum State { PATROL, SEARCH, COMBAT, DEAD }
+enum State { PATROL, SEARCH, COMBAT, DEAD, CALL }
+enum Kind {
+	SOLDIER,
+	## Lança-foguete: a ameaça da infantaria contra o tanque.
+	ROCKET,
+	## Atirador de elite: alcance longo e um tiro forte, avisado pelo laser.
+	SNIPER,
+	## Blindado pesado: lento, protegido pela frente, com metralhadora.
+	HEAVY,
+	## Oficial: pede reforços pelo rádio quando há combate por perto.
+	OFFICER,
+}
 
 const SIGHT := 58.0
 const FOV_COS := 0.42 # cerca de 130 graus no total
@@ -23,17 +38,46 @@ const ROCKET_DAMAGE := 80.0
 ## Distância em que sai da frente do tanque.
 const TANK_FEAR := 12.0
 
+## Alcance do atirador de elite depois do alarme; em patrulha, ele vê como os outros.
+const SNIPER_SIGHT := 110.0
+const SNIPER_DAMAGE := 34.0
+## Tempo entre o laser aparecer e o tiro.
+const AIM_TIME := 2.0
+## No fim da mira o ponto fica travado: quem se mexe nesse instante escapa.
+const AIM_LOCK := 0.25
+## Velocidade com que a mira persegue o jogador; menor que a de quem anda.
+const AIM_SPEED := 3.2
+
+const HEAVY_HEALTH := 220.0
+## Parte do dano que passa pela placa da frente.
+const PLATE := 0.5
+const HEAVY_SPREAD := 0.055
+## Giro lento, em radianos por segundo: dá para contornar.
+const HEAVY_TURN := 1.3
+
+const CALL_TIME := 7.0
+## Intervalo entre um pedido de reforços e o próximo.
+const CALL_GAP := 40.0
+const CALLS := 2
+## Distância em que o oficial fica sabendo de um combate.
+const ALARM_RANGE := 40.0
+## Mais longe que isto, o jogador ainda não é problema do oficial.
+const CALL_REACH := 70.0
+
 var player: Player
 var health := 100.0
 var state := State.PATROL
 var stationary := false
 ## Reforço: já chega procurando o jogador e não desiste.
 var hunter := false
-## Leva um lança-foguete, a ameaça da infantaria contra o tanque.
-var rocket := false
+var kind := Kind.SOLDIER
 var route: Array = []
 ## 0 = não notou o jogador, 1 = confirmou a ameaça.
 var awareness := 0.0
+## Mira do atirador de elite, de 0 a 1; em 1 ele dispara.
+var aiming := 0.0
+## Pedido de reforços do oficial, de 0 a 1.
+var call := 0.0
 
 var _agent: NavigationAgent3D
 var _home := Vector3.ZERO
@@ -51,6 +95,14 @@ var _firing := false
 var _shot_cd := 0.0
 var _move_cd := 0.0
 var _face := 0.0
+var _run := RUN_SPEED
+var _aim_at := Vector3.ZERO
+var _laser: MeshInstance3D
+var _glint: MeshInstance3D
+var _calls := CALLS
+var _call_cd := 0.0
+var _run_left := 0.0
+var _announced := false
 var _model: SoldierBody
 var _arms: Node3D
 var _muzzle: Marker3D
@@ -70,6 +122,11 @@ func _ready() -> void:
 	_agent.target_desired_distance = 0.8
 	add_child(_agent)
 	_build_model()
+	if kind == Kind.HEAVY:
+		health = HEAVY_HEALTH
+		_run = 2.6
+	elif kind == Kind.SNIPER:
+		_build_sight()
 	_home = global_position
 	_home_yaw = rotation.y
 	_face = rotation.y
@@ -87,23 +144,37 @@ func sees_player() -> bool:
 
 
 func is_head(point: Vector3) -> bool:
-	return point.y - global_position.y > HEAD_Y
+	return point.y - global_position.y > HEAD_Y * _model.scale.y
 
 
-func take_damage(amount: float, from: Vector3) -> void:
+## A placa do blindado cobre o corpo pela frente; a cabeça, os lados e as costas ficam expostos.
+func is_plated(from: Vector3, head := false) -> bool:
+	if kind != Kind.HEAVY or head:
+		return false
+	var to := from - global_position
+	to.y = 0.0
+	return -global_basis.z.dot(to.normalized()) > 0.25
+
+
+func take_damage(amount: float, from: Vector3, head := false) -> void:
 	if state == State.DEAD:
 		return
-	health -= amount
+	health -= amount * (PLATE if is_plated(from, head) else 1.0)
 	if health <= 0.0:
 		_die()
 		return
 	_enter_combat(from)
+	# O blindado não se abala; os outros perdem a mira ou recomeçam a chamada.
+	if kind == Kind.HEAVY:
+		return
+	aiming = 0.0
+	call = 0.0
 	_shot_cd = maxf(_shot_cd, 0.35)
 
 
 ## Chamado em grupo quando alguém faz barulho.
 func hear(pos: Vector3, radius: float) -> void:
-	if state == State.DEAD or state == State.COMBAT:
+	if state == State.DEAD or state == State.COMBAT or state == State.CALL:
 		return
 	if global_position.distance_to(pos) > radius:
 		return
@@ -119,7 +190,8 @@ func hear(pos: Vector3, radius: float) -> void:
 
 ## Chamado em grupo quando uma granada cai. Nem todos percebem a tempo.
 func flee_grenade(pos: Vector3) -> void:
-	if state == State.DEAD or global_position.distance_to(pos) > Grenade.RADIUS or randf() < 0.35:
+	if state == State.DEAD or kind == Kind.HEAVY \
+			or global_position.distance_to(pos) > Grenade.RADIUS or randf() < 0.35:
 		return
 	_flee(pos)
 
@@ -142,9 +214,12 @@ func _physics_process(delta: float) -> void:
 	if _think <= 0.0:
 		_think = 0.12
 		_look(0.12)
+		if kind == Kind.OFFICER:
+			_check_alarm()
+	_call_cd = maxf(_call_cd - delta, 0.0)
 
 	var dir := Vector3.ZERO
-	var speed := PATROL_SPEED if state == State.PATROL else RUN_SPEED
+	var speed := PATROL_SPEED if state == State.PATROL else _run
 	if _flee_t > 0.0:
 		_flee_t -= delta
 		dir = _follow()
@@ -157,13 +232,22 @@ func _physics_process(delta: float) -> void:
 				dir = _search(delta)
 			State.COMBAT:
 				dir = _combat(delta)
+			State.CALL:
+				dir = _call_backup(delta)
+	if state != State.COMBAT or _flee_t > 0.0:
+		aiming = 0.0
 
 	velocity.x = move_toward(velocity.x, dir.x * speed, 18.0 * delta)
 	velocity.z = move_toward(velocity.z, dir.z * speed, 18.0 * delta)
 	velocity.y = 0.0 if is_on_floor() else velocity.y - 13.0 * delta
 	move_and_slide()
-	rotation.y = lerp_angle(rotation.y, _face, 1.0 - exp(-9.0 * delta))
+	if kind == Kind.HEAVY:
+		rotation.y = rotate_toward(rotation.y, _face, HEAVY_TURN * delta)
+	else:
+		rotation.y = lerp_angle(rotation.y, _face, 1.0 - exp(-9.0 * delta))
 	_animate(delta)
+	if _laser:
+		_update_sight()
 
 
 func _look(step: float) -> void:
@@ -175,7 +259,8 @@ func _look(step: float) -> void:
 		if player.vehicle is Tank and dist < TANK_FEAR and _flee_t <= 0.0:
 			_flee(player.global_position)
 		# Um veículo é visto do dobro da distância.
-		var sight := SIGHT * (2.0 if player.vehicle else 1.0)
+		var sight := SNIPER_SIGHT if kind == Kind.SNIPER and state != State.PATROL else SIGHT
+		sight *= 2.0 if player.vehicle else 1.0
 		if dist < sight and (facing or state == State.COMBAT or dist < 2.5):
 			_sees = _clear_line(_eye_pos(), player.chest()) or _clear_line(_eye_pos(), player.eyes())
 		if _sees:
@@ -184,7 +269,7 @@ func _look(step: float) -> void:
 			if state == State.SEARCH:
 				time *= 0.5
 			awareness += step / time
-			if awareness >= 1.0 and state != State.COMBAT:
+			if awareness >= 1.0 and state != State.COMBAT and state != State.CALL:
 				_enter_combat(player.global_position)
 				get_tree().call_group("enemies", "hear", player.global_position, 30.0)
 			return
@@ -196,11 +281,11 @@ func _enter_combat(pos: Vector3) -> void:
 	awareness = 1.0
 	_last_seen = pos
 	_lost_time = 0.0
-	if state == State.COMBAT:
+	if state == State.COMBAT or state == State.CALL:
 		return
 	state = State.COMBAT
-	_shot_cd = randf_range(1.5, 3.0) if rocket else randf_range(0.45, 0.9)
-	_burst = randi_range(2, 4)
+	_shot_cd = randf_range(1.5, 3.0) if kind == Kind.ROCKET else randf_range(0.45, 0.9)
+	_burst = _burst_size()
 	_move_cd = randf_range(0.2, 1.5)
 
 
@@ -252,7 +337,7 @@ func _combat(delta: float) -> Vector3:
 	if not stationary:
 		_move_cd -= delta
 		if _move_cd <= 0.0:
-			_move_cd = randf_range(2.2, 4.5)
+			_move_cd = randf_range(7.0, 11.0) if kind == Kind.SNIPER else randf_range(2.2, 4.5)
 			_go(_pick_position())
 		if not _agent.is_navigation_finished():
 			dir = _follow()
@@ -260,7 +345,10 @@ func _combat(delta: float) -> Vector3:
 	_face = atan2(-to.x, -to.z)
 
 	_shot_cd -= delta
-	if rocket:
+	if kind == Kind.SNIPER:
+		_snipe(delta)
+		return Vector3.ZERO if aiming > 0.0 else dir
+	if kind == Kind.ROCKET:
 		if _sees and _shot_cd <= 0.0 and absf(angle_difference(rotation.y, _face)) < 0.15:
 			_shot_cd = randf_range(6.0, 9.0)
 			_launch_rocket()
@@ -272,20 +360,29 @@ func _combat(delta: float) -> Vector3:
 		_firing = true
 		_shoot()
 		_burst -= 1
-		_shot_cd = 0.13
+		_shot_cd = 0.35 if kind == Kind.OFFICER else (0.1 if kind == Kind.HEAVY else 0.13)
 		if _burst <= 0:
 			_firing = false
-			_burst = randi_range(2, 5)
-			_shot_cd = randf_range(1.0, 2.1)
+			_burst = _burst_size()
+			_shot_cd = randf_range(2.0, 3.0) if kind == Kind.HEAVY else randf_range(1.0, 2.1)
 	elif not _sees:
 		_firing = false
 	return dir
 
 
+func _burst_size() -> int:
+	match kind:
+		Kind.HEAVY:
+			return randi_range(16, 24)
+		Kind.OFFICER:
+			return randi_range(1, 3)
+	return randi_range(2, 5)
+
+
 func _shooters() -> int:
 	var n := 0
 	for e: Enemy in get_tree().get_nodes_in_group("enemies"):
-		n += 1 if e._firing else 0
+		n += 1 if e._firing or e.aiming > 0.0 else 0
 	return n
 
 
@@ -293,12 +390,20 @@ func _shooters() -> int:
 func _pick_position() -> Vector3:
 	var best := global_position
 	var best_score := -INF
+	var ideal := 42.0 if player.vehicle else 18.0
+	match kind:
+		Kind.SNIPER:
+			ideal = 45.0
+		Kind.HEAVY:
+			ideal = 9.0
+		Kind.OFFICER:
+			ideal = 26.0
 	for i in 7:
 		var a := randf() * TAU
 		var guess := global_position + Vector3(cos(a), 0, sin(a)) * randf_range(3.0, 10.0)
 		var p := NavigationServer3D.map_get_closest_point(get_world_3d().navigation_map, guess)
 		var dist := p.distance_to(_last_seen)
-		var score := -absf(dist - (42.0 if player.vehicle else 18.0)) + randf() * 5.0
+		var score := -absf(dist - ideal) + randf() * 5.0
 		if _clear_line(p + Vector3(0, 1.5, 0), _last_seen + Vector3(0, 1.3, 0)):
 			score += 10.0
 		if score > best_score:
@@ -310,17 +415,23 @@ func _pick_position() -> Vector3:
 func _shoot() -> void:
 	var from := _muzzle.global_position
 	var aim := (player.chest() - from).normalized()
-	var wobble := SPREAD * (1.5 if player.sprinting else 1.0) * (1.25 if velocity.length() > 1.0 else 1.0)
+	var wobble := (HEAVY_SPREAD if kind == Kind.HEAVY else SPREAD) * (1.5 if player.sprinting else 1.0) * (1.25 if velocity.length() > 1.0 else 1.0)
 	aim = (aim + Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)) * wobble).normalized()
+	_fire_bullet(from, aim, DAMAGE)
+	Sfx.play_at("machine_gun" if kind == Kind.HEAVY else "enemy_shot", from, 2.0)
+
+
+func _fire_bullet(from: Vector3, aim: Vector3, damage: float) -> void:
 	var to := from + aim * 150.0
 	var q := PhysicsRayQueryParameters3D.create(from, to, Game.LAYER_SIGHT | Game.LAYER_PLAYER | Game.LAYER_VEHICLE)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if hit:
 		to = hit.position
 		if hit.collider == player:
-			player.take_damage(DAMAGE, global_position)
+			# O tiro de elite vale mesmo logo depois de outra bala.
+			player.take_damage(damage, global_position, kind == Kind.SNIPER)
 		elif hit.collider is Armor:
-			hit.collider.take_bullet(DAMAGE * 0.5, global_position)
+			hit.collider.take_bullet(damage * 0.5, global_position)
 			Fx.root.impact(to, hit.normal, Color(1.0, 0.8, 0.4), false)
 			Sfx.play_at("ping", to, -10.0)
 		else:
@@ -328,7 +439,132 @@ func _shoot() -> void:
 			Sfx.play_at("impact", to, -6.0)
 	Fx.root.tracer(from, to, Color(1.0, 0.45, 0.25))
 	Fx.root.flash(from)
-	Sfx.play_at("enemy_shot", from, 2.0)
+
+
+## Persegue o jogador com o laser, trava o ponto e dispara. Sem vê-lo, a mira se desfaz.
+func _snipe(delta: float) -> void:
+	if aiming <= 0.0:
+		if _sees and _shot_cd <= 0.0 and absf(angle_difference(rotation.y, _face)) < 0.15:
+			if _shooters() >= MAX_SHOOTERS:
+				_shot_cd = randf_range(0.3, 0.7)
+				return
+			aiming = 0.01
+			_aim_at = player.chest() + Vector3(randf_range(-1.5, 1.5), randf_range(-0.3, 0.6), randf_range(-1.5, 1.5))
+		return
+	var locked := aiming >= 1.0 - AIM_LOCK / AIM_TIME
+	if not _sees and not locked:
+		aiming = maxf(aiming - delta * 1.2, 0.0)
+		return
+	aiming += delta / AIM_TIME
+	if not locked:
+		_aim_at = _aim_at.move_toward(player.chest(), AIM_SPEED * delta)
+	if aiming >= 1.0:
+		aiming = 0.0
+		_shot_cd = randf_range(3.0, 4.5)
+		var from := _muzzle.global_position
+		_fire_bullet(from, from.direction_to(_aim_at), SNIPER_DAMAGE)
+		Sfx.play_at("sniper_shot", from, 7.0, 300.0)
+
+
+func _build_sight() -> void:
+	var beam := BoxMesh.new()
+	beam.size = Vector3(1, 1, 1)
+	_laser = Kit.mesh(self, beam, Vector3.ZERO, Kit.mat(Color(1.0, 0.08, 0.05), 4.0))
+	_laser.top_level = true
+	var ball := SphereMesh.new()
+	ball.radius = 0.5
+	ball.height = 1.0
+	ball.radial_segments = 6
+	ball.rings = 3
+	_glint = Kit.mesh(_arms, ball, SoldierBody.SCOPE, Kit.mat(Color(1.0, 0.85, 0.7), 6.0))
+	for mi: MeshInstance3D in [_laser, _glint]:
+		mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visible = false
+
+
+## Laser até onde ele aponta e o reflexo da luneta, que cresce até o tiro.
+func _update_sight() -> void:
+	_laser.visible = aiming > 0.0
+	_glint.visible = aiming > 0.0
+	if aiming <= 0.0:
+		return
+	var from := _muzzle.global_position
+	var to := from + from.direction_to(_aim_at) * 150.0
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
+		from, to, Game.LAYER_SIGHT | Game.LAYER_PLAYER | Game.LAYER_VEHICLE))
+	if hit:
+		to = hit.position
+	var locked := aiming >= 1.0 - AIM_LOCK / AIM_TIME
+	var thick := 0.045 if locked else 0.018
+	_laser.look_at_from_position((from + to) / 2.0, to)
+	_laser.scale = Vector3(thick, thick, from.distance_to(to))
+	# De longe, o reflexo cresce para continuar visível.
+	var size := clampf(from.distance_to(player.camera.global_position) * 0.006, 0.06, 0.45)
+	_glint.scale = Vector3.ONE * size * lerpf(0.5, 1.3, aiming)
+
+
+## Passa a pedir reforços quando ele ou alguém por perto está em combate.
+func _check_alarm() -> void:
+	if state == State.CALL or _calls <= 0 or _call_cd > 0.0 or not player.alive \
+			or global_position.distance_to(player.global_position) > CALL_REACH:
+		return
+	var alarm := state == State.COMBAT
+	for e: Enemy in get_tree().get_nodes_in_group("enemies"):
+		if not alarm and e.state == State.COMBAT and e.global_position.distance_to(global_position) < ALARM_RANGE:
+			alarm = true
+			_last_seen = e._last_seen
+	if not alarm:
+		return
+	state = State.CALL
+	_firing = false
+	call = 0.0
+	_run_left = 4.0
+	_announced = false
+	_go(_shelter())
+
+
+## Lugar mais próximo fora da vista do jogador.
+func _shelter() -> Vector3:
+	var eyes := player.eyes()
+	if not _clear_line(_eye_pos(), eyes):
+		return global_position
+	var best := global_position
+	var best_dist := INF
+	for i in 16:
+		var a := randf() * TAU
+		var p := NavigationServer3D.map_get_closest_point(get_world_3d().navigation_map,
+			global_position + Vector3(cos(a), 0, sin(a)) * randf_range(3.0, 14.0))
+		var dist := p.distance_to(global_position)
+		if dist < best_dist and not _clear_line(p + Vector3(0, 1.62, 0), eyes):
+			best = p
+			best_dist = dist
+	return best
+
+
+## Corre para o abrigo e transmite parado; levar um tiro obriga a recomeçar.
+func _call_backup(delta: float) -> Vector3:
+	_run_left -= delta
+	if _run_left > 0.0 and not _agent.is_navigation_finished():
+		return _follow()
+	if not _announced:
+		_announced = true
+		call_started.emit(self)
+	var to := _last_seen - global_position
+	_face = atan2(-to.x, -to.z)
+	var before := call
+	call += delta / CALL_TIME
+	if floorf(before * CALL_TIME) != floorf(call * CALL_TIME):
+		Sfx.play_at("beep", _eye_pos(), 0.0, 60.0)
+	if call >= 1.0:
+		call = 0.0
+		_calls -= 1
+		_call_cd = CALL_GAP
+		state = State.SEARCH
+		_wait = randf_range(6.0, 10.0)
+		_go(global_position)
+		call_finished.emit(self)
+	return Vector3.ZERO
 
 
 func _launch_rocket() -> void:
@@ -346,6 +582,10 @@ func _launch_rocket() -> void:
 func _die() -> void:
 	state = State.DEAD
 	_firing = false
+	aiming = 0.0
+	call = 0.0
+	if _laser:
+		_update_sight()
 	remove_from_group("enemies")
 	collision_layer = 0
 	velocity = Vector3.ZERO
@@ -395,11 +635,28 @@ func _animate(delta: float) -> void:
 	elif state == State.SEARCH:
 		arm_goal = -0.15
 	_model.animate(Vector2(velocity.x, velocity.z).length(), arm_goal, delta)
+	if kind == Kind.OFFICER:
+		_model.use_radio(call > 0.0, delta)
 
 
 func _build_model() -> void:
-	_model = SoldierBody.new(Color(0.36, 0.33, 0.29).lightened(randf() * 0.12), Color(0.27, 0.26, 0.24),
-		Color(0.2, 0.21, 0.19), Color(0.65, 0.1, 0.08), rocket)
+	var cloth := Color(0.36, 0.33, 0.29).lightened(randf() * 0.12)
+	var pants := Color(0.27, 0.26, 0.24)
+	var vest := Color(0.2, 0.21, 0.19)
+	match kind:
+		Kind.SNIPER:
+			cloth = Color(0.55, 0.47, 0.32)
+			pants = Color(0.46, 0.39, 0.27)
+			vest = Color(0.42, 0.37, 0.24)
+		Kind.HEAVY:
+			cloth = Color(0.2, 0.2, 0.21)
+			pants = Color(0.18, 0.18, 0.19)
+			vest = Color(0.27, 0.29, 0.31)
+		Kind.OFFICER:
+			cloth = Color(0.3, 0.34, 0.22)
+			pants = Color(0.2, 0.22, 0.16)
+			vest = Color(0.33, 0.24, 0.15)
+	_model = SoldierBody.new(cloth, pants, vest, Color(0.65, 0.1, 0.08), kind)
 	add_child(_model)
 	_arms = _model.arms
 	_muzzle = _model.muzzle

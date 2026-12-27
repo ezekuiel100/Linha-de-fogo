@@ -114,7 +114,7 @@ func _on_signal() -> void:
 	helicopter.landed.connect(_on_landed)
 	# Vem do sul, para a porta ficar virada para o acampamento na decolagem.
 	helicopter.arrive(landing() + Vector3(-25, 130, 235), landing(), FLIGHT_TIME)
-	_after(3.0, _send_wave.bind(4))
+	_after(3.0, _send_wave.bind(3, Enemy.Kind.HEAVY))
 	_after(15.0, _send_wave.bind(2))
 
 
@@ -136,11 +136,16 @@ func _on_board() -> void:
 	_after(6.5, completed.emit)
 
 
+func send_backup(_officer: Enemy) -> bool:
+	return _send_wave(_backup.size())
+
+
 ## Reforços surgem na borda, longe e de preferência fora da vista do jogador.
-func _send_wave(count: int) -> void:
+## `leader` é o tipo do primeiro; os demais são soldados comuns. Devolve se alguém veio.
+func _send_wave(count: int, leader := Enemy.Kind.SOLDIER) -> bool:
 	count = mini(count, MAX_ALIVE - main.enemies.size())
 	if count <= 0 or not _player.alive or step == Step.LEAVING:
-		return
+		return false
 	var options := WAVE_POINTS.filter(func(p: Vector3) -> bool:
 		return p.distance_to(_player.global_position) > WAVE_MIN_DIST)
 	options.sort_custom(func(a: Vector3, b: Vector3) -> bool: return _wave_cost(a) < _wave_cost(b))
@@ -148,11 +153,8 @@ func _send_wave(count: int) -> void:
 		# Divide o grupo entre as duas melhores entradas.
 		var center: Vector3 = options[i % 2]
 		var guess := center + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4))
-		var e := Enemy.new()
-		e.hunter = true
-		e.position = NavigationServer3D.map_get_closest_point(
-			_world.get_world_3d().navigation_map, _world.ground(guess.x, guess.z))
-		main.add_enemy(e)
+		_spawn_hunter(guess, leader if i == 0 else Enemy.Kind.SOLDIER)
+	return true
 
 
 func _wave_cost(p: Vector3) -> float:

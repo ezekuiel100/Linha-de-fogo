@@ -172,7 +172,7 @@ func _send_wave(count: int) -> void:
 		var p := JungleWorld.PICKUP + Vector2(cos(a), -sin(a)) * randf_range(AMBUSH_DIST, AMBUSH_DIST + 8.0)
 		var e := Enemy.new()
 		e.hunter = true
-		e.rocket = i == 0
+		e.kind = Enemy.Kind.ROCKET if i == 0 else Enemy.Kind.SOLDIER
 		e.position = NavigationServer3D.map_get_closest_point(map, _world.ground(p.x, p.y))
 		main.add_enemy(e)
 

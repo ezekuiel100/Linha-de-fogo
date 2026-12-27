@@ -193,9 +193,10 @@ func _fire() -> void:
 		if hit.collider is Enemy:
 			var enemy: Enemy = hit.collider
 			var head := enemy.is_head(hit.position)
-			enemy.take_damage(gun.damage * (gun.head_mult if head else 1.0), player.global_position)
-			Fx.root.impact(to, hit.normal, Color(0.5, 0.08, 0.06), false)
-			Sfx.play_at("body", to)
+			var plated := enemy.is_plated(player.global_position, head)
+			enemy.take_damage(gun.damage * (gun.head_mult if head else 1.0), player.global_position, head)
+			Fx.root.impact(to, hit.normal, Color(1.0, 0.8, 0.4) if plated else Color(0.5, 0.08, 0.06), false)
+			Sfx.play_at("ping" if plated else "body", to)
 			var killed := not enemy.is_alive()
 			Sfx.play("kill" if killed else "hit", -8.0, 0.0)
 			hit_enemy.emit(killed, head)

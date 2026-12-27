@@ -180,11 +180,11 @@ func _define_enemies() -> void:
 		_soldier(c + Vector2(-9, 13), [c + Vector2(-14, 12), c + Vector2(4, 14)])
 		_soldier(c + Vector2(15, 2), [c + Vector2(17, -8), c + Vector2(17, 13)])
 		_soldier(c + Vector2(-8, -4), [c + Vector2(-12, -2), c + Vector2(6, -3)])
-		_soldier(c + Vector2(0, 17), [], true)
+		_soldier(c + Vector2(0, 17), [], Enemy.Kind.ROCKET)
 
 
-func _soldier(at: Vector2, route: Array, rocket := false) -> void:
-	enemy_spawns.append({"pos": ground(at.x, at.y, 0.1), "tower": false, "rocket": rocket,
+func _soldier(at: Vector2, route: Array, kind := Enemy.Kind.SOLDIER) -> void:
+	enemy_spawns.append({"pos": ground(at.x, at.y, 0.1), "tower": false, "kind": kind,
 		"route": route.map(func(p: Vector2) -> Vector3: return ground(p.x, p.y))})
 
 

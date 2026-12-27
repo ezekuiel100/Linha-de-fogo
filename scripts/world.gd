@@ -42,7 +42,7 @@ var mountains := STONE
 
 ## Locais das caixas de munição.
 var ammo_points: Array[Vector3] = []
-## Cada item: {pos, tower, route}, com "rocket" opcional
+## Cada item: {pos, tower, route}, com "kind" opcional (Enemy.Kind)
 var enemy_spawns: Array[Dictionary] = []
 
 ## Navegação à parte para os tanques, que são largos demais para a da infantaria.

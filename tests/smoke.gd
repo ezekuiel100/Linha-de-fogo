@@ -17,7 +17,7 @@ func _ready() -> void:
 	var parts := {
 		"movement": _movement, "views": _views, "shooting": _shooting,
 		"pistol": _pistol, "grenade": _grenade, "mission": _mission,
-		"stealth": _stealth_and_patrol, "combat": _combat_and_defeat,
+		"stealth": _stealth_and_patrol, "combat": _combat_and_defeat, "kinds": _kinds, "kinds_views": _kinds_views,
 		"tank": _tank, "plains": _plains, "chopper": _chopper, "missile": _missile,
 		"jungle": _jungle, "jungle_views": _jungle_views,
 		"jet": _jet, "jet_safety": _jet_safety, "dogfight": _dogfight, "sea": _sea, "sea_views": _sea_views, "fps": _fps, "restart": _restart}
@@ -437,6 +437,202 @@ func _combat_and_defeat() -> void:
 	await get_tree().create_timer(2.4, true).timeout
 	check("tela de derrota pausa o jogo", get_tree().paused)
 	await shot("11_derrota")
+
+
+## Deixa só um inimigo agindo; os outros nem ficam na linha de tiro.
+func only(e: Enemy) -> void:
+	freeze(true)
+	for other: Enemy in main.enemies:
+		other.collision_layer = Game.LAYER_ENEMY if other == e else 0
+	e.set_physics_process(true)
+
+
+func find_kind(kind: Enemy.Kind) -> Enemy:
+	for e: Enemy in main.enemies:
+		if e.kind == kind:
+			return e
+	return null
+
+
+## Leva o jogador a um ponto no chão que o inimigo enxerga, à distância pedida.
+func face_enemy(e: Enemy, dist: float) -> bool:
+	for i in 72:
+		var o := Vector2.from_angle(PI / 2.0 + i * 0.0436 * (1 if i % 2 == 0 else -1)) * dist
+		var p: Vector3 = main.world.ground(e.global_position.x + o.x, e.global_position.z + o.y, 0.1)
+		if sees(e._eye_pos(), p + Vector3(0, 0.9, 0)) and sees(e._eye_pos(), p + Vector3(0, 1.6, 0)):
+			place(p, e.global_position + Vector3(0, 1.3, 0))
+			return true
+	return false
+
+
+func _kinds() -> void:
+	var sniper := find_kind(Enemy.Kind.SNIPER)
+	var heavy := find_kind(Enemy.Kind.HEAVY)
+	var officer := find_kind(Enemy.Kind.OFFICER)
+	check("os três tipos estão no acampamento", sniper != null and heavy != null and officer != null)
+
+	# Atirador de elite: acerta quem fica parado e erra quem anda de lado.
+	only(sniper)
+	check("há de onde ver o atirador", face_enemy(sniper, 34.0))
+	sniper._enter_combat(player.global_position)
+	var t := 0.0
+	while sniper.aiming <= 0.0 and t < 5.0:
+		await wait(0.05)
+		t += 0.05
+	await wait(0.1)
+	check("laser avisa antes do tiro", sniper._laser.visible and player.health == 100.0, "mira=%.2f" % sniper.aiming)
+	await wait(Enemy.AIM_TIME + 0.2)
+	check("tiro de elite fere quem fica parado", player.health <= 100.0 - Enemy.SNIPER_DAMAGE and player.alive, "vida=%.0f" % player.health)
+	player.health = 100.0
+	var shots := 0
+	var before := 0.0
+	t = 0.0
+	var side := "move_left"
+	press(side)
+	var turn := 0.0
+	while t < 14.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		turn += get_physics_process_delta_time()
+		aim_at(sniper.global_position + Vector3(0, 1.3, 0))
+		shots += 1 if before > 0.9 and sniper.aiming == 0.0 else 0
+		before = sniper.aiming
+		# Só muda de lado entre um tiro e outro.
+		if turn > 2.0 and sniper.aiming == 0.0:
+			turn = 0.0
+			release(side)
+			side = "move_right" if side == "move_left" else "move_left"
+			press(side)
+	release(side)
+	check("quem anda de lado escapa", shots >= 2 and player.health == 100.0, "%d tiros, vida=%.0f" % [shots, player.health])
+	face_enemy(sniper, 34.0)
+	t = 0.0
+	while sniper.aiming < 0.3 and t < 6.0:
+		await wait(0.05)
+		t += 0.05
+	sniper.take_damage(10.0, player.global_position)
+	check("levar um tiro desfaz a mira", t < 6.0 and sniper.aiming == 0.0)
+
+	# Blindado: placa na frente, fraco na cabeça e nas costas.
+	only(heavy)
+	heavy.set_physics_process(false)
+	var ahead := heavy.global_position - heavy.global_basis.z * 5.0
+	var behind := heavy.global_position + heavy.global_basis.z * 5.0
+	var hits: Array[float] = []
+	for hit: Array in [[ahead, false], [behind, false], [ahead, true]]:
+		heavy.health = Enemy.HEAVY_HEALTH
+		heavy.take_damage(40.0, hit[0], hit[1])
+		hits.append(Enemy.HEAVY_HEALTH - heavy.health)
+	check("placa protege só a frente do corpo", hits == ([20.0, 40.0, 40.0] as Array[float]), str(hits))
+	heavy.health = Enemy.HEAVY_HEALTH
+	for i in 12:
+		heavy.flee_grenade(heavy.global_position + Vector3(1, 0, 0))
+	check("blindado não foge de granada", heavy._flee_t <= 0.0)
+	heavy.global_position = Vector3(0, 0.1, -6)
+	heavy.rotation.y = PI
+	place(Vector3(0, 0.1, 8), heavy.global_position + Vector3(0, 1.3, 0))
+	await wait(0.3)
+	press("aim")
+	await wait(0.5)
+	aim_at(heavy.global_position + Vector3(0, 1.2, 0))
+	press("fire")
+	await wait(0.5)
+	release("fire")
+	release("aim")
+	check("tiro de verdade passa pela placa pela metade", heavy.is_alive() and heavy.health < Enemy.HEAVY_HEALTH, "vida=%.0f" % heavy.health)
+	heavy.set_physics_process(true)
+	heavy._enter_combat(player.global_position)
+	var fired := 0
+	var left := heavy._burst
+	t = 0.0
+	while t < 5.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		fired += 1 if heavy._burst < left else 0
+		left = heavy._burst
+	check("blindado atira rajadas longas", fired >= 16, "%d tiros em 5 s" % fired)
+
+	# Oficial: chama reforços, recomeça se for ferido e para se morrer.
+	player.health = 100.0
+	only(officer)
+	place(main.world.ground(0, 60, 0.1), Vector3.ZERO)
+	var count: int = main.enemies.size()
+	heavy.state = Enemy.State.COMBAT
+	heavy.global_position = officer.global_position + Vector3(-12, 0, 0)
+	await wait(0.5)
+	check("oficial não chama com o jogador longe", officer.state != Enemy.State.CALL and officer.call == 0.0)
+	place(main.world.ground(0, 30, 0.1), Vector3.ZERO)
+	await wait(1.0)
+	check("oficial reage a combate por perto", officer.state == Enemy.State.CALL and officer.call > 0.0, "%.2f" % officer.call)
+	await wait(3.0)
+	var reached := officer.call
+	officer.take_damage(10.0, player.global_position)
+	check("ferir o oficial interrompe a chamada", reached > 0.3 and officer.call == 0.0 and officer.state == Enemy.State.CALL)
+	await wait(Enemy.CALL_TIME - 0.5)
+	check("reforços ainda não vieram", main.enemies.size() == count)
+	await wait(1.0)
+	check("reforços chegam ao fim da chamada", main.enemies.size() == count + 2, "%d inimigos" % main.enemies.size())
+	only(officer)
+	officer._call_cd = 0.0
+	await wait(1.5)
+	check("segunda chamada começa", officer.state == Enemy.State.CALL and officer.call > 0.0)
+	officer.take_damage(500.0, player.global_position)
+	count = main.enemies.size()
+	await wait(Enemy.CALL_TIME)
+	check("oficial morto não chama ninguém", main.enemies.size() == count and officer.call == 0.0)
+
+	# O oficial do posto de comando da planície usa a chamada comum às missões.
+	Game.mission = 1
+	await _load_main()
+	freeze(true)
+	freeze_armor(true)
+	officer = find_kind(Enemy.Kind.OFFICER)
+	count = main.enemies.size()
+	check("oficial no posto de comando", officer != null and main.mission.send_backup(officer) and main.enemies.size() == count + 3)
+	freeze(true)
+	var near: Enemy = main.enemies[count]
+	check("reforço da planície traz lança-foguete", near.kind == Enemy.Kind.ROCKET and near.hunter)
+	var gap := near.global_position.distance_to(officer.global_position)
+	check("reforço da planície surge longe do oficial, no chão", gap > 25.0 and gap < 70.0
+		and absf(near.global_position.y - main.world.height(near.global_position.x, near.global_position.z)) < 1.5, "%.0f m" % gap)
+
+
+func _kinds_views() -> void:
+	freeze(true)
+	var sniper := find_kind(Enemy.Kind.SNIPER)
+	var heavy := find_kind(Enemy.Kind.HEAVY)
+	var officer := find_kind(Enemy.Kind.OFFICER)
+	var row: Array[Enemy] = [main.enemies[2], sniper, heavy, officer]
+	player.weapon.visible = false
+	place(Vector3(0, 0.1, 11.6), Vector3(0, 1.0, 7))
+	for back: bool in [false, true]:
+		for i in row.size():
+			row[i].global_position = Vector3(-2.1 + i * 1.4, 0, 7)
+			row[i].rotation.y = 0.35 if back else PI + 0.35
+			row[i].reset_physics_interpolation()
+			row[i]._model.arms.rotation.x = -0.15
+		await wait(0.3)
+		await shot("141_tipos_costas" if back else "140_tipos_frente")
+	officer.rotation.y = PI + 0.3
+	officer.call = 0.6
+	for i in 40:
+		officer._model.use_radio(true, 0.05)
+	place(Vector3(2.1, 0.1, 9.6), Vector3(2.1, 1.2, 7))
+	await wait(0.2)
+	await shot("142_oficial_no_radio")
+	officer.call = 0.0
+	player.weapon.visible = true
+	sniper.global_position = Vector3(21, 4.1, -1)
+	sniper.reset_physics_interpolation()
+	only(sniper)
+	face_enemy(sniper, 34.0)
+	sniper._enter_combat(player.global_position)
+	while sniper.aiming < 0.6:
+		await wait(0.02)
+	await shot("143_laser")
+	while sniper.aiming < 0.9:
+		await wait(0.02)
+	await shot("144_laser_travado")
 
 
 func freeze_armor(on: bool) -> void:

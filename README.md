@@ -89,6 +89,18 @@ Você é membro de uma força especial que combate uma organização terrorista 
 
 Não é preciso eliminar todos. O fuzil é ouvido a 65 m, e a pistola silenciada, a 9 m. Um arco amarelo em volta da mira avisa que alguém está começando a notar você.
 
+### Tipos de inimigo
+
+| Tipo | Como reconhecer | O que faz | Como vencer |
+|---|---|---|---|
+| Soldado | Faixa vermelha e fuzil | Patrulha e atira em rajadas curtas | Qualquer arma |
+| Lança-foguete | Tubo no ombro | Ameaça tanques e helicópteros | Acerte antes que ele mire |
+| Atirador de elite | Capa cor de areia, fuzil longo e laser vermelho | Um tiro forte, de até 110 m | Ande de lado ou se esconda enquanto o laser estiver em você; acertá-lo desfaz a mira |
+| Blindado pesado | Placas de aço, capacete e metralhadora | Avança devagar com rajadas longas e não foge de granada | Cabeça, lados ou costas: a placa da frente corta o dano pela metade |
+| Oficial | Boina vermelha e antena nas costas | Com combate por perto, se esconde e chama reforços pelo rádio, até duas vezes | Mate-o antes do alarme, ou siga o marcador vermelho: a chamada leva 7 s, e feri-lo a faz recomeçar |
+
+No deserto, o atirador fica na torre da direita, o blindado ronda a antena e o oficial guarda os documentos; outro blindado vem com os reforços da zona de pouso. Na planície, há um oficial no posto de comando. A selva ainda usa só os dois primeiros tipos.
+
 ### Missão 3: planície (primeira versão)
 
 1. Entre no tanque e destrua os seis canhões antitanque.
@@ -145,6 +157,7 @@ Regra: só avançamos quando a etapa atual estiver divertida.
 - [x] Fuga até um ponto de extração, com reforços e helicóptero
 - [x] Granadas
 - [x] Segunda arma: pistola silenciada
+- [x] Tipos de inimigo: atirador de elite, blindado pesado e oficial
 - [ ] Jogar e ajustar ritmo, reforços e furtividade
 
 ### 3. Veículos
@@ -219,7 +232,7 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/fx.gd` | Efeitos visuais: tiros, explosões e fumaça |
 | `scripts/sfx.gd` | Sons |
 
-Para mudar a dificuldade, ajuste no início de `scripts/enemy.gd`: `DAMAGE` (dano por tiro), `SPREAD` (quanto maior, pior a mira) e `MAX_SHOOTERS` (quantos atiram ao mesmo tempo). O tamanho dos reforços está nas chamadas de `_send_wave` em `scripts/desert_mission.gd`.
+Para mudar a dificuldade, ajuste no início de `scripts/enemy.gd`: `DAMAGE` (dano por tiro), `SPREAD` (quanto maior, pior a mira) e `MAX_SHOOTERS` (quantos atiram ao mesmo tempo). Logo abaixo ficam os números de cada tipo, como `SNIPER_DAMAGE`, `AIM_TIME` (tempo do laser), `HEAVY_HEALTH`, `CALL_TIME` (duração da chamada) e `CALLS`. O tipo de cada inimigo do mapa é o `kind` em `_define_enemies`. O tamanho dos reforços está nas chamadas de `_send_wave` em `scripts/desert_mission.gd`.
 
 Na planície, ajuste em `scripts/armor_ai.gd` o `VOLLEY_GAP` (intervalo entre tiros inimigos) e o `error_rate` (quanto maior, pior a mira). A vida e o dano dos tanques estão em `scripts/plains_mission.gd`.
 

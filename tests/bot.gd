@@ -22,6 +22,10 @@ var _path_i := 0
 var _repath := 0.0
 var _hide := false
 var _fetching := false
+## Dano sofrido por tipo de inimigo.
+var _by_kind := {}
+## Há quanto tempo um laser está nele.
+var _lased := 0.0
 
 
 func _ready() -> void:
@@ -34,6 +38,7 @@ func _ready() -> void:
 		await get_tree().process_frame
 	player = main.player
 	var last := player.health
+	player.damaged.connect(_count_damage)
 	var marks := {}
 	while t < LIMIT and player.alive and not main.finished:
 		await get_tree().physics_frame
@@ -46,8 +51,8 @@ func _ready() -> void:
 		if not marks.has(step):
 			marks[step] = int(t)
 	var result := "VENCEU" if main.finished and player.alive else ("MORREU" if not player.alive else "TEMPO")
-	print("BOT %s em %d s | etapa %s | abates %d | dano %d | munição %d | %s" % [result, t,
-		DesertMission.Step.keys()[main.mission.step], main._kills, damage_taken,
+	print("BOT %s em %d s | etapa %s | abates %d | dano %d %s | munição %d | %s" % [result, t,
+		DesertMission.Step.keys()[main.mission.step], main._kills, damage_taken, _by_kind,
 		player.weapon.ammo + player.weapon.reserve, marks])
 	if result == "TEMPO":
 		print("BOT   parado em %s | vida %d | escondido %s | busca munição %s | aviso '%s'" % [
@@ -72,6 +77,8 @@ func _play(delta: float) -> void:
 	elif player.health > 85.0:
 		_hide = false
 
+	var laser: bool = main.enemies.any(func(e: Enemy) -> bool: return e.aiming > 0.0)
+	_lased = _lased + delta if laser else 0.0
 	var goal := m.landing()
 	if m.step == DesertMission.Step.CAMP:
 		goal = main.world.radio_point if m._radio.enabled else main.world.docs_point
@@ -105,17 +112,30 @@ func _play(delta: float) -> void:
 		_fight(delta)
 		var side := Vector3(cos(t * 1.4), 0, sin(t * 0.9))
 		_move(Vector3.ZERO if _hide else side * 0.8)
+	elif _hide and _lased > REACTION:
+		_hold("fire", false)
 	elif _hide or using or flat < 1.2:
 		_hold("fire", false)
 		_move(Vector3.ZERO)
 	else:
 		_hold("fire", false)
 		_walk(goal, delta)
-	_hold("crouch", _hide)
+	# Com o laser em cima, larga o que está fazendo e anda de lado.
+	if _lased > REACTION:
+		_hold("interact", false)
+		_move(Basis(Vector3.UP, player.yaw) * (Vector3.RIGHT if fmod(t, 6.0) < 3.0 else Vector3.LEFT))
+	_hold("crouch", _hide and _lased <= REACTION)
 	if player.weapon.ammo < 10 and _target == null:
 		_hold("reload", true)
 	else:
 		_hold("reload", false)
+
+
+func _count_damage(from: Vector3) -> void:
+	for e: Enemy in main.enemies:
+		if e.global_position.distance_to(from) < 0.5:
+			var kind: String = Enemy.Kind.keys()[e.kind]
+			_by_kind[kind] = _by_kind.get(kind, 0) + 1
 
 
 func _pick_target(delta: float) -> void:

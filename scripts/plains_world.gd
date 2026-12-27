@@ -228,16 +228,16 @@ func _define_enemies() -> void:
 		_soldier(g + Vector2(-5, -4), [g + Vector2(-9, -4), g + Vector2(-3, 7)])
 		_soldier(g + Vector2(5, -5), [g + Vector2(9, -5), g + Vector2(4, 8)])
 	for i in [0, 2, 4]:
-		_soldier((guns[i] + guns[i + 1]) / 2.0, [], true)
-	_soldier(HQ + Vector2(-9, 15), [], true)
-	_soldier(HQ + Vector2(11, 14), [], true)
+		_soldier((guns[i] + guns[i + 1]) / 2.0, [], Enemy.Kind.ROCKET)
+	_soldier(HQ + Vector2(-9, 15), [], Enemy.Kind.ROCKET)
+	_soldier(HQ + Vector2(11, 14), [], Enemy.Kind.ROCKET)
 	_soldier(HQ + Vector2(0, 19), [HQ + Vector2(-14, 20), HQ + Vector2(14, 20)])
 	_soldier(HQ + Vector2(-18, 0), [HQ + Vector2(-20, -10), HQ + Vector2(-20, 14)])
-	_soldier(HQ + Vector2(20, 0), [HQ + Vector2(21, -10), HQ + Vector2(21, 14)])
+	_soldier(HQ + Vector2(20, 0), [HQ + Vector2(21, -10), HQ + Vector2(21, 14)], Enemy.Kind.OFFICER)
 
 
-func _soldier(at: Vector2, route: Array, rocket := false) -> void:
-	enemy_spawns.append({"pos": ground(at.x, at.y, 0.1), "tower": false, "rocket": rocket,
+func _soldier(at: Vector2, route: Array, kind := Enemy.Kind.SOLDIER) -> void:
+	enemy_spawns.append({"pos": ground(at.x, at.y, 0.1), "tower": false, "kind": kind,
 		"route": route.map(func(p: Vector2) -> Vector3: return ground(p.x, p.y))})
 
 

@@ -17,6 +17,7 @@ var _tanks_lost := 0
 
 func _begin() -> void:
 	_world = main.world
+	_backup = [Enemy.Kind.ROCKET, Enemy.Kind.SOLDIER, Enemy.Kind.SOLDIER]
 	for p in _world.guns:
 		var g := AtGun.new()
 		g.position = _world.ground(p.x, p.y)

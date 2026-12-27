@@ -73,7 +73,7 @@ func _on_damaged(from: Vector3) -> void:
 		var d := a.global_position.distance_to(from)
 		if a != chopper and d < best:
 			best = d
-			source = "antiaéreo" if a is Flak else ("míssil" if a is Sam else ("helicóptero" if a is Chopper else ("foguete" if a is Enemy and a.rocket else "fuzil")))
+			source = "antiaéreo" if a is Flak else ("míssil" if a is Sam else ("helicóptero" if a is Chopper else ("foguete" if a is Enemy and a.kind == Enemy.Kind.ROCKET else "fuzil")))
 	_by_source[source] = _by_source.get(source, 0) + int(_before - chopper.health)
 	_before = chopper.health
 
@@ -181,7 +181,7 @@ func _pick_target(delta: float) -> void:
 			best = a
 			best_score = d
 	for e: Enemy in main.enemies:
-		var d := _far(e.global_position) + (30.0 if e.rocket else 70.0)
+		var d := _far(e.global_position) + (30.0 if e.kind == Enemy.Kind.ROCKET else 70.0)
 		if d < 150.0 and d < best_score and _visible(e.global_position + Vector3(0, 1.3, 0), null):
 			best = e
 			best_score = d

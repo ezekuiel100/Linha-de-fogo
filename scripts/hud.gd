@@ -198,7 +198,9 @@ func _draw_hud() -> void:
 
 	# Quem está começando a notar o jogador: o arco cresce até virar combate.
 	for e in enemies:
-		if e.state == Enemy.State.COMBAT or e.awareness < 0.08 or not e.sees_player():
+		if e.aiming > 0.0:
+			_draw_aim_warning(e)
+		if e.state == Enemy.State.COMBAT or e.state == Enemy.State.CALL or e.awareness < 0.08 or not e.sees_player():
 			continue
 		var to := e.global_position - player.global_position
 		var angle := atan2(to.x, -to.z) + player.yaw - PI / 2.0
@@ -267,12 +269,26 @@ func _draw_hud() -> void:
 		if locking and is_instance_valid(locking.lock_target) and m.get("armor") == locking.lock_target:
 			continue
 		_draw_marker(m.pos, m.text)
+	for e in enemies:
+		if e.call > 0.0:
+			_draw_marker(e.global_position + Vector3(0, 2.6, 0), "Oficial", DANGER, e.call)
 
 	# Ação em andamento
 	if player.use_progress > 0.0:
 		var at := c + Vector2(0, 80)
 		_canvas.draw_arc(at, 20.0, 0.0, TAU, 32, Color(0, 0, 0, 0.5), 8.0, true)
 		_canvas.draw_arc(at, 20.0, -PI / 2.0, -PI / 2.0 + TAU * player.use_progress, 32, ACCENT, 5.0, true)
+
+
+## Arco vermelho do lado do atirador de elite: fecha até o tiro e engrossa quando o ponto trava.
+func _draw_aim_warning(e: Enemy) -> void:
+	var c := _canvas.size / 2.0
+	var to := e.global_position - player.global_position
+	var angle := atan2(to.x, -to.z) + player.yaw - PI / 2.0
+	var half := lerpf(0.5, 0.05, e.aiming)
+	var locked := e.aiming >= 1.0 - Enemy.AIM_LOCK / Enemy.AIM_TIME
+	_canvas.draw_arc(c, 140.0, angle - half, angle + half, 16, Color(0, 0, 0, 0.4), 9.0 if locked else 6.0, true)
+	_canvas.draw_arc(c, 140.0, angle - half, angle + half, 16, DANGER, 7.0 if locked else 4.0, true)
 
 
 ## Arma e granadas
@@ -457,7 +473,8 @@ func _bar(rect: Rect2, ratio: float, color: Color) -> void:
 
 
 ## Losango sobre o objetivo; fora da tela, fica preso à borda apontando o lado certo.
-func _draw_marker(pos: Vector3, text: String) -> void:
+## `progress` desenha um anel em volta, como o do pedido de reforços.
+func _draw_marker(pos: Vector3, text: String, color := ACCENT, progress := 0.0) -> void:
 	var cam := player.camera
 	var size := _canvas.size
 	var area := Rect2(Vector2(70, 150), size - Vector2(140, 330))
@@ -478,11 +495,14 @@ func _draw_marker(pos: Vector3, text: String) -> void:
 		p = mid + dir * minf(reach.x / maxf(absf(dir.x), 0.001), reach.y / maxf(absf(dir.y), 0.001))
 	# Perto do centro fica discreto, para não atrapalhar a mira.
 	var alpha := 0.35 if p.distance_to(size / 2.0) < 90.0 else 0.95
-	for ring: Array in [[11.0, Color(0, 0, 0, alpha * 0.5)], [8.0, Color(ACCENT, alpha)]]:
+	for ring: Array in [[11.0, Color(0, 0, 0, alpha * 0.5)], [8.0, Color(color, alpha)]]:
 		var r: float = ring[0]
 		_canvas.draw_colored_polygon(PackedVector2Array([
 			p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)]), ring[1])
-	_string(p + Vector2(-100, -18), "%s  %d m" % [text, player.global_position.distance_to(pos)], 16,
+	if progress > 0.0:
+		_canvas.draw_arc(p, 17.0, 0.0, TAU, 32, Color(0, 0, 0, 0.5), 6.0, true)
+		_canvas.draw_arc(p, 17.0, -PI / 2.0, -PI / 2.0 + TAU * progress, 32, color, 4.0, true)
+	_string(p + Vector2(-100, -18 if progress <= 0.0 else -26), "%s  %d m" % [text, player.global_position.distance_to(pos)], 16,
 		Color(INK, alpha), HORIZONTAL_ALIGNMENT_CENTER, 200)
 
 
