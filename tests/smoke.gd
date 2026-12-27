@@ -17,7 +17,7 @@ func _ready() -> void:
 	var parts := {
 		"movement": _movement, "views": _views, "shooting": _shooting,
 		"pistol": _pistol, "arsenal": _arsenal, "grenade": _grenade, "mission": _mission,
-		"stealth": _stealth_and_patrol, "combat": _combat_and_defeat, "kinds": _kinds, "kinds_views": _kinds_views,
+		"stealth": _stealth_and_patrol, "combat": _combat_and_defeat, "kinds": _kinds, "kinds_views": _kinds_views, "voices": _voices,
 		"tank": _tank, "plains": _plains, "chopper": _chopper, "missile": _missile,
 		"jungle": _jungle, "jungle_views": _jungle_views,
 		"jet": _jet, "jet_safety": _jet_safety, "dogfight": _dogfight, "sea": _sea, "sea_views": _sea_views, "fps": _fps, "restart": _restart}
@@ -709,7 +709,8 @@ func _kinds() -> void:
 	while t < 5.0:
 		await get_tree().physics_frame
 		t += get_physics_process_delta_time()
-		fired += 1 if heavy._burst < left else 0
+		# No último tiro da rajada, a contagem volta ao começo da próxima.
+		fired += 1 if heavy._burst != left else 0
 		left = heavy._burst
 	check("blindado atira rajadas longas", fired >= 16, "%d tiros em 5 s" % fired)
 
@@ -794,6 +795,130 @@ func _kinds_views() -> void:
 	while sniper.aiming < 0.9:
 		await wait(0.02)
 	await shot("144_laser_travado")
+
+
+## Deixa o soldado calmo e parado num ponto, sem nenhuma fala no ar.
+func calm_at(e: Enemy, x: float) -> void:
+	e.global_position = Vector3(x, 0.1, 0)
+	e.state = Enemy.State.PATROL
+	e.awareness = 0.0
+	e._shout_t = 0.0
+	hush()
+
+
+func hush() -> void:
+	var v := Voices.root
+	if v.speaker:
+		v.hush(v.speaker)
+	v._pause = 0.0
+	v._rank = -1
+	v._rest.clear()
+
+
+func said(line: Voices.Line) -> bool:
+	return Voices.LINES[line].texts.any(func(text: String) -> bool: return Voices.root.caption.ends_with(": " + text))
+
+
+func _voices() -> void:
+	var v := Voices.root
+	var missing: Array[String] = []
+	for line: Voices.Line in Voices.LINES:
+		for i in Voices.LINES[line].texts.size():
+			if not ResourceLoader.exists(Voices.file_of(line, i)):
+				missing.append(Voices.file_of(line, i))
+	check("todas as falas têm arquivo", missing.is_empty() and v._streams.size() == 24, "%d falas %s" % [v._streams.size(), missing])
+
+	# O alarme vai com o grito, e não com o olhar.
+	freeze(true)
+	var squad: Array[Enemy] = []
+	for e: Enemy in main.enemies:
+		if e.kind == Enemy.Kind.SOLDIER and not e.stationary:
+			squad.append(e)
+	var a := squad[0]
+	var b := squad[1]
+	var c := squad[2]
+	place(Vector3(0, 0.1, 16), Vector3(0, 1.4, 0))
+	calm_at(a, 0.0)
+	calm_at(b, 14.0)
+	calm_at(c, 60.0)
+	a.set_physics_process(true)
+	a._enter_combat(player.global_position)
+	await wait(Enemy.SHOUT_DELAY - 0.3)
+	check("ninguém sabe antes do grito", b.state == Enemy.State.PATROL and v.caption == "")
+	await wait(0.5)
+	check("o grito avisa quem está perto", b.state == Enemy.State.SEARCH and v.speaker == a and said(Voices.Line.CONTACT), v.caption)
+	check("e não avisa quem está longe", c.state == Enemy.State.PATROL)
+	check("a voz sai de quem fala", v._mouth.stream != null and v._mouth.global_position.distance_to(a.mouth()) < 0.5
+		and is_equal_approx(v._mouth.pitch_scale, a.voice))
+	await shot("120_legenda")
+	# O primeiro grito alertou o acampamento inteiro.
+	for e: Enemy in main.enemies:
+		e.state = Enemy.State.PATROL
+	calm_at(b, 14.0)
+	a._enter_combat(player.global_position)
+	await wait(0.3)
+	a.take_damage(500.0, player.global_position)
+	await wait(1.0)
+	check("morto antes do grito, não avisa ninguém", b.state == Enemy.State.PATROL and v.caption == "", v.caption)
+
+	# Cada barulho tem a sua reação.
+	b.hear(b.global_position + Vector3(3, 0, 0), 11.0)
+	check("barulho baixo desperta suspeita", said(Voices.Line.NOISE), v.caption)
+	calm_at(b, 14.0)
+	b.hear(b.global_position + Vector3(20, 0, 0), 65.0)
+	check("tiro desperta o alarme", said(Voices.Line.ALARM), v.caption)
+	hush()
+	b.stationary = true
+	b._wait = 0.05
+	b.set_physics_process(true)
+	b.rotation.y = 0.0 # de costas para o jogador
+	place(Vector3(14, 0.1, 50), Vector3.ZERO)
+	await wait(0.3)
+	check("quem desiste da busca se acalma", b.state == Enemy.State.PATROL and said(Voices.Line.CALM), v.caption)
+	b.set_physics_process(false)
+	place(Vector3(0, 0.1, 16), Vector3(0, 1.4, 0))
+
+	# Uma voz por vez; só o mais urgente interrompe.
+	calm_at(c, 5.0)
+	check("fala quando há silêncio", c.is_alive() and v.say(c, Voices.Line.CONTACT))
+	check("ninguém fala por cima", not v.say(b, Voices.Line.LOST) and v.speaker == c)
+	check("granada interrompe", v.say(b, Voices.Line.GRENADE) and v.speaker == b and said(Voices.Line.GRENADE))
+	c.state = Enemy.State.COMBAT
+	b.take_damage(500.0, player.global_position)
+	check("a morte corta a fala", v.caption == "" and v.speaker == null and not v._mouth.playing)
+	await wait(1.0)
+	check("companheiro avisa da baixa", v.speaker == c and said(Voices.Line.DOWN), v.caption)
+
+	hush()
+	v.say(c, Voices.Line.CONTACT)
+	var length := v._left
+	await wait(length + 0.1)
+	check("a legenda some com a voz", length > 0.8 and length < 4.0 and v.caption == "", "%.1f s" % length)
+	check("há um respiro entre as falas", not v.say(c, Voices.Line.LOST))
+	await wait(Voices.PAUSE)
+	check("depois do respiro, outra fala sai", v.say(c, Voices.Line.LOST))
+	var repeated := 0
+	var before := ""
+	for i in 30:
+		hush()
+		v.say(c, Voices.Line.CONTACT)
+		repeated += 1 if v.caption == before else 0
+		before = v.caption
+	check("a mesma frase não sai duas vezes seguidas", repeated == 0)
+	hush()
+	place(main.world.ground(5, Voices.RANGE + 5.0, 0.1), Vector3.ZERO)
+	await wait(0.1)
+	check("de longe não se ouve", not v.say(c, Voices.Line.CONTACT) and v.caption == "")
+
+	main._pause()
+	await wait(0.2)
+	var option: CheckButton = main.hud._box.find_children("*", "CheckButton", true, false)[1]
+	check("menu mostra a opção de legendas", option.text.begins_with("Legendas") and option.button_pressed)
+	await shot("121_legenda_opcao")
+	option.button_pressed = false
+	check("menu desliga as legendas", not Game.captions)
+	option.button_pressed = true
+	main._resume()
 
 
 func freeze_armor(on: bool) -> void:

@@ -24,7 +24,7 @@ winget install GodotEngine.GodotEngine
 | 1, 2, Q ou roda do mouse | Alternar entre a arma principal e a pistola |
 | G | Granada |
 | E | Usar: munição, explosivo, documentos, embarque |
-| Esc | Pausar e ajustar a sensibilidade |
+| Esc | Pausar e ajustar a sensibilidade e as legendas |
 | F3 | Mostrar ou esconder o FPS (também nos menus) |
 | F11 | Alternar tela cheia |
 
@@ -112,6 +112,12 @@ Não é preciso eliminar todos. O fuzil é ouvido a 65 m, e a pistola silenciada
 | Oficial | Boina vermelha e antena nas costas | Com combate por perto, se esconde e chama reforços pelo rádio, até duas vezes | Mate-o antes do alarme, ou siga o marcador vermelho: a chamada leva 7 s, e feri-lo a faz recomeçar |
 
 No deserto, o atirador fica na torre da direita, o blindado ronda a antena e o oficial guarda os documentos; outro blindado vem com os reforços da zona de pouso. Na planície, há um oficial no posto de comando. A selva ainda usa só os dois primeiros tipos.
+
+### Falas dos inimigos
+
+Os soldados falam em português quando ouvem um barulho, veem você, perdem você de vista, fogem de uma granada, perdem um companheiro, chamam reforços ou desistem da busca. O som vem de onde o soldado está, e a legenda pode ser desligada nos menus.
+
+O alarme corre pela voz: quem vê você leva 0,8 s para gritar, e só então os companheiros a até 30 m ficam sabendo. Quem morre antes de gritar não avisa ninguém, mas o corpo ainda chama a atenção de quem está a até 8 m.
 
 ### Missão 3: planície (primeira versão)
 
@@ -244,8 +250,13 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/kit.gd` | Peças low poly usadas no cenário |
 | `scripts/fx.gd` | Efeitos visuais: tiros, explosões e fumaça |
 | `scripts/sfx.gd` | Sons |
+| `scripts/voices.gd` e `audio/voices` | Falas dos inimigos: frases, prioridade e gravações |
 
 Para mudar a dificuldade, ajuste no início de `scripts/enemy.gd`: `DAMAGE` (dano por tiro), `SPREAD` (quanto maior, pior a mira) e `MAX_SHOOTERS` (quantos atiram ao mesmo tempo). Logo abaixo ficam os números de cada tipo, como `SNIPER_DAMAGE`, `AIM_TIME` (tempo do laser), `HEAVY_HEALTH`, `CALL_TIME` (duração da chamada) e `CALLS`. O tipo de cada inimigo do mapa é o `kind` em `_define_enemies`. O tamanho dos reforços está nas chamadas de `_send_wave` em `scripts/desert_mission.gd`.
+
+O tempo até o grito (`SHOUT_DELAY`) e o alcance dele (`SHOUT_RANGE`) também ficam no início de `scripts/enemy.gd`.
+
+As vozes foram geradas por computador, com o Chatterbox (licença MIT) sobre um timbre sintético do Kokoro (licença Apache). Para trocar uma fala, substitua o `.ogg` de mesmo nome em `audio/voices`, ajuste a legenda em `LINES`, no início de `scripts/voices.gd`, e abra o projeto uma vez no editor para importar o arquivo. A frase número 1 de cada situação é o arquivo que termina em `_1`.
 
 Na planície, ajuste em `scripts/armor_ai.gd` o `VOLLEY_GAP` (intervalo entre tiros inimigos) e o `error_rate` (quanto maior, pior a mira). A vida e o dano dos tanques estão em `scripts/plains_mission.gd`.
 

@@ -110,7 +110,7 @@ func show_title() -> void:
 		var m := MissionList.ALL[i]
 		_button("%s  —  %s" % [m.title, m.feature], mission_chosen.emit.bind(i))
 	_sensitivity()
-	_fps_option()
+	_options()
 	_button("Sair", get_tree().quit)
 
 
@@ -133,7 +133,7 @@ func show_pause() -> void:
 	_button("Reiniciar missão", restart_pressed.emit)
 	_button("Escolher outra missão", title_pressed.emit)
 	_sensitivity()
-	_fps_option()
+	_options()
 	_button("Sair do jogo", get_tree().quit)
 
 
@@ -280,6 +280,9 @@ func _draw_hud() -> void:
 	for e in enemies:
 		if e.call > 0.0:
 			_draw_marker(e.global_position + Vector3(0, 2.6, 0), "Oficial", DANGER, e.call)
+
+	if Game.captions and Voices.root.caption != "":
+		_string(Vector2(c.x - 350.0, size.y - 52), Voices.root.caption, 22, INK, HORIZONTAL_ALIGNMENT_CENTER, 700)
 
 	# Ação em andamento
 	if player.use_progress > 0.0:
@@ -616,16 +619,25 @@ func _button(text: String, action: Callable) -> void:
 	_box.add_child(b)
 
 
-func _fps_option() -> void:
-	var b := CheckButton.new()
-	b.text = "Mostrar FPS (F3)"
-	b.add_theme_font_size_override("font_size", 18)
-	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	b.button_pressed = Game.show_fps
-	b.toggled.connect(Game.set_show_fps)
+func _options() -> void:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 40)
+	_box.add_child(row)
+	var fps := _check(row, "Mostrar FPS (F3)", Game.show_fps, Game.set_show_fps)
 	# A tecla F3 também funciona com o menu aberto.
-	Game.show_fps_changed.connect(b.set_pressed_no_signal)
-	_box.add_child(b)
+	Game.show_fps_changed.connect(fps.set_pressed_no_signal)
+	_check(row, "Legendas das falas", Game.captions, Game.set_captions)
+
+
+func _check(row: Control, text: String, on: bool, action: Callable) -> CheckButton:
+	var b := CheckButton.new()
+	b.text = text
+	b.add_theme_font_size_override("font_size", 18)
+	b.button_pressed = on
+	b.toggled.connect(action)
+	row.add_child(b)
+	return b
 
 
 func _sensitivity() -> void:

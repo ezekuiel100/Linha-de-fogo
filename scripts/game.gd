@@ -20,6 +20,8 @@ const LAYER_SIGHT := LAYER_WORLD | LAYER_CANOPY
 var sensitivity := 1.0
 ## Contador de quadros por segundo no canto da tela.
 var show_fps := false
+## Legenda das falas dos inimigos.
+var captions := true
 ## Missão escolhida, como posição em MissionList.ALL.
 var mission := 0
 ## Mostra a lista de missões; falso quando uma já foi escolhida.
@@ -62,8 +64,9 @@ func _ready() -> void:
 	if cfg.load(CONFIG_PATH) == OK:
 		sensitivity = clampf(cfg.get_value("controles", "sensibilidade", 1.0), 0.2, 3.0)
 		show_fps = bool(cfg.get_value("video", "mostrar_fps", false))
-		# Os testes contam com o fuzil.
+		# Os testes contam com o fuzil e com as legendas.
 		if not testing:
+			captions = bool(cfg.get_value("audio", "legendas", true))
 			primary = int(cfg.get_value("equipamento", "arma", 0))
 
 
@@ -82,6 +85,12 @@ func set_show_fps(on: bool) -> void:
 	show_fps_changed.emit(on)
 
 
+func set_captions(on: bool) -> void:
+	captions = on
+	if not testing:
+		save_config()
+
+
 func set_primary(index: int) -> void:
 	primary = index
 	# Os testes rodam ao mesmo tempo e dividem o arquivo de preferências.
@@ -95,6 +104,7 @@ func save_config() -> void:
 	cfg.set_value("controles", "sensibilidade", sensitivity)
 	cfg.set_value("video", "mostrar_fps", show_fps)
 	if not testing:
+		cfg.set_value("audio", "legendas", captions)
 		cfg.set_value("equipamento", "arma", primary)
 	cfg.save(CONFIG_PATH)
 

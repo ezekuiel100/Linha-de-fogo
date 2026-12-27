@@ -24,6 +24,7 @@ func _ready() -> void:
 	level.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(level)
 	level.add_child(Fx.new())
+	level.add_child(Voices.new())
 	world = MissionList.make_world(Game.mission)
 	level.add_child(world)
 

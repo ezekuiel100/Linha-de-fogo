@@ -64,6 +64,13 @@ const ALARM_RANGE := 40.0
 ## Mais longe que isto, o jogador ainda não é problema do oficial.
 const CALL_REACH := 70.0
 
+## Entre ver o jogador e gritar; quem morre antes disso não avisa ninguém.
+const SHOUT_DELAY := 0.8
+## Até onde os companheiros escutam o grito.
+const SHOUT_RANGE := 30.0
+## Barulho que se ouve de mais longe que isto é tiro ou explosão, e não um passo.
+const LOUD := 50.0
+
 var player: Player
 var health := 100.0
 var state := State.PATROL
@@ -78,6 +85,8 @@ var awareness := 0.0
 var aiming := 0.0
 ## Pedido de reforços do oficial, de 0 a 1.
 var call := 0.0
+## Tom da voz: cada soldado tem o seu.
+var voice := randf_range(0.9, 1.06)
 
 var _agent: NavigationAgent3D
 var _home := Vector3.ZERO
@@ -103,6 +112,7 @@ var _calls := CALLS
 var _call_cd := 0.0
 var _run_left := 0.0
 var _announced := false
+var _shout_t := 0.0
 var _model: SoldierBody
 var _arms: Node3D
 var _muzzle: Marker3D
@@ -125,8 +135,11 @@ func _ready() -> void:
 	if kind == Kind.HEAVY:
 		health = HEAVY_HEALTH
 		_run = 2.6
+		voice = 0.8
 	elif kind == Kind.SNIPER:
 		_build_sight()
+	elif kind == Kind.OFFICER:
+		voice = 0.95
 	_home = global_position
 	_home_yaw = rotation.y
 	_face = rotation.y
@@ -141,6 +154,22 @@ func is_alive() -> bool:
 
 func sees_player() -> bool:
 	return _sees
+
+
+func mouth() -> Vector3:
+	return global_position + Vector3(0, 1.6, 0)
+
+
+## Como a legenda chama quem fala.
+func title() -> String:
+	match kind:
+		Kind.SNIPER:
+			return "Atirador"
+		Kind.HEAVY:
+			return "Blindado"
+		Kind.OFFICER:
+			return "Oficial"
+	return "Soldado"
 
 
 func is_head(point: Vector3) -> bool:
@@ -174,9 +203,16 @@ func take_damage(amount: float, from: Vector3, head := false) -> void:
 
 ## Chamado em grupo quando alguém faz barulho.
 func hear(pos: Vector3, radius: float) -> void:
-	if state == State.DEAD or state == State.COMBAT or state == State.CALL:
-		return
 	if global_position.distance_to(pos) > radius:
+		return
+	if state == State.PATROL:
+		Voices.root.say(self, Voices.Line.ALARM if radius >= LOUD else Voices.Line.NOISE)
+	warned(pos)
+
+
+## Fica sabendo que há alguém perto de `pos` e vai procurar.
+func warned(pos: Vector3) -> void:
+	if state == State.DEAD or state == State.COMBAT or state == State.CALL:
 		return
 	# Quanto mais longe, menos precisa é a noção de onde veio o som.
 	var error := global_position.distance_to(pos) * 0.15
@@ -193,6 +229,7 @@ func flee_grenade(pos: Vector3) -> void:
 	if state == State.DEAD or kind == Kind.HEAVY \
 			or global_position.distance_to(pos) > Grenade.RADIUS or randf() < 0.35:
 		return
+	Voices.root.say(self, Voices.Line.GRENADE)
 	_flee(pos)
 
 
@@ -217,6 +254,10 @@ func _physics_process(delta: float) -> void:
 		if kind == Kind.OFFICER:
 			_check_alarm()
 	_call_cd = maxf(_call_cd - delta, 0.0)
+	if _shout_t > 0.0:
+		_shout_t -= delta
+		if _shout_t <= 0.0:
+			_shout()
 
 	var dir := Vector3.ZERO
 	var speed := PATROL_SPEED if state == State.PATROL else _run
@@ -271,7 +312,6 @@ func _look(step: float) -> void:
 			awareness += step / time
 			if awareness >= 1.0 and state != State.COMBAT and state != State.CALL:
 				_enter_combat(player.global_position)
-				get_tree().call_group("enemies", "hear", player.global_position, 30.0)
 			return
 	if state == State.PATROL:
 		awareness = maxf(awareness - step * 0.25, 0.0)
@@ -287,6 +327,20 @@ func _enter_combat(pos: Vector3) -> void:
 	_shot_cd = randf_range(1.5, 3.0) if kind == Kind.ROCKET else randf_range(0.45, 0.9)
 	_burst = _burst_size()
 	_move_cd = randf_range(0.2, 1.5)
+	_shout_t = SHOUT_DELAY
+
+
+## O alarme corre pela voz: mesmo que a frase não saia, os companheiros por perto ficam sabendo.
+func _shout() -> void:
+	var line := Voices.Line.CONTACT
+	if player.vehicle is Tank:
+		line = Voices.Line.TANK
+	elif player.vehicle is Chopper:
+		line = Voices.Line.CHOPPER
+	Voices.root.say(self, line)
+	for e: Enemy in get_tree().get_nodes_in_group("enemies"):
+		if e != self and e.global_position.distance_to(global_position) < SHOUT_RANGE:
+			e.warned(_last_seen)
 
 
 func _patrol(delta: float) -> Vector3:
@@ -320,6 +374,7 @@ func _search(delta: float) -> Vector3:
 		if _wait <= 0.0 and not hunter:
 			state = State.PATROL
 			_wait = 0.0
+			Voices.root.say(self, Voices.Line.CALM)
 		return Vector3.ZERO
 	return _follow()
 
@@ -331,6 +386,7 @@ func _combat(delta: float) -> Vector3:
 		_firing = false
 		_wait = randf_range(6.0, 10.0)
 		_go(_last_seen)
+		Voices.root.say(self, Voices.Line.LOST)
 		return Vector3.ZERO
 
 	var dir := Vector3.ZERO
@@ -550,6 +606,7 @@ func _call_backup(delta: float) -> Vector3:
 	if not _announced:
 		_announced = true
 		call_started.emit(self)
+		Voices.root.say(self, Voices.Line.RADIO)
 	var to := _last_seen - global_position
 	_face = atan2(-to.x, -to.z)
 	var before := call
@@ -587,6 +644,8 @@ func _die() -> void:
 	if _laser:
 		_update_sight()
 	remove_from_group("enemies")
+	Voices.root.hush(self)
+	_alert_witness()
 	collision_layer = 0
 	velocity = Vector3.ZERO
 	var tw := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_parallel()
@@ -598,6 +657,19 @@ func _die() -> void:
 	# O corpo caindo chama a atenção só de quem está bem perto.
 	get_tree().call_group("enemies", "hear", global_position, 8.0)
 	died.emit(self)
+
+
+## Quem já está alerta e vê o companheiro cair avisa os outros.
+func _alert_witness() -> void:
+	var witness: Enemy
+	var nearest := 20.0
+	for e: Enemy in get_tree().get_nodes_in_group("enemies"):
+		var dist := e.global_position.distance_to(global_position)
+		if e.state != State.PATROL and dist < nearest and _clear_line(e.mouth(), mouth()):
+			witness = e
+			nearest = dist
+	if witness:
+		Voices.root.say_later(0.7, witness, Voices.Line.DOWN)
 
 
 func _go(pos: Vector3) -> void:
