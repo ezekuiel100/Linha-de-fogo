@@ -14,7 +14,9 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--part="):
 			part = arg.trim_prefix("--part=")
+	Game.night = "--night" in OS.get_cmdline_user_args()
 	var parts := {
+		"weather": _weather,
 		"movement": _movement, "views": _views, "shooting": _shooting,
 		"pistol": _pistol, "arsenal": _arsenal, "hands": _hands, "grenade": _grenade, "mission": _mission,
 		"stealth": _stealth_and_patrol, "combat": _combat_and_defeat, "kinds": _kinds, "kinds_views": _kinds_views, "voices": _voices,
@@ -91,6 +93,101 @@ func aim_at(target: Vector3) -> void:
 func freeze(on: bool) -> void:
 	for e: Enemy in main.enemies:
 		e.set_physics_process(not on)
+
+
+func _weather() -> void:
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_N
+	key.pressed = true
+	check("N aciona o visor", key.is_action_pressed("night_vision"))
+	main.hud.show_title()
+	await wait(0.1)
+	await shot("periodos")
+	main.hud.hide_menu()
+	for i in MissionList.ALL.size():
+		for night: bool in [false, true]:
+			Game.mission = i
+			Game.night = night
+			await _load_main()
+			freeze(true)
+			var hud: Hud = main.hud
+			var world: World = main.world
+			var env := world.get_world_3d().environment
+			var name_tag := str(i) + ("_noite" if night else "_dia")
+			check("ambiente " + name_tag, world.weather.is_empty() == (not night) and
+				is_equal_approx(env.fog_density, world.weather.get("density", world.fog_density)))
+			check("objetivos " + name_tag, not hud.markers.is_empty())
+			if i == 0:
+				place(Vector3(0, 0.1, 15), Vector3(0, 2, -20))
+				await wait(0.25)
+			await shot(name_tag)
+			await _sample_frames(name_tag)
+			if not night:
+				await tap("night_vision")
+				check("dia sem filtro", hud._visor == null)
+				continue
+			hud.show_briefing(i)
+			await wait(0.1)
+			await shot(name_tag + "_briefing")
+			hud.hide_menu()
+			check("inicia sem visor", not hud._visor.visible)
+			await tap("night_vision")
+			check("liga o visor", hud._visor.visible)
+			await shot(name_tag + "_visor")
+			await _sample_frames(name_tag + "_visor")
+			main._pause()
+			await tap("night_vision")
+			check("pausa preserva o visor", hud._visor.visible)
+			main._resume()
+			if i == 0:
+				var guard: Enemy = main.enemies[4]
+				guard.global_position = Vector3(0, 0.1, -2)
+				guard.rotation.y = PI
+				guard._look(0.1)
+				check("guarda vê de perto", guard.sees_player())
+				place(Vector3(0, 0.1, 43), guard.global_position)
+				guard._look(0.1)
+				check("areia encurta alcance", not guard.sees_player())
+				guard.sight_factor = 1.0
+				guard._look(0.1)
+				check("mesma linha de visão de dia", guard.sees_player())
+			else:
+				var vehicle: Vehicle
+				match i:
+					1: vehicle = main.mission.player_tank
+					2: vehicle = main.mission.chopper
+					3: vehicle = main.mission.jet
+				player.enter(vehicle)
+				await wait(0.2)
+				await shot(name_tag + "_interna")
+				await tap("camera")
+				check("visor e câmera externa", player.vehicle == vehicle and player.third_person and hud._visor.visible)
+				await shot(name_tag + "_externa")
+				var start := vehicle.global_position
+				var action := "jump" if vehicle is Chopper else "move_forward"
+				press(action)
+				await wait(3.5)
+				release(action)
+				check("veículo em movimento com visor", vehicle.global_position.distance_to(start) > 10 and hud._visor.visible)
+				await shot(name_tag + "_movimento")
+			await tap("night_vision")
+			check("desliga o visor", not hud._visor.visible)
+			await shot(name_tag + "_normal")
+	Game.night = false
+
+
+## Mediana de tempo real por quadro, sem incluir a gravação de imagens.
+func _sample_frames(tag: String) -> void:
+	if "--profile-weather" not in OS.get_cmdline_user_args() or DisplayServer.get_name() == "headless":
+		return
+	await wait(0.2)
+	var samples: Array[int] = []
+	for i in 60:
+		var start := Time.get_ticks_usec()
+		await get_tree().process_frame
+		samples.append(Time.get_ticks_usec() - start)
+	samples.sort()
+	print("Quadro %s: %.2f ms" % [tag, samples[30] / 1000.0])
 
 
 func _movement() -> void:
@@ -2033,6 +2130,28 @@ func _restart() -> void:
 		while not chosen.ready_to_play:
 			await tree.process_frame
 		check("menu abre a missão %d" % index, Game.mission == index and is_instance_of(chosen.world, worlds[index]))
+
+	# Mesma missão, períodos diferentes. Passe pelos botões reais e reinicie à noite.
+	for night: bool in [true, false]:
+		var hud: Hud = tree.current_scene.hud
+		hud.show_title()
+		await tree.process_frame
+		var row: HBoxContainer = hud._box.find_children("*", "HBoxContainer", false, false)[0]
+		var button: Button = row.get_child(2 if night else 1)
+		button.pressed.emit()
+		await tree.scene_changed
+		while not tree.current_scene.ready_to_play:
+			await tree.process_frame
+		check("troca o período no deserto", Game.night == night and Game.mission == 0 and
+			tree.current_scene.world.weather.is_empty() == (not night))
+		if night:
+			await tap("night_vision")
+			check("visor antes de reiniciar", tree.current_scene.hud._visor.visible)
+			tree.current_scene._restart()
+			await tree.scene_changed
+			while not tree.current_scene.ready_to_play:
+				await tree.process_frame
+			check("reinício mantém a noite e desliga o visor", Game.night and not tree.current_scene.hud._visor.visible)
 
 
 ## Amostra pontos específicos de cada gesto sem depender da taxa de quadros.

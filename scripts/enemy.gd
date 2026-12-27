@@ -81,6 +81,8 @@ var kind := Kind.SOLDIER
 var route: Array = []
 ## 0 = não notou o jogador, 1 = confirmou a ameaça.
 var awareness := 0.0
+## Alcance visual contra infantaria. Ruídos e veículos não dependem da luz.
+var sight_factor := 1.0
 ## Mira do atirador de elite, de 0 a 1; em 1 ele dispara.
 var aiming := 0.0
 ## Pedido de reforços do oficial, de 0 a 1.
@@ -301,7 +303,7 @@ func _look(step: float) -> void:
 			_flee(player.global_position)
 		# Um veículo é visto do dobro da distância.
 		var sight := SNIPER_SIGHT if kind == Kind.SNIPER and state != State.PATROL else SIGHT
-		sight *= 2.0 if player.vehicle else 1.0
+		sight *= 2.0 if player.vehicle else sight_factor
 		if dist < sight and (facing or state == State.COMBAT or dist < 2.5):
 			_sees = _clear_line(_eye_pos(), player.chest()) or _clear_line(_eye_pos(), player.eyes())
 		if _sees:

@@ -26,6 +26,12 @@ func _configure() -> void:
 func _build() -> void:
 	_build_camp()
 	_build_approach()
+	if not weather.is_empty():
+		for p: Vector3 in [Vector3(-21, 4.9, 2.5), Vector3(21, 4.9, 0.5)]:
+			Night.beacon(self, p, ACCENT)
+			Night.light(self, p, ACCENT, 13.0, 5.0)
+		Night.light(self, Vector3(-10, 1.3, -18), Color("ff8e42"), 9.0, 3.0)
+		Night.light(_cabinet, Vector3(0, 1.6, 0.6), ACCENT, 6.0, 1.5)
 
 
 func height(x: float, z: float) -> float:

@@ -3,6 +3,8 @@ extends NavigationRegion3D
 ## Base dos mapas: céu, terreno, limites, navegação e construções reaproveitáveis.
 ## Cada missão tem o seu, em desert_world.gd, plains_world.gd, jungle_world.gd e sea_world.gd.
 
+const Night := preload("res://scripts/night.gd")
+
 const SAND := Color(0.8, 0.62, 0.39)
 const SAND_DARK := Color(0.68, 0.49, 0.3)
 const CLAY := Color(0.76, 0.6, 0.43)
@@ -28,6 +30,8 @@ var nav_cell := 0.25
 var weak_sandbags := false
 var player_spawn := Vector3.ZERO
 
+## Vazio durante o dia. À noite recebe o perfil da missão antes de montar o mapa.
+var weather: Dictionary = {}
 var sky_top := Color(0.24, 0.47, 0.75)
 var sky_horizon := Color(0.93, 0.8, 0.62)
 var ambient := Color(0.78, 0.7, 0.64)
@@ -169,6 +173,8 @@ func _build_environment() -> void:
 	sun.light_energy = 1.25
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = shadow_distance
+	if not weather.is_empty():
+		Night.apply(self, env, sun)
 	add_child(sun)
 	_build_horizon()
 

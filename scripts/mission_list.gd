@@ -1,6 +1,8 @@
 class_name MissionList
 ## Missões disponíveis: textos dos menus e qual mapa e roteiro cada uma usa.
 
+const Night := preload("res://scripts/night.gd")
+
 const ON_FOOT := "W A S D  mover      Shift  correr      Ctrl ou C  agachar      Espaço  pular\nMouse esq.  atirar      Mouse dir.  mirar      R  recarregar      G  granada\n1, 2 ou Q  trocar de arma      E  usar      Esc  pausar"
 const IN_TANK := "W A S D  dirigir      Mouse  mirar      Mouse esq.  canhão      Espaço  metralhadora\nMouse dir.  luneta      V  câmera externa      E  entrar e sair      Esc  pausar"
 
@@ -14,7 +16,8 @@ const ALL: Array[Dictionary] = [
 		"title": "Missão 1 · Deserto", "feature": "Infantaria", "loadout": true,
 		"text": "Um grupo armado coordena ataques a partir de um acampamento. Exploda a antena de rádio, pegue os documentos na casa do fundo e fuja para a zona de pouso. Não é preciso eliminar todos.",
 		"hint": "Os inimigos ouvem os tiros de longe. A pistola silenciada permite entrar sem alarde.",
-		"controls": ON_FOOT,
+		"night_hint": "A areia reduz o alcance de visão dos guardas. Agache-se e use a pistola silenciada para evitar o alarme.",
+		"controls": ON_FOOT, "weather": Night.SAND,
 		"order": "Exploda a antena e pegue os documentos",
 		"won": "Rádio destruído e documentos a salvo.",
 		"lost": "Os documentos continuam nas mãos do inimigo.",
@@ -23,7 +26,8 @@ const ALL: Array[Dictionary] = [
 		"title": "Missão 3 · Planície", "feature": "Tanque", "loadout": true,
 		"text": "O inimigo montou uma linha de canhões antitanque na planície. Assuma o tanque, destrua os canhões, resista ao contra-ataque e derrube o posto de comando ao norte.",
 		"hint": "A blindagem é forte na frente e fraca atrás. Use as colinas para esconder o casco e recarregar.",
-		"controls": IN_TANK,
+		"night_hint": "Use a luneta para identificar os canhões na neblina. Proteja o casco atrás das colinas enquanto recarrega.",
+		"controls": IN_TANK, "weather": Night.FOG,
 		"order": "Entre no tanque",
 		"won": "A linha inimiga foi rompida.",
 		"lost": "A linha inimiga continua de pé.",
@@ -32,7 +36,8 @@ const ALL: Array[Dictionary] = [
 		"title": "Missão 4 · Selva", "feature": "Helicóptero", "loadout": true,
 		"text": "Uma equipe nossa está cercada na selva, e três radares impedem o resgate. Assuma o helicóptero, destrua os radares, pouse para embarcar a equipe e volte para a base.",
 		"hint": "Os radares guiam os mísseis: voe baixo, atrás das árvores e dos morros, e solte iscas quando o alarme acelerar.",
-		"controls": IN_CHOPPER,
+		"night_hint": "A chuva não afeta os radares. Use as iscas e procure as luzes verdes na área de resgate.",
+		"controls": IN_CHOPPER, "weather": Night.RAIN,
 		"order": "Entre no helicóptero",
 		"won": "Radares destruídos e equipe a salvo.",
 		"lost": "A equipe continua cercada na selva.",
@@ -41,7 +46,8 @@ const ALL: Array[Dictionary] = [
 		"title": "Missão 5 · Mar", "feature": "Caça",
 		"text": "O inimigo localizou o nosso porta-aviões. Decole, derrube os bombardeiros antes que eles o alcancem, afunde o navio que comanda o ataque e pouse de volta no convés.",
 		"hint": "Os bombardeiros são a prioridade: os caças só querem distrair você. Mantenha o alvo perto da mira para travar os mísseis.",
-		"controls": IN_JET,
+		"night_hint": "Priorize os bombardeiros. Na volta, alinhe-se com as luzes azuis do convés e segure S quando receber o aviso.",
+		"controls": IN_JET, "weather": Night.SEA,
 		"order": "Entre no caça",
 		"won": "O porta-aviões está a salvo.",
 		"lost": "O ataque ao porta-aviões continua.",

@@ -131,6 +131,12 @@ func _build() -> void:
 
 
 func _build_base() -> void:
+	if not weather.is_empty():
+		Night.light(self, ground(-6, 139, 3.5), ACCENT, 12.0, 4.5)
+		for x: float in [-15, 12]:
+			var p := ground(x, 128, 1.2)
+			Night.beacon(self, p, ACCENT)
+			Night.light(self, p, ACCENT, 7.0, 1.8)
 	_tent(ground(16, 152), PI / 2.0)
 	_tent(ground(16, 144), PI / 2.0)
 	_truck(ground(-18, 148), 0.4)

@@ -26,6 +26,8 @@ func _ready() -> void:
 	level.add_child(Fx.new())
 	level.add_child(Voices.new())
 	world = MissionList.make_world(Game.mission)
+	if Game.night:
+		world.weather = MissionList.ALL[Game.mission].weather
 	level.add_child(world)
 
 	player = Player.new()
@@ -87,6 +89,7 @@ func _ready() -> void:
 
 func add_enemy(e: Enemy) -> void:
 	e.player = player
+	e.sight_factor = world.weather.get("sight", 1.0)
 	e.died.connect(_on_enemy_died)
 	e.call_started.connect(func(_e: Enemy) -> void:
 		hud.banner("Um oficial está chamando reforços: impeça!"))
@@ -120,7 +123,11 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause") and ready_to_play and not finished and Game.briefing_seen:
+	if not ready_to_play or finished:
+		return
+	if event.is_action_pressed("night_vision") and Game.night and not get_tree().paused:
+		hud.toggle_night_vision()
+	if event.is_action_pressed("pause") and Game.briefing_seen:
 		if get_tree().paused:
 			_resume()
 		else:
@@ -169,12 +176,13 @@ func _equip(index: int) -> void:
 	player.weapon.equip(index)
 
 
-func _choose(index: int) -> void:
+func _choose(index: int, night := false) -> void:
 	Game.show_title = false
-	if index == Game.mission:
+	if index == Game.mission and night == Game.night:
 		hud.show_briefing(index)
 		return
 	Game.mission = index
+	Game.night = night
 	_restart()
 
 

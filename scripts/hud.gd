@@ -6,7 +6,7 @@ signal start_pressed
 signal resume_pressed
 signal restart_pressed
 signal title_pressed
-signal mission_chosen(index: int)
+signal mission_chosen(index: int, night: bool)
 signal primary_chosen(index: int)
 signal loadout_pressed
 
@@ -22,6 +22,8 @@ var markers: Array[Dictionary] = []
 var ward: Armor
 var ward_name := ""
 
+var _marker_labels: Array[Rect2] = []
+var _visor: ColorRect
 var _canvas: Control
 var _menu: Control
 var _box: VBoxContainer
@@ -41,6 +43,16 @@ var _hits_from: Array[Dictionary] = []
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# O visor lê só a imagem 3D. Mira, alertas, legendas e menus mantêm suas cores.
+	if Game.night:
+		_visor = ColorRect.new()
+		_visor.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_visor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://scripts/night_vision.gdshader")
+		_visor.material = mat
+		_visor.hide()
+		add_child(_visor)
 	_canvas = Control.new()
 	_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -104,22 +116,53 @@ func hide_menu() -> void:
 	_menu.visible = false
 
 
+func toggle_night_vision() -> void:
+	if _visor:
+		_visor.visible = not _visor.visible
+
+
 func show_title() -> void:
-	_open("LINHA DE FOGO", "Escolha a missão")
+	_open("LINHA DE FOGO", "Escolha a missão e o período")
 	for i in MissionList.ALL.size():
 		var m := MissionList.ALL[i]
-		_button("%s  —  %s" % [m.title, m.feature], mission_chosen.emit.bind(i))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		_box.add_child(row)
+		var label := Label.new()
+		label.text = "%s  ·  %s" % [m.title, m.feature]
+		label.custom_minimum_size.x = 350
+		label.add_theme_font_size_override("font_size", 20)
+		label.add_theme_color_override("font_color", INK)
+		row.add_child(label)
+		for night: bool in [false, true]:
+			var b := Button.new()
+			b.text = "Noite  ·  " + m.weather.title if night else "Dia"
+			b.custom_minimum_size = Vector2(270 if night else 100, 52)
+			b.add_theme_font_size_override("font_size", 20)
+			b.add_theme_color_override("font_color", Color("bde1ff") if night else ACCENT)
+			b.pressed.connect(mission_chosen.emit.bind(i, night))
+			row.add_child(b)
 	_sensitivity()
 	_options()
 	_button("Sair", get_tree().quit)
 
 
+func _period(m: Dictionary) -> String:
+	return "Noite  ·  " + m.weather.title if Game.night else "Dia"
+
+
+func _controls(m: Dictionary) -> void:
+	if Game.night:
+		_text("[N]  Ligar ou desligar a visão noturna", 20, Color("bde1ff"))
+	_text(m.controls, 18, INK.darkened(0.2))
+
+
 func show_briefing(index: int) -> void:
 	var m := MissionList.ALL[index]
-	_open("LINHA DE FOGO", m.title)
+	_open("LINHA DE FOGO", m.title + "  ·  " + _period(m))
 	_text(m.text, 20)
-	_text(m.hint, 20, ACCENT)
-	_text(m.controls, 18, INK.darkened(0.2))
+	_text(m.night_hint if Game.night else m.hint, 20, ACCENT)
+	_controls(m)
 	if m.has("loadout"):
 		_loadout()
 	_button("COMEÇAR MISSÃO", start_pressed.emit)
@@ -127,8 +170,9 @@ func show_briefing(index: int) -> void:
 
 
 func show_pause() -> void:
-	_open("PAUSADO", "")
-	_text(MissionList.ALL[Game.mission].controls, 18, INK.darkened(0.2))
+	var m := MissionList.ALL[Game.mission]
+	_open("PAUSADO", m.title + "  ·  " + _period(m))
+	_controls(m)
 	_button("Continuar", resume_pressed.emit)
 	_button("Reiniciar missão", restart_pressed.emit)
 	_button("Escolher outra missão", title_pressed.emit)
@@ -260,6 +304,12 @@ func _draw_hud() -> void:
 		_string(Vector2(size.x / 2.0 - 190.0, 46), ward_name, 16, INK, HORIZONTAL_ALIGNMENT_CENTER, 380)
 		_bar(full, left, DANGER if left < 0.35 else ACCENT)
 
+	if _visor:
+		var on := _visor.visible
+		var status := "[N]  VISÃO NOTURNA  ·  " + ("LIGADA" if on else "DESLIGADA")
+		_string(Vector2(size.x - 360, 67), status, 16, Color("8bffbd") if on else INK,
+			HORIZONTAL_ALIGNMENT_RIGHT, 322)
+
 	# Objetivos
 	_string(Vector2(38, 48), _goal_title, 16, ACCENT)
 	for i in _goals.size():
@@ -271,6 +321,8 @@ func _draw_hud() -> void:
 			_canvas.draw_rect(check.grow(-3), ACCENT)
 		_canvas.draw_rect(check, INK, false, 2.0)
 		_string(Vector2(66, y), _goals[i].text, 21, Color(INK, 0.55) if done else INK)
+	_marker_labels.clear()
+	_marker_labels.append(Rect2(c - Vector2(30, 19), Vector2(60, 38)))
 	var locking := player.vehicle as Jet
 	for m in markers:
 		# O alvo dos mísseis já tem os colchetes em volta.
@@ -530,8 +582,28 @@ func _draw_marker(pos: Vector3, text: String, color := ACCENT, progress := 0.0) 
 	if progress > 0.0:
 		_canvas.draw_arc(p, 17.0, 0.0, TAU, 32, Color(0, 0, 0, 0.5), 6.0, true)
 		_canvas.draw_arc(p, 17.0, -PI / 2.0, -PI / 2.0 + TAU * progress, 32, color, 4.0, true)
-	_string(p + Vector2(-100, -18 if progress <= 0.0 else -26), "%s  %d m" % [text, player.global_position.distance_to(pos)], 16,
-		Color(INK, alpha), HORIZONTAL_ALIGNMENT_CENTER, 200)
+	var title := "%s  %d m" % [text, player.global_position.distance_to(pos)]
+	var width := ThemeDB.fallback_font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 14
+	var x := clampf(p.x - width * 0.5, 6, size.x - width - 6)
+	var label := Rect2(x, p.y - (42 if progress <= 0.0 else 50), width, 23)
+	# Separe as legendas dos alvos agrupados sem deslocar os losangos da mira.
+	var below := p.y < size.y * 0.35 or (p.y > size.y * 0.5 and p.y < size.y * 0.68)
+	var rise := 25.0 if below else -25.0
+	if below:
+		label.position.y = p.y + (19 if progress <= 0.0 else 27)
+	for i in _marker_labels.size():
+		var occupied := false
+		for other in _marker_labels:
+			if label.intersects(other):
+				occupied = true
+				break
+		if not occupied:
+			break
+		label.position.y += rise
+	_marker_labels.append(label)
+	var opacity := 0.72 if alpha < 0.5 else 1.0
+	_canvas.draw_rect(label, Color(0.01, 0.02, 0.03, 0.5 * opacity))
+	_string(label.position + Vector2(7, 17), title, 16, Color(INK, opacity))
 
 
 func _string(at: Vector2, text: String, font_size: int, color := INK,

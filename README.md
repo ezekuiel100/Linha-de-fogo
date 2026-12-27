@@ -2,7 +2,7 @@
 
 Jogo de guerra em primeira pessoa para PC, com visual low poly e missões curtas em cenários diferentes. O nome é provisório.
 
-**Situação atual:** etapa 3 (veículos) pronta para avaliar. O tanque, o helicóptero e o caça funcionam, cada um com a primeira versão da sua missão: planície, selva e mar. As etapas 1, 2 e 3 aguardam a avaliação de quem joga.
+**Situação atual** — As quatro missões jogáveis têm versões diurnas e noturnas. As etapas 1, 2 e 3 ainda aguardam a avaliação de quem joga.
 
 ## Como jogar
 
@@ -11,6 +11,8 @@ Dê dois cliques em `Jogar.bat`. É preciso ter o Godot 4.8 instalado:
 ```
 winget install GodotEngine.GodotEngine
 ```
+
+Em uma cópia nova do repositório, abra `project.godot` no editor uma vez e espere a importação dos recursos antes de usar `Jogar.bat`.
 
 | Tecla | Ação |
 |---|---|
@@ -24,9 +26,27 @@ winget install GodotEngine.GodotEngine
 | 1, 2, Q ou roda do mouse | Alternar entre a arma principal e a pistola |
 | G | Granada |
 | E | Usar: munição, explosivo, documentos, embarque |
+| N | Ligar ou desligar a visão noturna nas missões à noite, a pé ou em qualquer veículo |
 | Esc | Pausar e ajustar a sensibilidade e as legendas |
 | F3 | Mostrar ou esconder o FPS (também nos menus) |
 | F11 | Alternar tela cheia |
+
+### Missões noturnas, clima e visão noturna
+
+Na linha da missão, escolha **Dia** ou **Noite**. O botão da noite indica o clima. Confira as instruções, escolha a arma quando disponível e selecione **Começar missão**. Os objetivos são os mesmos nos dois períodos. Para mudar o período, use **Esc → Escolher outra missão**.
+
+O visor começa desligado. Pressione **N** para clarear as sombras e novamente para voltar às cores normais. Veja o estado no canto superior direito. A mira, os marcadores e os avisos de ameaça mantêm suas cores. **V** continua trocando a câmera dos veículos. Pausar ou embarcar preserva o visor. Reiniciar mantém o período e desliga o visor.
+
+| Missão | Clima à noite | Referências para se orientar |
+|---|---|---|
+| 1 · Deserto | Vento de areia | Torres iluminadas na entrada, luz vermelha na antena e lampião na mesa dos documentos |
+| 3 · Planície | Neblina | Luzes na base e marcadores com a distância até cada canhão |
+| 4 · Selva | Chuva | Luzes verdes na área de resgate e âmbar no heliponto da base |
+| 5 · Mar | Névoa marítima | Catapulta com luzes âmbar e pista de pouso com luzes azuis e verdes |
+
+À noite, os guardas enxergam você a pé a distâncias menores. No deserto, por exemplo, o alcance de uma patrulha cai de 58 m para cerca de 38 m. Agachar ainda atrasa a identificação. O visor é passivo e não denuncia sua posição. Tiros, explosões e gritos continuam audíveis. Veículos continuam fáceis de detectar e a chuva não afeta radares ou mísseis.
+
+### Controles dos veículos
 
 No tanque:
 
@@ -223,6 +243,8 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/mission_list.gd` | Lista de missões e textos dos menus |
 | `scripts/mission.gd` | Base das missões |
 | `scripts/desert_mission.gd`, `plains_mission.gd`, `jungle_mission.gd` e `sea_mission.gd` | Objetivos de cada missão |
+| `scripts/night.gd` | Perfis noturnos, luzes locais, balizas e partículas |
+| `scripts/night_sky.gdshader`, `weather.gdshader` e `night_vision.gdshader` | Céu, chuva e areia, e filtro de visão noturna |
 | `scripts/world.gd` | Base dos mapas: céu, terreno, navegação e construções |
 | `scripts/desert_world.gd`, `plains_world.gd`, `jungle_world.gd` e `sea_world.gd` | Cada mapa e a posição dos inimigos |
 | `scripts/player.gd` | Movimento, câmera, vida e uso dos veículos |
@@ -270,6 +292,12 @@ Na selva, o dano das balas antiaéreas (`shell_damage`) está em `scripts/flak.g
 
 No mar, o tamanho das ondas (`WAVES`) e a vida e o dano dos aviões e do navio estão em `scripts/sea_mission.gd`. A vida do porta-aviões está em `scripts/carrier.gd`, e a pontaria dos pilotos (`error_rate`), em `scripts/jet_ai.gd`.
 
+### Ajustes da noite
+
+`Game.night` guarda o período da partida sem alterar os índices das missões ou o arquivo de preferências. Cada entrada de `MissionList.ALL` aponta para um perfil em `scripts/night.gd`. Ajuste `density` para a névoa e `sight` para o alcance visual da infantaria contra o jogador a pé, inclusive para os reforços.
+
+O dia conserva o ambiente de cada mapa. À noite, a Lua reaproveita a luz direcional. As luzes locais adicionais não projetam sombras. Chuva e areia usam um único MultiMesh por mapa, com posições recicladas na GPU ao redor da câmera. O filtro do visor só é desenhado quando ligado, antes da interface.
+
 ### Testes
 
 No Git Bash, dentro da pasta do projeto:
@@ -279,6 +307,14 @@ GODOT=/caminho/do/Godot_console.exe tests/run.sh
 ```
 
 Os testes rodam sem abrir janela e gravam os registros em `tests/out`.
+
+A suíte inclui as missões e os veículos nos dois períodos. Para repetir só a missão da selva à noite, use `godot --headless --fixed-fps 60 --path . res://tests/smoke.tscn -- --test --part=jungle --night`.
+
+Para conferir no Godot os oito ambientes, o visor e as câmeras dos veículos, rode o teste abaixo com vídeo. A opção `--profile-weather` também registra a mediana do tempo de 60 quadros por condição na posição de teste. É uma amostra local, sem combate.
+
+```
+godot --disable-vsync --fixed-fps 60 --path . res://tests/smoke.tscn -- --test --part=weather --profile-weather
+```
 
 Para conferir as poses no Godot, rode a parte `hands` com vídeo habilitado. Ela salva em `tests/out` as imagens de empunhadura, mira, disparo, recarga e arremesso.
 

@@ -24,6 +24,8 @@ var show_fps := false
 var captions := true
 ## Missão escolhida, como posição em MissionList.ALL.
 var mission := 0
+## O período acompanha a missão até a próxima escolha no menu.
+var night := false
 ## Mostra a lista de missões; falso quando uma já foi escolhida.
 var show_title := true
 var briefing_seen := false
@@ -49,6 +51,7 @@ func _ready() -> void:
 	_key("grenade", KEY_G)
 	_key("machine_gun", KEY_SPACE)
 	_key("camera", KEY_V)
+	_key("night_vision", KEY_N)
 	_key("weapon_1", KEY_1)
 	_key("weapon_2", KEY_2)
 	_key("weapon_swap", KEY_Q)

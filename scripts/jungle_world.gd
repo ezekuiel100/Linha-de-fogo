@@ -112,6 +112,11 @@ func _build_water() -> void:
 func _build_base() -> void:
 	# Pista de pouso com o H
 	var p := ground(PAD.x, PAD.y)
+	if not weather.is_empty():
+		Night.light(self, p + Vector3(0, 5, 5), ACCENT, 14.0, 5.0)
+		for i in 6:
+			var edge := PICKUP + Vector2.from_angle(TAU * i / 6.0) * 10.0
+			Night.beacon(self, ground(edge.x, edge.y, 0.18), Color("53ffab"))
 	var deck := Kit.body(self, p)
 	Kit.cylinder(deck, 7.5, 7.9, 0.16, Vector3(0, 0.04, 0), Color(0.3, 0.31, 0.3), Vector3.ZERO, 16)
 	var s := CylinderShape3D.new()

@@ -251,6 +251,15 @@ func _build_horizon() -> void:
 func _build() -> void:
 	carrier = Carrier.new()
 	add_child(carrier)
+	if not weather.is_empty():
+		for x: float in [-17.5, -0.5]:
+			for z in range(-24, 121, 12):
+				var color := Color("58ffae") if z >= 108 else Color("61cfff")
+				Night.beacon(carrier, Vector3(x, Carrier.DECK + 0.09, z), color)
+		for z in range(-120, -24, 12):
+			for x: float in [-11, -1]:
+				Night.beacon(carrier, Vector3(x, Carrier.DECK + 0.09, z), ACCENT)
+		Night.light(carrier, Vector3(-5, Carrier.DECK + 5, -5), Color("9bdfff"), 18.0, 7.0)
 	_build_clouds()
 
 
