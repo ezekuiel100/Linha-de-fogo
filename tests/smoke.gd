@@ -19,7 +19,7 @@ func _ready() -> void:
 		"pistol": _pistol, "grenade": _grenade, "mission": _mission,
 		"stealth": _stealth_and_patrol, "combat": _combat_and_defeat,
 		"tank": _tank, "plains": _plains, "chopper": _chopper, "missile": _missile,
-		"jungle": _jungle, "jungle_views": _jungle_views, "restart": _restart}
+		"jungle": _jungle, "jungle_views": _jungle_views, "fps": _fps, "restart": _restart}
 	check("parte existe", part == "" or parts.has(part), part)
 	for key: String in parts:
 		if part == "" or part == key:
@@ -1061,6 +1061,37 @@ func _jungle() -> void:
 	main.hud.show_briefing(2)
 	await get_tree().create_timer(0.2, true).timeout
 	await shot("74_instrucoes_selva")
+
+
+## O contador de FPS liga pela tecla e pelo menu, e a escolha fica gravada.
+func _fps() -> void:
+	var before := Game.show_fps
+	Game.set_show_fps(false)
+	var label: Label = main.hud._fps
+	check("FPS começa escondido", not label.visible)
+	press("show_fps")
+	await wait(1.2)
+	release("show_fps")
+	check("tecla mostra o FPS", label.visible and label.text.ends_with(" FPS") and label.text.to_int() > 0, label.text)
+	await shot("110_fps_jogo")
+	var cfg := ConfigFile.new()
+	cfg.load(Game.CONFIG_PATH)
+	check("escolha gravada", cfg.get_value("video", "mostrar_fps", false))
+	main._pause()
+	await wait(0.2)
+	var option: CheckButton = main.hud._box.find_children("*", "CheckButton", true, false)[0]
+	check("menu mostra a opção ligada", option.button_pressed and label.is_visible_in_tree())
+	await shot("111_fps_pausa")
+	press("show_fps")
+	await wait(0.1)
+	release("show_fps")
+	check("tecla atualiza o menu", not option.button_pressed and not label.visible)
+	option.button_pressed = true
+	check("menu liga o FPS", Game.show_fps and label.visible)
+	main.hud.show_title()
+	await wait(0.2)
+	await shot("112_fps_lista")
+	Game.set_show_fps(before)
 
 
 ## Reinicia pelo mesmo caminho do botão "Jogar de novo".

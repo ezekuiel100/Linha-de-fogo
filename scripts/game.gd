@@ -1,6 +1,8 @@
 extends Node
 ## Autoload: controles, preferências e estado que sobrevive ao reinício da missão.
 
+signal show_fps_changed(on: bool)
+
 const CONFIG_PATH := "user://config.cfg"
 
 const LAYER_WORLD := 1
@@ -16,6 +18,8 @@ const LAYER_CANOPY := 128
 const LAYER_SIGHT := LAYER_WORLD | LAYER_CANOPY
 
 var sensitivity := 1.0
+## Contador de quadros por segundo no canto da tela.
+var show_fps := false
 ## Missão escolhida, como posição em MissionList.ALL.
 var mission := 0
 ## Mostra a lista de missões; falso quando uma já foi escolhida.
@@ -48,12 +52,14 @@ func _ready() -> void:
 	_mouse("weapon_swap", MOUSE_BUTTON_WHEEL_DOWN)
 	_key("pause", KEY_ESCAPE)
 	_key("fullscreen", KEY_F11)
+	_key("show_fps", KEY_F3)
 	_mouse("fire", MOUSE_BUTTON_LEFT)
 	_mouse("aim", MOUSE_BUTTON_RIGHT)
 
 	var cfg := ConfigFile.new()
 	if cfg.load(CONFIG_PATH) == OK:
 		sensitivity = clampf(cfg.get_value("controles", "sensibilidade", 1.0), 0.2, 3.0)
+		show_fps = bool(cfg.get_value("video", "mostrar_fps", false))
 
 
 func _input(event: InputEvent) -> void:
@@ -61,11 +67,20 @@ func _input(event: InputEvent) -> void:
 		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(
 			DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	elif event.is_action_pressed("show_fps"):
+		set_show_fps(not show_fps)
+
+
+func set_show_fps(on: bool) -> void:
+	show_fps = on
+	save_config()
+	show_fps_changed.emit(on)
 
 
 func save_config() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("controles", "sensibilidade", sensitivity)
+	cfg.set_value("video", "mostrar_fps", show_fps)
 	cfg.save(CONFIG_PATH)
 
 

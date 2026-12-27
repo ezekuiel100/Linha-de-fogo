@@ -27,6 +27,7 @@ var _ammo: Label
 var _reserve: Label
 var _prompt: Label
 var _banner: Label
+var _fps: Label
 var _banner_tween: Tween
 var _goal_title := ""
 var _goals: Array[Dictionary] = []
@@ -62,6 +63,12 @@ func _ready() -> void:
 	_box.custom_minimum_size.x = 560
 	_box.add_theme_constant_override("separation", 14)
 	center.add_child(_box)
+
+	# Fora do _canvas e depois do menu, para aparecer também com o menu aberto.
+	_fps = _label(18, Vector2(1, 0), Vector2(-158, 14), HORIZONTAL_ALIGNMENT_RIGHT, 120)
+	_fps.reparent(self, false)
+	_fps.visible = Game.show_fps
+	Game.show_fps_changed.connect(_fps.set_visible)
 
 
 func bind(p: Player) -> void:
@@ -101,6 +108,7 @@ func show_title() -> void:
 		var m := MissionList.ALL[i]
 		_button("%s  —  %s" % [m.title, m.feature], mission_chosen.emit.bind(i))
 	_sensitivity()
+	_fps_option()
 	_button("Sair", get_tree().quit)
 
 
@@ -121,6 +129,7 @@ func show_pause() -> void:
 	_button("Reiniciar missão", restart_pressed.emit)
 	_button("Escolher outra missão", title_pressed.emit)
 	_sensitivity()
+	_fps_option()
 	_button("Sair do jogo", get_tree().quit)
 
 
@@ -133,6 +142,8 @@ func show_result(won: bool, summary: String, stats: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if _fps.visible:
+		_fps.text = "%d FPS" % Engine.get_frames_per_second()
 	if player == null:
 		return
 	if not get_tree().paused:
@@ -521,6 +532,18 @@ func _button(text: String, action: Callable) -> void:
 	b.custom_minimum_size.y = 52
 	b.add_theme_font_size_override("font_size", 22)
 	b.pressed.connect(action)
+	_box.add_child(b)
+
+
+func _fps_option() -> void:
+	var b := CheckButton.new()
+	b.text = "Mostrar FPS (F3)"
+	b.add_theme_font_size_override("font_size", 18)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.button_pressed = Game.show_fps
+	b.toggled.connect(Game.set_show_fps)
+	# A tecla F3 também funciona com o menu aberto.
+	Game.show_fps_changed.connect(b.set_pressed_no_signal)
 	_box.add_child(b)
 
 

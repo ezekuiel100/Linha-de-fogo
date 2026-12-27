@@ -25,6 +25,7 @@ winget install GodotEngine.GodotEngine
 | G | Granada |
 | E | Usar: munição, explosivo, documentos, embarque |
 | Esc | Pausar e ajustar a sensibilidade |
+| F3 | Mostrar ou esconder o FPS (também nos menus) |
 | F11 | Alternar tela cheia |
 
 No tanque:
