@@ -4,6 +4,8 @@ extends Node3D
 
 signal hit_enemy(killed: bool, headshot: bool)
 
+const Motion := preload("res://scripts/gun_motion.gd")
+const THROW_ORIGIN := Vector3(-0.2, -0.05, -0.55)
 const RANGE := 300.0
 const SWAP_TIME := 0.4
 const THROW_TIME := 0.55
@@ -29,16 +31,21 @@ var reserve: int:
 
 var _cooldown := 0.0
 var _reload_t := 0.0
+var _lower_from := -1.0
 var _swap_t := 0.0
 var _next: Gun
 var _throw_t := 0.0
 var _thrown := true
+var _motion := Motion.new()
+var _reload_audio: AudioStreamPlayer
 var _kick := 0.0
+var _kick_side := 0.0
+var _breath := 0.0
 var _bob_t := 0.0
 var _dry := false
 ## Falta puxar a telha ou o ferrolho depois do tiro.
 var _cycling := false
-var _dip := 0.0
+var _pending_reload := false
 var _latched := false
 var _sway := Vector2.ZERO
 var _last_look := Vector2.ZERO
@@ -51,23 +58,67 @@ func _ready() -> void:
 		g.visible = false
 		add_child(g)
 	gun = guns[0]
-	gun.visible = true
-	position = gun.hip_pos
+	draw()
 
 
 ## Troca a arma principal, antes de a missão começar.
 func equip(index: int) -> void:
+	stow()
+	guns[0].hide()
 	guns[0].queue_free()
 	guns[0] = Gun.primary(index)
 	add_child(guns[0])
 	guns[1].visible = false
 	gun = guns[0]
-	position = gun.hip_pos
+	draw()
+
+
+func _cancel_reload() -> void:
+	# A arma baixa na pose em que estava, mesmo com o carregador fora.
+	_lower_from = reload_progress() if reloading and not gun.shell_by_shell else -1.0
+	_pending_reload = false
+	reloading = false
+	if is_instance_valid(_reload_audio):
+		_reload_audio.stop()
+		_reload_audio.queue_free()
+	_reload_audio = null
+
+
+## Entrar em um veículo nunca deixa um arremesso ou uma troca para a saída.
+func stow() -> void:
+	hide()
+	_cancel_reload()
+	_lower_from = -1.0
+	if not _thrown:
+		grenades = mini(MAX_GRENADES, grenades + 1)
+	_thrown = true
+	_throw_t = 0.0
+	_swap_t = 0.0
+	_next = null
+	_cooldown = 0.0
+	_cycling = false
+	_latched = false
+	_dry = false
+	aim_amount = 0.0
+	_kick = 0.0
+	_sway = Vector2.ZERO
+	_sprint_amount = 0.0
+
+
+func draw() -> void:
+	_motion = Motion.new()
+	_last_look = Vector2(player.yaw, player.pitch)
+	_animate(0.0, 0.0)
+	show()
 
 
 ## Olhando pela luneta: a arma some e a interface desenha a mira.
 func scoped() -> bool:
 	return gun.scoped and aim_amount > 0.8
+
+
+func reload_progress() -> float:
+	return clampf(_reload_t / gun.reload_time, 0.0, 1.0) if reloading else 0.0
 
 
 func busy_aiming() -> bool:
@@ -94,7 +145,7 @@ func refill() -> void:
 func select(index: int) -> void:
 	if not hands_free() or guns[index] == gun:
 		return
-	reloading = false
+	_cancel_reload()
 	_next = guns[index]
 	_swap_t = SWAP_TIME
 	Sfx.play("swap", -6.0)
@@ -104,6 +155,7 @@ func _process(delta: float) -> void:
 	if not player.alive or player.seat or player.vehicle:
 		return
 	_cooldown = maxf(_cooldown - delta, 0.0)
+	_kick *= exp(-lerpf(21.0, 12.0, clampf(gun.kick / 3.2, 0, 1)) * delta)
 	_update_hands(delta)
 
 	var aiming := Input.is_action_pressed("aim") and hands_free() and not reloading and not player.sprinting
@@ -119,14 +171,18 @@ func _process(delta: float) -> void:
 			if gun.shell_by_shell:
 				_start_reload()
 		if gun.shell_by_shell and gun.ammo > 0 and Input.is_action_just_pressed("fire"):
-			reloading = false
-	elif hands_free() and Input.is_action_just_pressed("reload"):
-		_start_reload()
-	elif hands_free() and gun.mag_size == 1 and gun.ammo == 0 and _cooldown <= 0.0:
+			_cancel_reload()
+	elif hands_free() and (Input.is_action_just_pressed("reload") or _pending_reload):
+		# Guarda o toque em R enquanto a mesma mão termina de operar a arma.
+		_pending_reload = gun.slide_travel > 0 and _cooldown > gun.interval * (0.22 if gun.shell_by_shell else 0.05)
+		if not _pending_reload:
+			_start_reload()
+	elif hands_free() and gun.rocket and gun.ammo == 0 and _cooldown <= 0.0:
 		_start_reload()
 	if _cycling and _cooldown < gun.interval * 0.65:
 		_cycling = false
 		Sfx.play("pump", -4.0)
+		_eject()
 
 	if not Input.is_action_pressed("fire"):
 		_dry = false
@@ -160,7 +216,7 @@ func _update_hands(delta: float) -> void:
 	elif Input.is_action_just_pressed("weapon_swap"):
 		select((guns.find(gun) + 1) % guns.size())
 	elif Input.is_action_just_pressed("grenade") and hands_free() and grenades > 0:
-		reloading = false
+		_cancel_reload()
 		grenades -= 1
 		_throw_t = THROW_TIME
 		_thrown = false
@@ -171,6 +227,10 @@ func _update_hands(delta: float) -> void:
 		if _next and _swap_t <= SWAP_TIME / 2.0:
 			gun.visible = false
 			gun = _next
+			_lower_from = -1.0
+			_kick = 0.0
+			aim_amount = 0.0
+			_motion = Motion.new()
 			gun.visible = true
 			_cooldown = 0.0
 			_cycling = false
@@ -179,12 +239,13 @@ func _update_hands(delta: float) -> void:
 		_throw_t -= delta
 		if not _thrown and _throw_t <= THROW_TIME - THROW_RELEASE:
 			_thrown = true
+			_lower_from = -1.0
 			_throw_grenade()
 
 
 func _throw_grenade() -> void:
 	var cam := player.camera
-	var from := cam.global_position + cam.global_basis * Vector3(-0.2, -0.05, -0.55)
+	var from := cam.global_position + cam.global_basis * THROW_ORIGIN
 	# Encostado numa parede, a granada sairia do outro lado dela.
 	var q := PhysicsRayQueryParameters3D.create(cam.global_position, from, Game.LAYER_WORLD)
 	if cam.get_world_3d().direct_space_state.intersect_ray(q):
@@ -203,7 +264,8 @@ func _start_reload() -> void:
 	reloading = true
 	_reload_t = 0.0
 	# O som se ajusta à duração da recarga de cada arma.
-	Sfx.play(gun.reload_sound, 0.0, 0.0, Sfx.stream(gun.reload_sound).get_length() / gun.reload_time)
+	_reload_audio = Sfx.play(gun.reload_sound, 0.0, 0.0, Sfx.stream(gun.reload_sound).get_length() / gun.reload_time)
+	_reload_audio.process_mode = Node.PROCESS_MODE_PAUSABLE
 
 
 func _fire() -> void:
@@ -214,16 +276,30 @@ func _fire() -> void:
 		_launch_rocket()
 	else:
 		_fire_bullets()
+		if not _cycling:
+			_eject()
 	if gun.flash:
 		Fx.root.flash(gun.muzzle.global_position)
 	Sfx.play(gun.sound, -5.0)
 	get_tree().call_group("enemies", "hear", player.global_position, gun.noise)
 
-	_kick = 1.0
 	spread += lerpf(gun.bloom.x, gun.bloom.y, aim_amount)
 	var strength := gun.kick * lerpf(1.0, 0.65, aim_amount) * (0.75 if player.crouching else 1.0)
-	player.recoil += Vector2(randf_range(-0.006, 0.006), 0.013) * strength
+	_kick_side = randf_range(-1.0, 1.0)
+	_kick = minf(1.6, _kick * 0.65 + sqrt(strength))
+	player.recoil += Vector2(_kick_side * 0.006, 0.013) * strength
 	player.pitch = clampf(player.pitch + 0.0035 * strength, -1.5, 1.5)
+
+
+## Nas armas manuais a cápsula só sai quando a ação abre.
+func _eject() -> void:
+	if scoped() or not hands_free():
+		return
+	var port := Vector3(0.034, 0.021, 0.012)
+	if gun.kind == Gun.Kind.PISTOL:
+		port = Vector3(0.018, 0.01, -0.012)
+	var velocity := player.velocity + gun.global_basis * Vector3(2.0, 1.25, 0.55)
+	Fx.root.casing(gun.to_global(port), velocity, gun.shell_by_shell)
 
 
 ## Direção de um tiro, sorteada dentro da abertura da mira.
@@ -317,49 +393,38 @@ func _report_all(kills: Array[bool]) -> void:
 
 
 func _animate(delta: float, moving: float) -> void:
-	_sprint_amount = move_toward(_sprint_amount, 1.0 if player.sprinting else 0.0, delta * 5.0)
-	_kick = lerpf(_kick, 0.0, 1.0 - exp(-16.0 * delta))
-	var ease_aim := smoothstep(0.0, 1.0, aim_amount)
-
+	var sprint := player.sprinting and not reloading and hands_free()
+	_sprint_amount = move_toward(_sprint_amount, 1.0 if sprint else 0.0, delta * 6.0)
+	var aim := smoothstep(0.0, 1.0, aim_amount)
 	var look := Vector2(player.yaw, player.pitch)
 	var turn := Vector2(wrapf(look.x - _last_look.x, -PI, PI), look.y - _last_look.y)
 	_last_look = look
-	_sway = _sway.lerp((turn * 0.6).limit_length(0.05), 1.0 - exp(-10.0 * delta))
+	var speed := turn / maxf(delta, 0.001)
+	_sway = _sway.lerp((speed * 0.008).limit_length(0.036), 1.0 - exp(-12.0 * delta))
 
+	_breath += delta * 1.8
 	if player.is_on_floor():
 		_bob_t += delta * moving * 1.55
-	var bob_size := clampf(moving / 5.0, 0.0, 1.4) * lerpf(0.011, 0.0015, ease_aim)
-	var bob := Vector3(cos(_bob_t) * bob_size, -absf(sin(_bob_t)) * bob_size, 0)
+	var stride := clampf(moving / 5.0, 0.0, 1.4) if player.is_on_floor() else 0.0
+	var bob := Vector3(cos(_bob_t), -absf(sin(_bob_t)), sin(_bob_t * 2) * 0.36) * stride * 0.012
+	bob.y += sin(_breath) * 0.0025
+	var drift := (bob + Vector3(_sway.x, -_sway.y, 0)) * (1.0 - aim)
 
-	var dip_goal := 0.0
-	var out := 0.0
-	if reloading:
-		var t := _reload_t / gun.reload_time
-		dip_goal = 0.6 if gun.shell_by_shell else sin(clampf(t, 0.0, 1.0) * PI)
-		out = smoothstep(0.1, 0.35, t) - smoothstep(0.45, 0.62, t)
-	gun.mag.position.y = -0.3 * out
-	gun.left_arm.position.y = -0.26 * out
-	# Cartucho por cartucho, a arma fica inclinada até o último.
-	_dip = lerpf(_dip, dip_goal, 1.0 - exp(-14.0 * delta)) if gun.shell_by_shell else dip_goal
-	var dip := _dip
-	if gun.mag_size == 1:
-		gun.mag.visible = gun.ammo > 0 or (reloading and _reload_t > gun.reload_time * 0.4)
-	if gun.slide_travel > 0.0:
-		var cycle := clampf((1.0 - _cooldown / gun.interval - 0.3) / 0.5, 0.0, 1.0)
-		gun.slide.position.z = gun.slide_travel * sin(cycle * PI)
-		# Na escopeta, quem puxa a telha é a mão esquerda.
-		if gun.shell_by_shell:
-			gun.left_arm.position.z = gun.slide.position.z
+	var t := reload_progress() if reloading else _lower_from
+	var cycle := 1.0 - _cooldown / gun.interval
+	_motion.pose(gun, delta, t, cycle, _kick)
 	gun.visible = not scoped()
+	var swap := clampf(_swap_t / SWAP_TIME, 0.0, 1.0)
+	var lower := smoothstep(0, 0.5, minf(swap, 1.0 - swap))
+	var elapsed := THROW_TIME - _throw_t if _throw_t > 0 else 0.0
+	lower = maxf(lower, smoothstep(0, 0.14, elapsed) - smoothstep(0.32, THROW_TIME, elapsed))
 
-	# Trocar de arma ou arremessar baixa as mãos e depois as levanta.
-	var lower := sin(clampf(_swap_t / SWAP_TIME, 0.0, 1.0) * PI)
-	lower = maxf(lower, sin(clampf(_throw_t / THROW_TIME, 0.0, 1.0) * PI) * 0.7)
-
-	var base := gun.hip_pos.lerp(gun.aim_pos, ease_aim).lerp(gun.sprint_pos, _sprint_amount)
-	position = base + bob + Vector3(_sway.x, -_sway.y, 0) * (1.0 - ease_aim * 0.8) \
-		+ Vector3(0, -0.05 * dip - 0.32 * lower, _kick * lerpf(0.045, 0.02, ease_aim))
-	rotation = Vector3(
-		_kick * lerpf(0.05, 0.006, ease_aim) + 0.35 * dip - 0.3 * _sprint_amount - 0.5 * lower,
-		0.75 * _sprint_amount + _sway.x * 0.8,
-		0.45 * dip + 0.15 * _sprint_amount)
+	var base := gun.hip_pos.lerp(gun.aim_pos, aim).lerp(gun.sprint_pos, _sprint_amount)
+	var kick := _kick * lerpf(1.0, 0.32, aim)
+	position = base + drift + _motion.offset + Vector3(0.095 * lower, -0.46 * lower,
+		kick * 0.044)
+	rotation = _motion.tilt + Vector3(
+		kick * lerpf(0.079, 0.014, aim) - 0.3 * _sprint_amount - 0.64 * lower,
+		0.75 * _sprint_amount + drift.x * 0.55 + kick * _kick_side * 0.014,
+		0.15 * _sprint_amount - 0.32 * lower + drift.x + kick * _kick_side * 0.042)
+	_motion.finish(transform, elapsed, THROW_RELEASE, THROW_ORIGIN, not _thrown)

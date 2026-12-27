@@ -85,6 +85,10 @@ Você é membro de uma força especial que combate uma organização terrorista 
 
 Nas instruções das missões 1, 3 e 4, você escolhe a arma principal. A pistola silenciada e três granadas vão sempre junto. A escolha fica gravada, e a tela de resultado tem o botão "Trocar de arma".
 
+As mãos acompanham o recuo, a troca de arma e a recarga. A barra junto à munição indica quando a recarga termina. Na escopeta, a barra vale para um cartucho. Se já houver munição, clique para interromper e atirar. Se apertar R enquanto a telha ou o ferrolho ainda estiver em movimento, o jogador termina o gesto e começa a recarga.
+
+Para ver o ferrolho do rifle de precisão, solte a mira logo depois de atirar. A pistola fica aberta ao esvaziar. Trocar de arma ou lançar uma granada interrompe a recarga e preserva os cartuchos já inseridos. Ao embarcar antes de soltar a granada, o jogador a guarda.
+
 | Arma | Munição | Ouvida a | Para quê |
 |---|---|---|---|
 | Fuzil | 30 + 120 | 65 m | Qualquer distância |
@@ -224,6 +228,8 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/player.gd` | Movimento, câmera, vida e uso dos veículos |
 | `scripts/weapon.gd` | Tiro, recarga, troca de arma e arremesso de granada |
 | `scripts/gun.gd` | Lista, características e modelo de cada arma |
+| `scripts/gun_hand.gd` | Luvas, dedos e mangas em primeira pessoa |
+| `scripts/gun_motion.gd` | Poses das mãos e peças móveis nos ciclos de cada arma |
 | `scripts/grenade.gd` e `blast.gd` | Granada e dano de explosão |
 | `scripts/interactable.gd` | O que se usa com a tecla E |
 | `scripts/airframe.gd` | Modelo de helicóptero, comum a todos |
@@ -273,6 +279,12 @@ GODOT=/caminho/do/Godot_console.exe tests/run.sh
 ```
 
 Os testes rodam sem abrir janela e gravam os registros em `tests/out`.
+
+Para conferir as poses no Godot, rode a parte `hands` com vídeo habilitado. Ela salva em `tests/out` as imagens de empunhadura, mira, disparo, recarga e arremesso.
+
+```
+godot --path . --fixed-fps 60 res://tests/smoke.tscn -- --test --part=hands
+```
 
 Para medir a dificuldade, um robô joga a missão inteira várias vezes. Os números são o total de partidas e o erro de mira. No deserto, 0.022 é um jogador médio e 0.04 um ruim; no tanque, 0.012 e 0.025; no helicóptero e no caça, 0.015 e 0.03:
 

@@ -57,7 +57,7 @@ func stream(sound: String) -> AudioStream:
 	return _sounds[sound]
 
 
-func play(sound: String, volume_db := 0.0, pitch_var := 0.05, pitch := 1.0) -> void:
+func play(sound: String, volume_db := 0.0, pitch_var := 0.05, pitch := 1.0) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.stream = _sounds[sound]
 	p.volume_db = volume_db
@@ -65,6 +65,7 @@ func play(sound: String, volume_db := 0.0, pitch_var := 0.05, pitch := 1.0) -> v
 	p.finished.connect(p.queue_free)
 	add_child(p)
 	p.play()
+	return p
 
 
 func play_at(sound: String, pos: Vector3, volume_db := 0.0, max_dist := 120.0) -> void:

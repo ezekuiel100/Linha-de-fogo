@@ -16,7 +16,7 @@ func _ready() -> void:
 			part = arg.trim_prefix("--part=")
 	var parts := {
 		"movement": _movement, "views": _views, "shooting": _shooting,
-		"pistol": _pistol, "arsenal": _arsenal, "grenade": _grenade, "mission": _mission,
+		"pistol": _pistol, "arsenal": _arsenal, "hands": _hands, "grenade": _grenade, "mission": _mission,
 		"stealth": _stealth_and_patrol, "combat": _combat_and_defeat, "kinds": _kinds, "kinds_views": _kinds_views, "voices": _voices,
 		"tank": _tank, "plains": _plains, "chopper": _chopper, "missile": _missile,
 		"jungle": _jungle, "jungle_views": _jungle_views,
@@ -940,9 +940,13 @@ func _tank() -> void:
 	place(t.global_position + Vector3(3.2, 0.3, 0), t.global_position + Vector3(0, 1, 0))
 	await wait(0.3)
 	check("aviso para entrar", player.prompt.contains("tanque"), player.prompt)
+	await tap("grenade")
+	check("granada ainda na mão antes de embarcar", player.weapon.gun.held_grenade.visible)
 	await tap("interact")
 	await wait(0.4)
 	check("jogador no tanque", player.vehicle == t and t.driver == player and m.step == PlainsMission.Step.GUNS)
+	check("embarque cancela o arremesso antes de soltar", not player.weapon.visible
+		and player.weapon.hands_free() and player.weapon.grenades == Weapon.MAX_GRENADES)
 	await shot("31_escotilha")
 	var from := t.global_position
 	press("move_forward")
@@ -2029,3 +2033,93 @@ func _restart() -> void:
 		while not chosen.ready_to_play:
 			await tree.process_frame
 		check("menu abre a missão %d" % index, Game.mission == index and is_instance_of(chosen.world, worlds[index]))
+
+
+## Amostra pontos específicos de cada gesto sem depender da taxa de quadros.
+func _hands() -> void:
+	freeze(true)
+	place(main.world.ground(0, 14, 0.1), Vector3(0, 1.5, -20))
+	await wait(0.35)
+	var w := player.weapon
+	w.set_process(false)
+	for i in 6:
+		w.equip(i if i < 5 else 0)
+		if i == 5:
+			w.select(1)
+			w._update_hands(Weapon.SWAP_TIME)
+		var g := w.gun
+		w._animate(0.2, 0.0)
+		await shot("grip%d" % i)
+		w.aim_amount = 1.0
+		w._animate(0.2, 0.0)
+		await wait(0.06)
+		await shot("sights%d" % i)
+		w.aim_amount = 0.0
+		await wait(0.06)
+		g.ammo -= 1
+		w._cooldown = g.interval * (0.49 if g.slide_travel > 0 else 0.95)
+		w._kick = 0.0 if g.slide_travel > 0 else 1.0
+		w._animate(0.2, 0.0)
+		await shot("cycle%d" % i)
+		if g.rocket:
+			check("tubo vazio depois do disparo", not g.mag.visible)
+		if g.kind == Gun.Kind.PISTOL:
+			check("ferrolho da pistola recua", g.slide.position.z > 0.03)
+		if g.slide_travel > 0:
+			check("ciclo de " + g.title, g.slide.position.z > 0.05)
+			if g.shell_by_shell:
+				check("mão acompanha a telha", is_equal_approx(g.left.position.z - g.left.rest.origin.z, g.slide.position.z))
+			else:
+				check("mão direita no ferrolho", g.right.position.y > 0.02)
+		w._cooldown = 0
+		w._kick = 0
+		w.reloading = true
+		for step in [17, 32, 44, 53, 65, 83]:
+			w._reload_t = g.reload_time * step / 100.0
+			w._animate(0.2, 0.0)
+			if step == 32 and not g.rocket and not g.shell_by_shell:
+				check("retira carregador de " + g.title, g.mag.position.y < -0.12 and g.left.position.y < -0.18)
+			if step == 53:
+				check("mão manipula " + g.title, g.left.position.distance_to(g.left.rest.origin) > 0.05)
+				if g.kind == Gun.Kind.MACHINE_GUN:
+					check("tampa aberta", g.cover.rotation.x < -0.9)
+				if g.rocket or g.shell_by_shell:
+					check("munição em mãos", g.mag.visible)
+			await shot("load%d_%d" % [i, step])
+		w.reloading = false
+		w._animate(0.2, 0.0)
+		check("retoma a empunhadura de " + g.title, g.left.transform.is_equal_approx(g.left.rest)
+			and g.right.transform.is_equal_approx(g.right.rest) and g.mag.position.is_zero_approx())
+	w.set_process(true)
+	w.gun.ammo = 1
+	await tap("fire")
+	await wait(0.2)
+	check("pistola vazia trava aberta", w.gun.slide.position.z > 0.03)
+	await tap("reload")
+	await wait(0.5)
+	await tap("grenade")
+	await wait(0.04)
+	check("granada cancela recarga", not w.reloading and w.ammo == 0 and w.gun.held_grenade.visible)
+	await shot("throw_hand")
+	await wait(0.2)
+	check("granada saiu da mão", not w.gun.held_grenade.visible and w.grenades == 2)
+	await wait(0.3)
+	await tap("reload")
+	await wait(1.55)
+	check("pistola fecha com munição", w.ammo == 12 and w.gun.slide.position.is_zero_approx())
+	w.select(0)
+	await wait(0.11)
+	w.stow()
+	w.draw()
+	await wait(0.5)
+	check("troca cancelada não reaparece", w.gun == w.guns[1] and w.hands_free() and w.gun.visible)
+	w.equip(1)
+	await tap("fire")
+	await tap("reload")
+	await wait(0.26)
+	check("termina de puxar a telha antes de recarregar", not w.reloading and w.gun.slide.position.z > 0.05)
+	await wait(0.47)
+	check("lembra do R durante o ciclo", w.reloading and w.ammo == 6)
+	await tap("weapon_2")
+	await wait(0.5)
+	check("troca interrompe sem gastar cartucho", w.gun == w.guns[1] and w.guns[0].ammo == 6 and w.guns[0].reserve == 35)

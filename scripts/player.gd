@@ -180,8 +180,7 @@ func take_damage(amount: float, from: Vector3, blast := false) -> void:
 		health = 0.0
 		alive = false
 		sprinting = false
-		weapon.visible = false
-		weapon.aim_amount = 0.0
+		weapon.stow()
 		died.emit()
 
 
@@ -202,8 +201,7 @@ func enter(v: Vehicle) -> void:
 	sprinting = false
 	prompt = ""
 	use_progress = 0.0
-	weapon.visible = false
-	weapon.aim_amount = 0.0
+	weapon.stow()
 	yaw = v.global_rotation.y
 	pitch = 0.0
 	Sfx.play("swap")
@@ -235,7 +233,7 @@ func leave() -> void:
 		collision_layer = Game.LAYER_PLAYER
 		collision_mask = BODY_MASK
 		_sight = 0.0
-		weapon.visible = true
+		weapon.draw()
 		reset_physics_interpolation()
 		Sfx.play("swap")
 		return
@@ -259,8 +257,7 @@ func board(target: Node3D) -> void:
 	crouching = false
 	prompt = ""
 	use_progress = 0.0
-	weapon.visible = false
-	weapon.aim_amount = 0.0
+	weapon.stow()
 
 
 func chest() -> Vector3:

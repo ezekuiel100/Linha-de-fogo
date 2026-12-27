@@ -164,8 +164,8 @@ func _process(delta: float) -> void:
 	_ammo.text = str(w.ammo)
 	_ammo.modulate = DANGER if w.ammo <= w.gun.mag_size / 5 else Color.WHITE
 	_reserve.text = "/ %d" % w.reserve
-	_prompt.text = "Recarregando..." if w.reloading and not player.vehicle else player.prompt
-	if not player.vehicle and not w.reloading and w.ammo == 0 and w.reserve == 0:
+	_prompt.text = player.prompt
+	if not player.vehicle and not player.seat and not w.reloading and w.ammo == 0 and w.reserve == 0:
 		_prompt.text = "Sem munição: procure uma caixa verde"
 	_canvas.queue_redraw()
 
@@ -319,7 +319,10 @@ func _draw_aim_warning(e: Enemy) -> void:
 ## Arma e granadas
 func _draw_infantry_panel(w: Weapon) -> void:
 	var size := _canvas.size
-	_string(Vector2(size.x - 460, size.y - 106), w.gun.title, 16, INK, HORIZONTAL_ALIGNMENT_RIGHT, 424)
+	var title := "RECARREGANDO" if w.reloading else w.gun.title
+	_string(Vector2(size.x - 460, size.y - 106), title, 16, INK, HORIZONTAL_ALIGNMENT_RIGHT, 424)
+	if w.reloading:
+		_bar(Rect2(size.x - 222, size.y - 137, 186, 6), w.reload_progress(), ACCENT)
 	for i in Weapon.MAX_GRENADES:
 		var at := Vector2(size.x - 48 - i * 24, size.y - 34)
 		_canvas.draw_circle(at, 8.5, Color(0, 0, 0, 0.5))

@@ -31,6 +31,21 @@ func tracer(from: Vector3, to: Vector3, color: Color, speed := 260.0, thick := 0
 	tw.tween_callback(mi.queue_free)
 
 
+## Ejeção puramente visual. A cápsula segue em queda livre mesmo se a câmera virar.
+func casing(pos: Vector3, velocity: Vector3, shell: bool) -> void:
+	var r := 0.011 if shell else 0.006
+	var length := 0.06 if shell else 0.036
+	var body := Kit.cylinder(self, r, r, length, pos, Color("ab3021") if shell else Gun.BRASS)
+	var rim := Kit.cylinder(body, r * 1.1, r * 1.1, 0.009, Vector3.UP * length * 0.45, Gun.BRASS.darkened(0.18))
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var tw := body.create_tween()
+	tw.tween_method(func(t: float) -> void:
+		body.global_position = pos + velocity * t + Vector3.DOWN * 4.9 * t * t
+		body.rotation = Vector3(1.57 + t * 13.0, t * 21.0, 0.0), 0.0, 0.45, 0.45)
+	tw.tween_callback(body.queue_free)
+
+
 func impact(pos: Vector3, normal: Vector3, color: Color, hole := true) -> void:
 	var p := CPUParticles3D.new()
 	var m := BoxMesh.new()

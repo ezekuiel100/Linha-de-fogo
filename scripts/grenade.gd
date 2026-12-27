@@ -30,8 +30,14 @@ func _ready() -> void:
 	var ball := SphereShape3D.new()
 	ball.radius = 0.07
 	Kit.collider(self, ball, Vector3.ZERO)
-	Kit.cylinder(self, 0.045, 0.045, 0.1, Vector3.ZERO, Color(0.25, 0.32, 0.18), Vector3.ZERO, 7)
-	Kit.cylinder(self, 0.02, 0.03, 0.04, Vector3(0, 0.065, 0), Color(0.2, 0.2, 0.2), Vector3.ZERO, 6)
+	build_model(self)
+
+
+static func build_model(parent: Node3D) -> void:
+	Kit.cylinder(parent, 0.045, 0.045, 0.1, Vector3.ZERO, Color(0.25, 0.32, 0.18), Vector3.ZERO, 7)
+	Kit.cylinder(parent, 0.02, 0.03, 0.04, Vector3(0, 0.065, 0), Color(0.2, 0.2, 0.2), Vector3.ZERO, 6)
+	Kit.box(parent, Vector3(0.024, 0.012, 0.067), Vector3(0, 0.086, 0.019), Color("44443e"))
+	Kit.box(parent, Vector3(0.024, 0.1, 0.012), Vector3(0, 0.04, 0.052), Color("44443e"))
 
 
 func _physics_process(delta: float) -> void:
