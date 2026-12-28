@@ -25,6 +25,10 @@ func _begin() -> void:
 		g.destroyed.connect(_on_gun_destroyed)
 		guns.append(g)
 		main.add_armor(g, ArmorAI.new())
+		for i in AtGun.SEATS.size():
+			var e := Enemy.new()
+			g.enlist(e)
+			main.add_enemy(e)
 	for p in PlainsWorld.GUARD_TANKS:
 		_spawn_enemy_tank(p, false)
 	bunker = Bunker.new()
@@ -138,7 +142,7 @@ func _refresh() -> void:
 		Step.GUNS:
 			goals = [{"text": "Destrua os canhões antitanque: %d / %d" % [lost, _world.guns.size()], "done": false}]
 			for g in guns:
-				marks.append({"pos": g.center() + Vector3(0, 2.5, 0), "text": "Canhão"})
+				marks.append({"pos": g.center() + Vector3(0, 2.5, 0), "text": "Canhão" if g.manned() else "Canhão sem guarnição"})
 		Step.COUNTER:
 			var total := PlainsWorld.GUARD_TANKS.size() + PlainsWorld.COUNTER_TANKS.size()
 			goals = [{"text": "Destrua os blindados: %d / %d" % [_tanks_lost, total], "done": false}]

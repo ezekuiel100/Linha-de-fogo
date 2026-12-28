@@ -43,7 +43,7 @@ func coordinate(leader: Enemy) -> void:
 	var side := axis.cross(Vector3.UP)
 	var team: Array[Enemy] = []
 	for e: Enemy in leader.get_tree().get_nodes_in_group("enemies"):
-		if e.kind != Enemy.Kind.SOLDIER or e.stationary or e._flee_t > 0.0 \
+		if e.kind != Enemy.Kind.SOLDIER or e.stationary or e.post or e._flee_t > 0.0 \
 				or e.global_position.distance_to(leader.global_position) > Enemy.SHOUT_RANGE:
 			continue
 		# Os gritos seguintes não devem inverter os lados ou reiniciar a manobra.

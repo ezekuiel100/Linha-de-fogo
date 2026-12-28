@@ -297,6 +297,8 @@ O alarme corre pela voz: quem vê você leva 0,8 s para gritar, e só então os 
 
 A blindagem é forte na frente e fraca atrás, e se repara sozinha depois de 6 s sem levar tiro. O tanque derruba árvores, cercas e sacos de areia, e colinas e destroços servem de cobertura. Os soldados com lança-foguete são a ameaça da infantaria.
 
+Cada canhão antitanque é operado por dois soldados: o artilheiro mira e o municiador recarrega. Se o artilheiro cai, o outro assume e recarrega mais devagar. Sem guarnição, o canhão para de atirar e o marcador avisa, mas ainda é preciso destruí-lo. A pé, dá para chegar por trás sem ser visto. Quem opera o canhão foge do tanque e das granadas, pega o fuzil se você chegar perto e volta ao posto quando o perigo passa.
+
 ### Missão 3: selva (primeira versão)
 
 1. Entre no helicóptero e destrua os três radares, em qualquer ordem.

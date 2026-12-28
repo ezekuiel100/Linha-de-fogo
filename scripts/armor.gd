@@ -77,6 +77,16 @@ func barrel_dir() -> Vector3:
 	return -gun.global_basis.z.normalized()
 
 
+## Se há quem opere a arma; falso cala um canhão que perdeu a guarnição.
+func manned() -> bool:
+	return true
+
+
+## Se quem opera a arma percebeu o jogador a pé, já dentro do alcance.
+func spots_infantry() -> bool:
+	return true
+
+
 ## Verdadeiro quando o cano já aponta para o alvo.
 func on_target(tolerance := 0.025) -> bool:
 	return barrel_dir().angle_to(aim_point - gun.global_position) < tolerance

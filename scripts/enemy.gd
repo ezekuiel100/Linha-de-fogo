@@ -70,6 +70,12 @@ const SHOUT_RANGE := 30.0
 ## Barulho que se ouve de mais longe que isto é tiro ou explosão, e não um passo.
 const LOUD := 50.0
 
+## Com alguém a pé mais perto que isto, a guarnição larga o canhão e pega o fuzil.
+const POST_FEAR := 14.0
+## Distância em que o soldado que volta assume o lugar dele no canhão.
+const POST_REACH := 1.6
+const POST_SPEED := 2.2
+
 var player: Player
 var health := 100.0
 var state := State.PATROL
@@ -88,6 +94,9 @@ var aiming := 0.0
 var call := 0.0
 ## Tom da voz: cada soldado tem o seu.
 var voice := randf_range(0.9, 1.06)
+## Canhão de cuja guarnição ele faz parte, e se está agora operando-o.
+var post: AtGun
+var manning := false
 
 var _agent: NavigationAgent3D
 var _home := Vector3.ZERO
@@ -137,6 +146,8 @@ func _ready() -> void:
 	_agent.target_desired_distance = 1.0
 	add_child(_agent)
 	_build_model()
+	if manning:
+		_model.sling(true)
 	if kind == Kind.HEAVY:
 		health = HEAVY_HEALTH
 		_run = 2.6
@@ -203,6 +214,8 @@ func take_damage(amount: float, from: Vector3, head := false) -> void:
 		_die()
 		return
 	_enter_combat(from)
+	if manning:
+		post.damaged.emit(from)
 	# O blindado não se abala; os outros perdem a mira ou recomeçam a chamada.
 	if kind == Kind.HEAVY:
 		return
@@ -268,13 +281,18 @@ func _physics_process(delta: float) -> void:
 		_look(0.12)
 		if kind == Kind.OFFICER:
 			_check_alarm()
-		elif kind == Kind.SOLDIER and not stationary:
+		elif kind == Kind.SOLDIER and not stationary and not manning:
 			tactics.think(self, 0.12)
 	_call_cd = maxf(_call_cd - delta, 0.0)
 	if _shout_t > 0.0:
 		_shout_t -= delta
 		if _shout_t <= 0.0:
 			_shout()
+	if post:
+		_check_post()
+		if manning:
+			_serve(delta)
+			return
 
 	var dir := Vector3.ZERO
 	var speed := PATROL_SPEED if state == State.PATROL else _run
@@ -286,6 +304,9 @@ func _physics_process(delta: float) -> void:
 		_firing = false
 		dir = _follow()
 		speed = FLEE_SPEED
+	elif post and (state != State.COMBAT or (player.vehicle and not _opponent)):
+		dir = _return_to_post(delta)
+		speed = _run
 	else:
 		match state:
 			State.PATROL:
@@ -310,6 +331,88 @@ func _physics_process(delta: float) -> void:
 	_animate(delta)
 	if _laser:
 		_update_sight()
+
+
+# --- Guarnição do canhão -----------------------------------------------------
+
+## Larga o canhão destruído, ou o abandona por um tempo para fugir ou lutar de perto.
+func _check_post() -> void:
+	if not post.alive:
+		_leave_post()
+		post = null
+		_home = global_position
+	elif manning and (_flee_t > 0.0 or _cornered()):
+		_leave_post()
+
+
+func _cornered() -> bool:
+	if state != State.COMBAT or not _sees or (player.vehicle and not _opponent):
+		return false
+	return global_position.distance_to(_target_chest()) < POST_FEAR
+
+
+func _leave_post() -> void:
+	if not manning:
+		return
+	manning = false
+	_model.sling(false)
+	_model.carry_shell(false)
+	_move_cd = 0.0
+	_shot_cd = maxf(_shot_cd, 0.7)
+
+
+## Acompanha a torre. O artilheiro gira as manivelas; o municiador busca e põe a munição.
+func _serve(delta: float) -> void:
+	_calm_down(delta)
+	var before := global_position
+	global_position = global_position.move_toward(post.seat(self), POST_SPEED * delta)
+	velocity = (global_position - before) / delta
+	_face = post.turret.global_rotation.y
+	var arms := -0.12
+	var left := post.reload_left / post.reload_time
+	if post.is_gunner(self):
+		if not post.on_target():
+			arms += sin(Time.get_ticks_msec() * 0.012) * 0.16
+	else:
+		# Vira para trás, volta com a munição e a empurra para a culatra.
+		_face += 0.7 if left < 0.65 else -2.2
+		arms = -0.35 if left > 0.25 or left <= 0.0 else 0.0
+	_model.carry_shell(not post.is_gunner(self) and left > 0.12 and left < 0.8)
+	rotation.y = lerp_angle(rotation.y, _face, 1.0 - exp(-7.0 * delta))
+	_model.animate(Vector2(velocity.x, velocity.z).length(), arms, delta)
+
+
+func _return_to_post(delta: float) -> Vector3:
+	_calm_down(delta)
+	tactics.cancel()
+	_firing = false
+	var seat := post.seat(self)
+	var to := seat - global_position
+	to.y = 0.0
+	if to.length() < POST_REACH:
+		manning = true
+		_model.sling(true)
+		return Vector3.ZERO
+	if _agent.target_position.distance_to(seat) > 0.5:
+		_go(seat)
+	var dir := _follow()
+	if dir == Vector3.ZERO:
+		dir = to.normalized()
+	_face = atan2(-dir.x, -dir.z)
+	return dir
+
+
+## Sem ver ninguém, a guarnição passa do combate à vigia e volta à rotina.
+func _calm_down(delta: float) -> void:
+	_lost_time = 0.0 if _sees else _lost_time + delta
+	if state == State.COMBAT and _lost_time > 3.0:
+		state = State.SEARCH
+		_wait = randf_range(6.0, 10.0)
+	elif state == State.SEARCH:
+		_wait -= delta
+		if _wait <= 0.0:
+			state = State.PATROL
+			_wait = 0.0
 
 
 func _look(step: float) -> void:
@@ -689,6 +792,8 @@ func _launch_rocket() -> void:
 
 func _die() -> void:
 	state = State.DEAD
+	manning = false
+	_model.carry_shell(false)
 	_firing = false
 	aiming = 0.0
 	call = 0.0

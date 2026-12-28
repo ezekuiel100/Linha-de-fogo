@@ -13,6 +13,10 @@ var torso := Node3D.new()
 var arms := Node3D.new()
 var muzzle := Marker3D.new()
 
+## Fuzil do soldado comum; os outros tipos não o guardam.
+var _rifle: Node3D
+## Munição que o municiador leva ao canhão.
+var _shell: Node3D
 var _pants: Color
 var _walk_t := 0.0
 ## Braço esquerdo do oficial, que leva o rádio ao ouvido.
@@ -63,11 +67,32 @@ func _init(cloth: Color, pants: Color, vest: Color, band: Color, kind := Enemy.K
 
 
 func _build_rifle() -> void:
-	Kit.box(arms, Vector3(0.05, 0.09, 0.62), Vector3(0.1, 0.03, -0.4), GUN)
-	Kit.box(arms, Vector3(0.025, 0.025, 0.25), Vector3(0.1, 0.045, -0.82), GUN)
-	Kit.box(arms, Vector3(0.04, 0.2, 0.07), Vector3(0.1, -0.08, -0.45), GUN, Vector3(-0.25, 0, 0))
-	Kit.box(arms, Vector3(0.05, 0.1, 0.2), Vector3(0.1, 0.0, -0.05), Color(0.42, 0.27, 0.15))
+	_rifle = Node3D.new()
+	arms.add_child(_rifle)
+	Kit.box(_rifle, Vector3(0.05, 0.09, 0.62), Vector3(0.1, 0.03, -0.4), GUN)
+	Kit.box(_rifle, Vector3(0.025, 0.025, 0.25), Vector3(0.1, 0.045, -0.82), GUN)
+	Kit.box(_rifle, Vector3(0.04, 0.2, 0.07), Vector3(0.1, -0.08, -0.45), GUN, Vector3(-0.25, 0, 0))
+	Kit.box(_rifle, Vector3(0.05, 0.1, 0.2), Vector3(0.1, 0.0, -0.05), Color(0.42, 0.27, 0.15))
 	muzzle.position = Vector3(0.1, 0.045, -0.96)
+
+
+## Passa o fuzil para as costas, liberando as mãos, ou de volta para elas.
+func sling(on: bool) -> void:
+	if _rifle == null:
+		return
+	_rifle.reparent(torso if on else arms, false)
+	_rifle.transform = Transform3D(Basis(Vector3.BACK, 0.5) * Basis(Vector3.RIGHT, PI / 2.0),
+		Vector3(0.13, -0.11, 0.25)) if on else Transform3D.IDENTITY
+
+
+func carry_shell(on: bool) -> void:
+	if on and _shell == null:
+		_shell = Node3D.new()
+		arms.add_child(_shell)
+		Kit.cylinder(_shell, 0.06, 0.06, 0.42, Vector3(0.08, 0.05, -0.55), Color(0.72, 0.56, 0.24), Vector3(0, 0, PI / 2.0), 8)
+		Kit.cylinder(_shell, 0.0, 0.055, 0.2, Vector3(-0.23, 0.05, -0.55), DARK, Vector3(0, 0, PI / 2.0), 8)
+	if _shell:
+		_shell.visible = on
 
 
 func _build_launcher() -> void:

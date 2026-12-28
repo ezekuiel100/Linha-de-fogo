@@ -27,11 +27,11 @@ func _ready() -> void:
 		"effects": _effects, "movement": _movement, "views": _views, "shooting": _shooting,
 		"pistol": _pistol, "arsenal": _arsenal, "hands": _hands, "grenade": _grenade, "mission": _mission, "antenna": _antenna,
 		"stealth": _stealth_and_patrol, "combat": _combat_and_defeat, "kinds": _kinds, "kinds_views": _kinds_views, "voices": _voices,
-		"patrol": _patrol, "boat": _patrol, "tank": _tank, "plains": _plains, "chopper": _chopper, "missile": _missile,
+		"patrol": _patrol, "boat": _patrol, "tank": _tank, "crew": _gun_crew, "plains": _plains, "chopper": _chopper, "missile": _missile,
 		"jungle": _jungle, "jungle_views": _jungle_views,
 		"jet": _jet, "jet_safety": _jet_safety, "dogfight": _dogfight, "sea": _sea, "sea_views": _sea_views, "fps": _fps, "options": _options, "options_views": _options_views, "restart": _restart,
 		"base": _base, "base_views": _base_views}
-	var missions := {"patrol": 1, "boat": 2, "tank": 1, "plains": 1, "chopper": 2, "missile": 2, "jungle": 2, "jungle_views": 2,
+	var missions := {"patrol": 1, "boat": 2, "tank": 1, "crew": 1, "plains": 1, "chopper": 2, "missile": 2, "jungle": 2, "jungle_views": 2,
 		"jet": 3, "jet_safety": 3, "dogfight": 3, "sea": 3, "sea_views": 3, "shadow": 4,
 		"base": Game.BASE, "base_views": Game.BASE, "career_views": Game.BASE, "title_views": Game.BASE}
 	check("parte existe", part == "" or parts.has(part), part)
@@ -1659,6 +1659,122 @@ func _tank() -> void:
 	t.take_damage(50.0, t.global_position + Vector3(0, 0, -30))
 	await wait(3.5)
 	check("tanque reserva na base", m.player_tank != t and m.player_tank.alive and player.alive)
+
+
+## Guarnição dos canhões antitanque: sem soldados, eles não miram nem atiram.
+func _gun_crew() -> void:
+	var m: PlainsMission = main.mission
+	var w: PlainsWorld = main.world
+	main.squad.anchor = player.global_position
+	main.squad.holding = true
+	freeze(true)
+	freeze_armor(true)
+	check("dois soldados em cada canhão", m.guns.all(func(a: AtGun) -> bool: return a.hands() == 2 and a.manned()))
+	var g: AtGun = m.guns[1]
+	var brain: ArmorAI = g.get_children().filter(func(n: Node) -> bool: return n is ArmorAI)[0]
+	var gunner := g.crew[0]
+	var loader := g.crew[1]
+	for e: Enemy in main.enemies:
+		if e.post != g and e.global_position.distance_to(g.global_position) < 40.0:
+			e.global_position = w.ground(150, 150)
+	for e in g.crew:
+		e.set_physics_process(true)
+	var cam := Camera3D.new()
+	main.add_child(cam)
+	cam.fov = 50
+	cam.make_current()
+	var c := g.global_position
+	cam.look_at_from_position(c + Vector3(-4.5, 2.6, -5.5), c + Vector3(0, 0.9, 0))
+	await wait(0.4)
+	await shot("crew_posto")
+	cam.look_at_from_position(c + Vector3(5.5, 2.4, 6.5), c + Vector3(0, 0.9, 0))
+	await wait(0.2)
+	await shot("crew_frente")
+
+	# Pelas costas, um jogador a pé e em silêncio não é percebido.
+	brain.set_physics_process(true)
+	place(w.ground(c.x, c.z - 20.0, 0.1), c)
+	await wait(2.0)
+	check("não percebe quem vem por trás", not brain.alert and gunner.state == Enemy.State.PATROL)
+
+	# A guarnição gira com o canhão.
+	brain.set_physics_process(false)
+	g.aim_point = c + Vector3(60, 1, 0)
+	await wait(3.5)
+	check("guarnição acompanha a torre", g.on_target(0.1) and gunner.global_position.distance_to(g.seat(gunner)) < 0.2
+		and loader.global_position.distance_to(g.seat(loader)) < 0.2 and gunner.global_position.x < c.x - 0.5, str(gunner.global_position - c))
+	cam.look_at_from_position(c + Vector3(-6.5, 2.6, -3.0), c + Vector3(0, 0.9, 0))
+	check("dispara com a guarnição", g.fire())
+	await wait(1.0)
+	await shot("crew_recarga")
+	await wait(3.4)
+	check("recarrega no ritmo normal", g.reload_left == 0.0)
+	var space := player.get_world_3d().direct_space_state
+	var behind := loader.global_position + g.turret.global_basis.z * 6.0 + Vector3.UP * 1.1
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(behind, loader.global_position + Vector3.UP * 1.1,
+		Game.LAYER_ENEMY | Game.LAYER_VEHICLE))
+	check("costas da guarnição expostas", hit and hit.collider == loader)
+
+	# Sem o artilheiro, o municiador assume e demora mais.
+	gunner.take_damage(500.0, player.global_position)
+	check("municiador assume o canhão", g.manned() and g.is_gunner(loader) and g.fire())
+	await wait(4.4)
+	check("sozinho, recarrega mais devagar", g.reload_left > 0.8, "%.1f s" % g.reload_left)
+	check("municiador vai ao lugar do artilheiro", loader.global_position.distance_to(g.seat(loader)) < 0.2)
+
+	# De perto, larga o canhão e luta com o fuzil; depois volta.
+	player.safe = true
+	g.aim_point = c + Vector3(0, 1, 60)
+	place(w.ground(c.x - 1.0, c.z - 9.0, 0.1), c)
+	loader._enter_combat(player.global_position)
+	await wait(2.5)
+	check("de perto, larga o canhão", not loader.manning and not g.manned() and not g.fire())
+	cam.look_at_from_position(c + Vector3(-7, 3.0, -8), c + Vector3(0, 0.9, 0))
+	await shot("crew_fuzil")
+	place(w.ground(0, 140, 0.1), c)
+	await wait(12.0)
+	check("volta ao canhão quando o perigo passa", loader.manning and g.manned(), "a %.1f m, estado %d" % [loader.global_position.distance_to(c), loader.state])
+
+	# Sem ninguém, o canhão se cala, mas continua sendo um objetivo.
+	loader.take_damage(500.0, player.global_position)
+	g.reload_left = 0.0
+	brain.alert = true
+	brain.set_physics_process(true)
+	player.enter(m.player_tank)
+	m.player_tank.global_position = w.ground(c.x, c.z + 40.0)
+	await wait(6.0)
+	check("canhão sem guarnição não atira", not g.manned() and g.reload_left == 0.0 and not g.fire())
+	check("marcador avisa", main.hud.markers.any(func(k: Dictionary) -> bool: return k.text == "Canhão sem guarnição"))
+	check("ainda precisa ser destruído", m.guns.size() == 6 and m.step == PlainsMission.Step.GUNS)
+	cam.look_at_from_position(c + Vector3(-5.5, 3.0, -6.5), c + Vector3(0, 0.6, 0))
+	await wait(0.2)
+	await shot("crew_abandonado")
+
+	# Com a guarnição viva, o mesmo canhão ataca o tanque; e quem sobrevive a ele vira infantaria.
+	var other: AtGun = m.guns[2]
+	var survivor := other.crew[1]
+	other.take_damage(9999.0, player.global_position)
+	survivor.set_physics_process(true)
+	await wait(0.3)
+	check("sobrevivente vira infantaria", not survivor.is_alive() or (survivor.post == null and not survivor.manning))
+	var armed: AtGun = m.guns[2]
+	c = armed.global_position
+	for e in armed.crew:
+		e.set_physics_process(true)
+	for n in armed.get_children():
+		if n is ArmorAI:
+			n.set_physics_process(true)
+	var tank := m.player_tank
+	for i in 40:
+		var a := -0.8 + 0.04 * i
+		var p := w.ground(c.x + sin(a) * 45.0, c.z + cos(a) * 45.0)
+		if sees(p + Vector3(0, 2.1, 0), armed.center()) and sees(p + Vector3(0, 3.2, 0), armed.center()):
+			tank.global_position = p
+			break
+	var life := tank.health
+	await wait(9.0)
+	check("canhão com guarnição atira no tanque", armed.reload_left > 0.0 or tank.health < life, "vida %.0f" % tank.health)
+	cam.queue_free()
 
 
 func sees(from: Vector3, to: Vector3) -> bool:

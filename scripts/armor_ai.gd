@@ -50,6 +50,10 @@ func _physics_process(delta: float) -> void:
 	if not armor.alive:
 		queue_free()
 		return
+	if not armor.manned():
+		_sees = false
+		_aligned = 0.0
+		return
 	_think -= delta
 	if _think <= 0.0:
 		_think = 0.2
@@ -67,6 +71,8 @@ func _look() -> void:
 	var eye := armor.turret.global_position + Vector3(0, 0.9, 0)
 	# A pé, o jogador só é notado bem mais perto.
 	if eye.distance_to(player.chest()) > (sight if player.vehicle else 55.0):
+		return
+	if not player.vehicle and not armor.spots_infantry():
 		return
 	for target: Vector3 in [player.chest(), player.eyes()]:
 		var q := PhysicsRayQueryParameters3D.create(eye, target, Game.LAYER_SIGHT)
