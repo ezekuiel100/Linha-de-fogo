@@ -316,6 +316,44 @@ func _squad() -> void:
 	await wait(6.0)
 	check("foguete danifica blindado", tank.health < tank.max_health, str(tank.health))
 	await tap("squad_follow")
+	var demo2 := team.members[SquadMember.Role.DEMO]
+	var brain: ArmorAI = tank.get_children().filter(func(n: Node) -> bool: return n is ArmorAI)[0]
+	brain.alert = false
+	tank.health = 500.0
+	demo2._shot_cd = 0.0
+	demo2._rocket_gap = 0.0
+	await wait(3.0)
+	check("não dispara sozinho contra tanque que não os notou", tank.health == 500.0)
+	brain.alert = true
+	await wait(3.0)
+	check("foguete sem ordem contra tanque em combate", tank.health < 500.0 and not team.target, str(tank.health))
+	await tap("squad_quiet")
+	tank.health = 500.0
+	demo2._shot_cd = 0.0
+	demo2._rocket_gap = 0.0
+	await wait(3.0)
+	check("F5 suspende também o foguete sem ordem", tank.health == 500.0)
+	brain.alert = false
+	var spot := tank.global_position
+	tank.global_position = main.world.ground(60, 0)
+	var pair: Array[Enemy] = [main.enemies[0], main.enemies[1]]
+	for i in 2:
+		pair[i].health = 900.0
+		pair[i].global_position = main.world.ground(spot.x + i * 20.0, spot.z, 0.1)
+		pair[i]._enter_combat(player.global_position)
+		pair[i]._shout_t = 0.0
+	await tap("squad_quiet")
+	await wait(3.0)
+	check("inimigos separados não gastam foguete", demo2._rocket_gap <= 0.0)
+	pair[1].global_position = main.world.ground(spot.x + 1.5, spot.z, 0.1)
+	await wait(3.0)
+	check("foguete sem ordem contra grupo", demo2._rocket_gap > 8.0 and pair[1].health < 900.0, str(pair[1].health))
+	await wait(1.0)
+	check("volta à submetralhadora na recarga", demo2._smg_out)
+	for e in pair:
+		e.take_damage(9999.0, player.global_position)
+	tank.global_position = spot
+	await wait(0.3)
 	player.enter(main.mission.player_tank)
 	await wait(0.4)
 	aim_from_hatch(tank.center())

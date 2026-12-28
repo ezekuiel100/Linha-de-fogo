@@ -139,7 +139,7 @@ No **Deserto** e na **Planície**, de dia ou à noite, até três aliados acompa
 
 - O **médico** procura quem está mais ferido por perto, inclusive você. Recupera até 30 de vida a cada 9 segundos e precisa chegar a 4,5 m, sem obstáculos no caminho.
 - O **atirador de elite** cobre a equipe a até 135 m. Todos revidam quando o inimigo dá o alarme.
-- O **especialista em explosivos** lança foguetes contra alvos marcados. Sem ordem, defende-se com uma submetralhadora a até 40 m. Use F4 nos sacos de areia da entrada do acampamento, em paredes de alvenaria, cercas, canhões ou blindados. Mantenha a equipe a pelo menos 9 m do alvo. Você também pode marcar a antena com F4.
+- O **especialista em explosivos** lança foguetes contra alvos marcados. Depois do alarme, também dispara sozinho contra tanques e grupos de 2 ou mais inimigos juntos, com um aviso no painel. Contra inimigos isolados, usa uma submetralhadora a até 40 m. Só derruba paredes com a sua ordem. Use F4 nos sacos de areia da entrada do acampamento, em paredes de alvenaria, cercas, canhões ou blindados. Mantenha a equipe a pelo menos 9 m do alvo. Você também pode marcar a antena com F4.
 
 **F1** reúne o grupo. **F2** fixa a defesa onde você está. **F4** dá prioridade ao alvo na mira por até 20 segundos. Quando ele cai, os soldados voltam à ordem anterior. F1 e F2 também cancelam o ataque.
 

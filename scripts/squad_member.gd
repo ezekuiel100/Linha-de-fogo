@@ -11,6 +11,15 @@ const INTERVAL := [0.85, 3.6, 5.5]
 const SMG_REACH := 40.0
 const SMG_INTERVAL := 0.45
 const SMG_DAMAGE := 10.0
+const ROCKET_SPEED := 85.0
+## Foguetes por conta própria: mais espaçados que os do F4, que só esperam a recarga.
+const TANK_GAP := 8.0
+const GROUP_GAP := 14.0
+const GROUP_SIZE := 2
+## Quem está a até esta distância do alvo sente a explosão.
+const GROUP_RADIUS := 3.0
+## Tempo de mira, para o jogador ler o aviso antes do disparo.
+const LINE_UP := 0.8
 const SAFE_DISTANCE := 9.0
 const HEAL_RANGE := 4.5
 
@@ -24,6 +33,9 @@ var _heal_cd := 0.0
 ## Separado de _shot_cd, que no especialista é a recarga do foguete.
 var _smg_cd := 0.0
 var _smg_out := false
+var _rocket_gap := 0.0
+## Há quanto tempo mira um foguete sem ordem; zero fora disso.
+var _lining := 0.0
 var _focus: CollisionObject3D
 var _point := Vector3.ZERO
 
@@ -71,6 +83,7 @@ func _physics_process(delta: float) -> void:
 	_shot_cd -= delta
 	_heal_cd -= delta
 	_smg_cd -= delta
+	_rocket_gap -= delta
 	exposed -= delta
 	if _think <= 0.0:
 		_think = 0.2
@@ -94,6 +107,8 @@ func _physics_process(delta: float) -> void:
 func _decide() -> void:
 	var goal := squad.slot(role)
 	_focus = null
+	var lined := _lining
+	_lining = 0.0
 	if role == Role.MEDIC and _heal_cd <= 0.0:
 		var patient := _patient()
 		if patient:
@@ -126,11 +141,17 @@ func _decide() -> void:
 				if role == Role.DEMO:
 					squad.notify_order("Especialista fora de alcance" if dist > REACH[role] else "Especialista sem linha de tiro")
 				goal = point
+		elif role == Role.DEMO and _pick_rocket_target():
+			if lined == 0.0:
+				squad.notify_order("Foguete no blindado!" if _focus is Tank else "Foguete no grupo!")
+			_lining = lined + 0.2
+			_draw_smg(false)
+			goal = global_position
 		else:
 			_watch()
 	if _agent.target_position.distance_to(goal) > 0.65:
 		_agent.target_position = goal
-	if _focus and (_smg_cd if _smg_out else _shot_cd) <= 0.0:
+	if _focus and (_smg_cd if _smg_out else _shot_cd) <= 0.0 and (_lining == 0.0 or _lining > LINE_UP):
 		var aim := _point - chest()
 		if absf(angle_difference(rotation.y, atan2(-aim.x, -aim.z))) < 0.18:
 			_fire()
@@ -186,6 +207,63 @@ func _watch() -> void:
 		_draw_smg(true)
 
 
+## Escolhe um tanque ou um grupo já em combate. Um inimigo sozinho fica para a submetralhadora.
+func _pick_rocket_target() -> bool:
+	if _shot_cd > 0.0 or _rocket_gap > 0.0:
+		return false
+	var nearest: float = REACH[role]
+	for armor: Armor in get_tree().get_nodes_in_group("armor"):
+		if not armor is Tank or armor.team != Armor.Team.ENEMY or not _fighting(armor):
+			continue
+		var dist := chest().distance_to(armor.center())
+		var point := _lead(armor.center(), armor.velocity)
+		if dist < nearest and _safe_rocket(point) and _clear(point, armor):
+			nearest = dist
+			_focus = armor
+			_point = point
+	if _focus:
+		return true
+	var most := GROUP_SIZE - 1
+	var enemies := get_tree().get_nodes_in_group("enemies")
+	for enemy: Enemy in enemies:
+		if not enemy.raised_alarm() or chest().distance_to(enemy.global_position) > REACH[role]:
+			continue
+		var count := enemies.filter(func(e: Enemy) -> bool:
+			return e.is_alive() and e.global_position.distance_to(enemy.global_position) <= GROUP_RADIUS).size()
+		if count <= most:
+			continue
+		var point := _lead(enemy.global_position + Vector3.UP * 1.2, enemy.velocity)
+		if _safe_rocket(point) and _spares_walls(point) and _clear(point, enemy):
+			most = count
+			_focus = enemy
+			_point = point
+	return _focus != null
+
+
+func _fighting(armor: Armor) -> bool:
+	return armor.get_children().any(func(n: Node) -> bool: return n is ArmorAI and n.alert)
+
+
+func _lead(point: Vector3, speed: Vector3) -> Vector3:
+	return point + speed * (chest().distance_to(point) / ROCKET_SPEED)
+
+
+func _safe_rocket(point: Vector3) -> bool:
+	if squad.player.chest().distance_to(point) < SAFE_DISTANCE:
+		return false
+	for member in squad.members:
+		if member.health > 0.0 and member.chest().distance_to(point) < SAFE_DISTANCE:
+			return false
+	return not get_tree().get_nodes_in_group("armor").any(func(a: Armor) -> bool:
+		return a.team == Armor.Team.PLAYER and a.center().distance_to(point) < SAFE_DISTANCE)
+
+
+## Abrir passagem nas paredes muda a rota da missão: só com ordem.
+func _spares_walls(point: Vector3) -> bool:
+	return not get_tree().get_nodes_in_group("masonry").any(func(wall: Node) -> bool:
+		return wall.exposed(point, GROUP_RADIUS))
+
+
 ## Depois do combate ele segue com a arma que já tem nas mãos.
 func _draw_smg(on: bool) -> void:
 	if role != Role.DEMO or _smg_out == on:
@@ -207,9 +285,10 @@ func _fire() -> void:
 				squad.notify_order("Aliado a menos de 9 m do alvo")
 				return
 		squad.rocket_launched()
-		Shell.launch(from, dir * 85.0, 140.0, self, Shell.Kind.ROCKET).thin_trail()
+		Shell.launch(from, dir * ROCKET_SPEED, 140.0, self, Shell.Kind.ROCKET).thin_trail()
 		Sfx.play_at("rocket", from, 1.0, 200.0)
 		_shot_cd = INTERVAL[role]
+		_rocket_gap = TANK_GAP if _focus is Tank else GROUP_GAP
 	else:
 		Fx.root.soldier_casing(_body.muzzle, velocity)
 		var sniper := role == Role.SNIPER
