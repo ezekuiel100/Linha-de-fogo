@@ -21,7 +21,7 @@ const OLIVE := Color("545e49")
 var heli := Airframe.new()
 var jet := PlaneBody.new(Color("637780"), GOLD)
 var boat: PatrolVehicle
-var truck: PatrolVehicle
+var garage: Dictionary[PatrolVehicle.Kind, PatrolVehicle] = {}
 var radar := Node3D.new()
 var team := Node3D.new()
 var _ground: StaticBody3D
@@ -156,9 +156,9 @@ func _motor_pool() -> void:
 		for z in [-4, 6]:
 			Kit.solid_box(_ground, Vector3(0.4, 5, 0.4), GARAGE + Vector3(x, 2.5, z), STEEL)
 	add_child(BaseInterior.sign_board("04    /    GARAGEM", GARAGE + Vector3(0, 4.45, -5), PI, 1.1))
-	truck = _park(PatrolVehicle.Kind.TRUCK, GARAGE)
-	_park(PatrolVehicle.Kind.JEEP, GARAGE + Vector3(-7, 0, 0))
-	_park(PatrolVehicle.Kind.APC, GARAGE + Vector3(7, 0, 0))
+	garage[PatrolVehicle.Kind.TRUCK] = _park(PatrolVehicle.Kind.TRUCK, GARAGE)
+	garage[PatrolVehicle.Kind.JEEP] = _park(PatrolVehicle.Kind.JEEP, GARAGE + Vector3(-7, 0, 0))
+	garage[PatrolVehicle.Kind.APC] = _park(PatrolVehicle.Kind.APC, GARAGE + Vector3(7, 0, 0))
 	_crew(GARAGE + Vector3(-8.6, 0, -1), Crew.GREEN, Crew.Pose.KNEEL, -PI / 2)
 
 

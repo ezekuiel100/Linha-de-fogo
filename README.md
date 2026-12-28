@@ -69,7 +69,17 @@ No **Deserto**, o helicóptero deixa a equipe a oeste. Para assumir os comandos,
 2. No Deserto, use **WASD** para levar a seta até o círculo do indicador de pouso. Luzes verdes delimitam a zona no chão. O helicóptero reduz a velocidade ao se aproximar e se estabiliza sobre o centro.
 3. Segure **Ctrl** ou **C** para descer até o desembarque. A assistência impede o pouso fora da zona.
 
-Pela rota **Navio e caminhão**, embarque na garagem. O navio leva o caminhão até o continente e você acompanha a chegada por terra ao sul do acampamento. Use **E** para dirigir após o desembarque. Nas duas rotas, o combate e o cronômetro só começam após desembarcar. Pular a viagem preserva o ponto de chegada, a equipe e a carga.
+Pela rota **Navio e veículo · Sul**, escolha o veículo na mesa de operações. O marcador leva até a vaga dele na garagem. Segure **E** ao lado do veículo para embarcar no navio.
+
+| Veículo | Como a equipe viaja | Características |
+|---|---|---|
+| Caminhão | Até três aliados a bordo | Transporte sem armamento |
+| Jipe | Os aliados seguem a pé no Deserto | Mais rápido, com metralhadora |
+| Blindado | Até três aliados a bordo | Metralhadora e proteção contra armas leves |
+
+Marque **Chegar ao volante** para assumir a direção na estrada sul logo após a travessia. Use **WASD** para dirigir, **V** para trocar a câmera e **E** para sair. Os aliados a bordo desembarcam com você. Se preferir ir como passageiro, acompanhe a chegada e pressione **E** junto ao veículo estacionado para assumir a direção.
+
+O combate e o cronômetro começam quando você assume o controle no Deserto, a pé ou ao volante. Pular a viagem e reiniciar a missão preservam a equipe, a carga, o veículo e a escolha de quem dirige.
 
 Após vencer no Deserto pela campanha, escolha **Voltar à base** para acompanhar o pouso no heliponto da ilha com os sobreviventes. A retirada usa o helicóptero nas duas rotas. Se você abandonar a missão ou voltar após uma derrota, o retorno é direto.
 
@@ -125,7 +135,7 @@ Escolha a dificuldade nas instruções da missão. A primeira vitória em cada p
 
 ### Esquadrão aliado
 
-No **Deserto** e na **Planície**, de dia ou à noite, até três aliados acompanham você. Na Planície, também recebem ordens quando você está no tanque. Eles se deslocam a pé, então podem ficar para trás. A equipe de resgate da Selva continua com sua própria missão.
+No **Deserto** e na **Planície**, de dia ou à noite, até três aliados acompanham você. O painel indica quem está a bordo do caminhão ou do blindado. No jipe e no tanque, os aliados seguem a pé e podem ficar para trás. A equipe de resgate da Selva continua com sua própria missão.
 
 - O **médico** procura quem está mais ferido por perto, inclusive você. Recupera até 30 de vida a cada 9 segundos e precisa chegar a 4,5 m, sem obstáculos no caminho.
 - O **atirador de elite** cobre a equipe a até 135 m. Ele e o médico revidam quando o inimigo dá o alarme.
@@ -509,7 +519,7 @@ Os testes rodam sem abrir janela e gravam os registros em `tests/out`.
 
 A suíte inclui as missões, o esquadrão e os veículos nos dois períodos. Use `--part=squad` para testar as ordens, os áudios, a cura e o combate no Deserto e na Planície. Para repetir só a missão da selva à noite, use `godot --headless --fixed-fps 60 --path . res://tests/smoke.tscn -- --test --part=jungle --night`.
 
-Para verificar a ilha, a ligação com o navio, o planejamento, as duas chegadas ao Deserto e o retorno, use `godot --headless --fixed-fps 60 --path . res://tests/deployment.tscn -- --test`.
+Para verificar a ilha, a ligação com o navio, o planejamento, a pilotagem, os três veículos da rota sul e o retorno, use `godot --headless --fixed-fps 60 --path . res://tests/deployment.tscn -- --test`.
 
 Use `--part=effects` para verificar a ejeção, a marca de tiro, a explosão, a passagem pela brecha e a acústica da casa. Com vídeo, esse teste salva as imagens `fx_*.png` em `tests/out`. O teste `--part=chopper` confere se a posição e a potência do rotor chegam ao material da vegetação.
 

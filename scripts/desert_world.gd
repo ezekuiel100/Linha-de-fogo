@@ -6,8 +6,9 @@ const CAMP := Vector2(0, -20)
 ## Zona de pouso do helicóptero: o terreno é aplainado em volta.
 const LANDING := Vector2(-54, -6)
 const LANDING_HEIGHT := 0.7
-const TRUCK_STOP := Vector2(4.4, 60)
-var _truck_route := false
+const SOUTH_STOP := Vector2(4.4, 60)
+const ROAD_START := Vector2(4.4, 69)
+var _south_route := false
 
 ## Pontos da missão (lidos por desert_mission.gd).
 var radio_point := Vector3.ZERO
@@ -24,7 +25,9 @@ func _configure() -> void:
 	# Evita sobreposição de arestas na malha de navegação da infantaria.
 	nav_cell = 0.5
 	player_spawn = Vector3(0, 0, 60)
-	_truck_route = Game.operation != null and Game.operation.route == Game.Plan.Route.TRUCK
+	_south_route = Game.operation != null and Game.operation.route == Game.Plan.Route.FERRY
+	if _south_route and Game.operation.drive:
+		player_spawn = Vector3(ROAD_START.x, 0, ROAD_START.y)
 	if Game.operation and Game.operation.route == Game.Plan.Route.HELI:
 		player_spawn = Vector3(LANDING.x + 4, 0, LANDING.y)
 	_noise.seed = 11
@@ -50,9 +53,9 @@ func height(x: float, z: float) -> float:
 	h += smoothstep(66.0, 96.0, edge) * (13.0 + _noise.get_noise_2d(x * 2.0, z * 2.0) * 12.0)
 	# A pista de terra sobe suavemente até a passagem entre as dunas. A faixa
 	# inclui os vértices vizinhos, para as rodas assentarem nos triângulos do piso.
-	if _truck_route and z > 48:
-		var away := maxf(absf(x - TRUCK_STOP.x), maxf(58 - z, z - 76))
-		var road := 0.75 + maxf(z - TRUCK_STOP.y, 0.0) * 0.065
+	if _south_route and z > 48:
+		var away := maxf(absf(x - SOUTH_STOP.x), maxf(58 - z, z - 76))
+		var road := 0.75 + maxf(z - SOUTH_STOP.y, 0.0) * 0.065
 		h = lerpf(road, h, smoothstep(4.5, 10.0, away))
 	return lerpf(LANDING_HEIGHT, h, smoothstep(9.0, 18.0, Vector2(x, z).distance_to(LANDING)))
 
@@ -124,7 +127,8 @@ func _build_approach() -> void:
 			Vector2(-9, 17), Vector2(9, 15), Vector2(-24, 16), Vector2(28, 12)]:
 		var s := _rng.randf_range(1.1, 1.9)
 		Kit.rock(self, ground(p.x, p.y, s * 0.35), Vector3(s * 1.3, s, s), STONE.lightened(_rng.randf() * 0.12), _rng)
-	_ammo_crate(ground(3, 56))
+	# Na rota sul, deixe a caixa no acostamento, fora do caminho das rodas.
+	_ammo_crate(ground(0 if _south_route else 3, 56))
 	_wall_ruin(ground(-20, 24), 0.3)
 	_wall_ruin(ground(14, 30), -0.5)
 
@@ -142,7 +146,7 @@ func _build_approach() -> void:
 		if Vector2(x, z).distance_to(CAMP) < 34.0 or Vector2(x, z).distance_to(Vector2(0, 60)) < 7.0 \
 				or Vector2(x, z).distance_to(LANDING) < 14.0:
 			continue
-		if _truck_route and absf(x - TRUCK_STOP.x) < 4 and z >= 56:
+		if _south_route and absf(x - SOUTH_STOP.x) < 4 and z >= 40:
 			continue
 		if i % 3 == 0:
 			_cactus(ground(x, z, -0.1))

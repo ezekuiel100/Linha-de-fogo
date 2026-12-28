@@ -248,12 +248,17 @@ func show_pause(skip_action := "jump") -> void:
 		return
 	var m := MissionList.ALL[Game.mission]
 	var facts := [["Dificuldade", Game.level().title]]
+	var controls: String = m.controls
+	if player.vehicle is PatrolVehicle and player.vehicle.kind in Game.Plan.VEHICLES:
+		controls = "{move}  dirigir      Mouse  olhar em volta      {camera+}  câmera      {interact+}  sair"
+		if player.vehicle.armed:
+			controls += "      {fire+}  metralhadora      {aim+}  aproximar"
 	if status.is_valid():
 		facts.append_array(status.call())
 	_open(PauseMenu.new("%s  ·  %s" % [m.title, _period(m)], [["Continuar", resume_pressed.emit], ["Reiniciar missão", restart_pressed.emit],
 		["Voltar à base", base_pressed.emit], ["Escolher outra missão", title_pressed.emit],
 		["Opções", _open_options.bind(show_pause)], ["Sair do jogo", get_tree().quit]],
-		facts, _goals, "", m.controls, Game.night, squad != null))
+		facts, _goals, "", controls, Game.night, squad != null))
 
 
 ## `report` vem de Progress.record_mission(), com as três estrelas da partida em `checks`.
@@ -480,6 +485,9 @@ func _draw_squad() -> void:
 			_string(Vector2(190, y), "Abatido", 14, DANGER)
 			continue
 		_bar(Rect2(190, y - 9, 70, 6), member.health / 100.0, color)
+		if player.vehicle is PatrolVehicle and player.vehicle.has_passenger(member):
+			_string(Vector2(265, y), "A bordo", 13, FRIEND, HORIZONTAL_ALIGNMENT_RIGHT, 52)
+			continue
 		_string(Vector2(265, y), "%d m" % member.global_position.distance_to(player.global_position),
 			14, INK, HORIZONTAL_ALIGNMENT_RIGHT, 52)
 		var head := member.global_position + Vector3.UP * 2.1

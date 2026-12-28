@@ -1,10 +1,11 @@
 extends RefCounted
 ## O plano só passa para Game quando o jogador embarca.
 
-enum Route { HELI, TRUCK, RUNWAY, PORT }
+enum Route { HELI, FERRY, RUNWAY, PORT }
 enum KitChoice { AMMO, GRENADES, NONE }
 const STATIONS := ["Heliponto", "Garagem", "Pista de voo", "Porto"]
-const ROUTES := [Route.HELI, Route.TRUCK, Route.HELI, Route.PORT, Route.RUNWAY]
+const ROUTES := [Route.HELI, Route.FERRY, Route.HELI, Route.PORT, Route.RUNWAY]
+const VEHICLES := [PatrolVehicle.Kind.TRUCK, PatrolVehicle.Kind.JEEP, PatrolVehicle.Kind.APC]
 const NOTES := [
 	"Desembarque a oeste do acampamento. O helicóptero volta para buscar você após o sinal.",
 	"O caminhão segue por navio até a base avançada. Na Planície, assuma o tanque.",
@@ -17,6 +18,8 @@ var index: int
 var night: bool
 var route: Route
 var pilot := false
+var vehicle := PatrolVehicle.Kind.TRUCK
+var drive := false
 var roles: Array[int] = []
 var weapon := 0
 var difficulty := 1
@@ -35,9 +38,21 @@ func _init(mission: int, at_night: bool) -> void:
 	difficulty = Game.difficulty
 
 
+func station() -> String:
+	if route == Route.FERRY:
+		return "Garagem  ·  " + PatrolVehicle.LABELS[vehicle]
+	return STATIONS[route]
+
+
 func note() -> String:
-	if index == 0 and route == Route.TRUCK:
-		return "Travessia por navio até a base avançada. Você recebe o caminhão ao sul do acampamento e pode dirigir com a equipe."
+	if index == 0 and route == Route.FERRY:
+		match vehicle:
+			PatrolVehicle.Kind.JEEP:
+				return "Jipe rápido com metralhadora. Os aliados seguem a pé."
+			PatrolVehicle.Kind.APC:
+				return "Leva até três aliados, tem metralhadora e resiste a armas leves."
+			_:
+				return "Caminhão de transporte sem armamento. Leva até três aliados."
 	if pilot:
 		return "Decole da ilha e pouse a oeste do acampamento. O mapa abrevia a travessia. A extração continua a cargo da tripulação."
 	return NOTES[index]
@@ -47,6 +62,8 @@ func copy() -> RefCounted:
 	var draft := new(index, night)
 	draft.route = route
 	draft.pilot = pilot
+	draft.vehicle = vehicle
+	draft.drive = drive
 	draft.roles.assign(roles)
 	draft.weapon = weapon
 	draft.difficulty = difficulty

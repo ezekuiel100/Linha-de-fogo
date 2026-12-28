@@ -123,21 +123,28 @@ func _confirm(draft: Plan) -> void:
 	if not _on_island():
 		transfer(false)
 	var station: Vector3 = STOPS[plan.route]
+	if plan.route == Plan.Route.FERRY:
+		station = world.island.garage[plan.vehicle].position
 	# Deixe a lancha de ligação disponível ao lado do embarque da missão marítima.
 	if plan.route == Plan.Route.PORT:
 		station.x += 6.5
 	_boarding.pos = Island.ORIGIN + station + Vector3.UP
 	_boarding.action = "embarcar para " + MissionList.ALL[plan.index].title
+	if plan.route == Plan.Route.FERRY:
+		_boarding.action += "  ·  " + PatrolVehicle.LABELS[plan.vehicle]
 	_boarding.enabled = true
 	var team := world.island.team
 	for child in team.get_children():
 		child.queue_free()
+	# Na vaga do jipe, o mecânico já ocupa o lado esquerdo.
+	var side := 1.0 if plan.route == Plan.Route.FERRY and plan.vehicle == PatrolVehicle.Kind.JEEP else -1.0
+	var space := 2.25 if plan.route == Plan.Route.FERRY else 3.3
 	for i in plan.roles.size():
 		var soldier := Island.soldier(plan.roles[i])
-		soldier.position = station + Vector3(-3.3, 0, -1.3 + i * 1.3)
-		soldier.rotation.y = -PI / 2.0
+		soldier.position = station + Vector3(side * space, 0, -1.3 + i * 1.3)
+		soldier.rotation.y = side * PI / 2.0
 		team.add_child(soldier)
-	_hud.banner("Plano confirmado  ·  " + Plan.STATIONS[plan.route])
+	_hud.banner("Plano confirmado  ·  " + plan.station())
 	_refresh()
 
 
@@ -242,7 +249,7 @@ func _refresh() -> void:
 		if plan and _boarding.enabled:
 			goals.append({"text": MissionList.ALL[plan.index].title + ("  ·  Noite" if plan.night else "  ·  Dia"), "plain": true})
 			goals.append({"text": "Embarque no setor indicado", "plain": true})
-			marks.append({"pos": _boarding.pos + Vector3.UP * 2.3, "text": Plan.STATIONS[plan.route]})
+			marks.append({"pos": _boarding.pos + Vector3.UP * 2.3, "text": plan.station()})
 			marks.append({"pos": table, "text": "Rever plano"})
 		else:
 			goals.append({"text": "Escolha uma missão na mesa de operações", "plain": true})

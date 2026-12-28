@@ -36,8 +36,11 @@ func setup(plan: Plan, departing: bool, home: bool, flight: Flight) -> void:
 	if home:
 		_title = "RETORNO À ILHA"
 		_vehicle = "HELICÓPTERO"
+	elif plan.route == Plan.Route.FERRY:
+		var cargo: String = PatrolVehicle.LABELS[plan.vehicle].to_upper()
+		_vehicle = "NAVIO  /  " + cargo if departing else cargo + "  /  SUL"
 	elif not departing:
-		_vehicle = "CAMINHÃO  /  SUL" if plan.route == Plan.Route.TRUCK else "HELICÓPTERO  /  OESTE"
+		_vehicle = "HELICÓPTERO  /  OESTE"
 	if _outbound or _home:
 		_map = OpsMap.new()
 		_map.selected = plan.index

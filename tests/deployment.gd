@@ -9,7 +9,7 @@ var elapsed := 0.0
 
 func _process(delta: float) -> void:
 	elapsed += delta
-	if elapsed > 160.0:
+	if elapsed > 220.0:
 		push_error("Tempo esgotado no teste de embarque")
 		get_tree().quit(2)
 
@@ -105,7 +105,7 @@ func _ready() -> void:
 	planner = main.hud.panel
 	for b in planner.find_children("*", "CheckButton", true, false):
 		b.button_pressed = false
-	_press("Navio e caminhão  ·  Sul")
+	_press("Navio e veículo  ·  Sul")
 	_press("Fuzil")
 	planner._confirm.pressed.emit()
 	await _use(base._boarding.pos + Vector3(2.8, -1, 0), true)
@@ -116,7 +116,7 @@ func _ready() -> void:
 	await _photo("caminhao")
 	await _tap("jump")
 	await _wait(0.2)
-	_check("pular chegada estaciona o caminhão", not main.trip and is_equal_approx(main.mission.truck.position.z, 60.0))
+	_check("pular chegada estaciona o caminhão", not main.trip and is_equal_approx(main.mission.transport.position.z, 60.0))
 	_check("sul, solo e munição", main.player.position.z > 55 and not main.squad and main.player.weapon.reserve == 150)
 	await _use(main.player.position)
 	_check("caminhão utilizável", main.player.vehicle is PatrolVehicle and main.player.vehicle.kind == PatrolVehicle.Kind.TRUCK)
@@ -130,6 +130,7 @@ func _ready() -> void:
 	main._to_base()
 	await _load()
 	await _pilot_trip()
+	await _road_trips()
 	for i in range(5):
 		base = main.mission
 		base.open_map()
@@ -171,13 +172,92 @@ func _ready() -> void:
 	get_tree().quit(failures)
 
 
+func _road_trips() -> void:
+	for kind in Game.Plan.VEHICLES:
+		var base: BaseMission = main.mission
+		base.open_map()
+		main.hud.panel.mission_chosen.emit(0, kind == PatrolVehicle.Kind.JEEP)
+		var planner := main.hud.panel as BaseMission.Planner
+		_press("Navio e veículo  ·  Sul")
+		_press(PatrolVehicle.LABELS[kind])
+		planner._driver.button_pressed = true
+		if kind == PatrolVehicle.Kind.APC:
+			_press("+2 granadas")
+			planner.find_children("*", "CheckButton", true, false)[1].button_pressed = false
+			await _photo("garagem")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var bounds: Rect2 = planner.get_child(0).get_global_rect()
+		_check("plano do veículo cabe na tela", bounds.end.y <= planner.size.y and bounds.end.x <= planner.size.x)
+		planner.confirmed.emit()
+		var vehicle := base.world.island.garage[kind]
+		_check("marcador na vaga de " + PatrolVehicle.LABELS[kind], base._boarding.pos.is_equal_approx(vehicle.global_position + Vector3.UP))
+		base.open_map()
+		main.hud.panel.mission_chosen.emit(0, false)
+		_press("Helicóptero  ·  Oeste")
+		_check("rota aérea desativa motorista", not main.hud.panel.draft.drive and not main.hud.panel._driver.visible)
+		main.hud.panel.closed.emit()
+		_check("cancelar preserva o veículo e o motorista", base.plan.drive and base.plan.vehicle == kind)
+		await _use(base._boarding.pos + Vector3(0, -1, -3.8), true)
+		await _wait(0.5)
+		_check("navio leva o veículo escolhido", vehicle.get_parent() == main.trip._craft)
+		if kind == PatrolVehicle.Kind.APC:
+			await _wait(1.8)
+			await _photo("navio_blindado")
+		else:
+			await _tap("jump")
+		await _load()
+		var v: PatrolVehicle = main.mission.transport
+		_check("chegada ao volante de " + v.hull_name, main.player.vehicle == v and v.kind == kind and not main.trip and not Game.arrival)
+		_check("controle e cronômetro ativos", main._time > 0 and main.enemies[0].can_process() and main.player.camera.is_current())
+		if kind == PatrolVehicle.Kind.JEEP:
+			_check("jipe armado com equipe a pé", Game.night and v.armed and v._passengers.is_empty() and main.squad.members[0].visible)
+		else:
+			_check("equipe selecionada a bordo", v._passengers.size() == (2 if kind == PatrolVehicle.Kind.APC else 3))
+		main._pause()
+		_check("pausa mostra os comandos do veículo", "dirigir" in main.hud.screen._keys_text and ("metralhadora" in main.hud.screen._keys_text) == v.armed)
+		main._resume()
+		var start := v.position
+		Input.action_press("move_forward")
+		await _wait(2.1)
+		Input.action_release("move_forward")
+		_check("passa pela caixa de munição sem travar", v.position.z < start.z - 16 and v.velocity.length() > 8)
+		if kind == PatrolVehicle.Kind.APC:
+			_check("blindado equipado e carga preservada", v.bulletproof and v.armed and main.player.weapon.grenades == 5)
+			await _photo("blindado")
+		await _use(main.player.position)
+		_check("saída com a equipe", not main.player.vehicle and v._passengers.is_empty() and main.squad.members[0].visible)
+		if kind == PatrolVehicle.Kind.APC:
+			main._restart()
+			await _load()
+			_check("reinício ao volante sem travessia", not main.trip and main.player.vehicle.kind == kind and main.player.vehicle._passengers.size() == 2)
+		main._to_base()
+		await _load()
+	# Como passageiro, o jipe percorre o trecho final sem cobrar tempo da missão.
+	var home: BaseMission = main.mission
+	home.open_map()
+	main.hud.panel.mission_chosen.emit(0, false)
+	_press("Navio e veículo  ·  Sul")
+	_press("Jipe")
+	main.hud.panel.confirmed.emit()
+	await _use(home._boarding.pos + Vector3(0, -1, -3.8), true)
+	await _load()
+	_check("passageiro acompanha a chegada do jipe", main.trip != null and main._time == 0 and main.mission.transport.kind == PatrolVehicle.Kind.JEEP)
+	await _disembark()
+	_check("jipe disponível após o desembarque", main.player.vehicle == null and main.mission.transport.position.z == DesertWorld.SOUTH_STOP.y)
+	await _use(main.player.position)
+	_check("assume o jipe estacionado", main.player.vehicle == main.mission.transport)
+	main._to_base()
+	await _load()
+
+
 func _pilot_trip() -> void:
 	var base: BaseMission = main.mission
 	base.open_map()
 	main.hud.panel.mission_chosen.emit(0, false)
 	var planner := main.hud.panel as BaseMission.Planner
 	planner._pilot.button_pressed = true
-	_press("Navio e caminhão  ·  Sul")
+	_press("Navio e veículo  ·  Sul")
 	_check("caminhão desativa pilotagem", not planner.draft.pilot and not planner._pilot.visible)
 	_press("Helicóptero  ·  Oeste")
 	planner._pilot.button_pressed = true

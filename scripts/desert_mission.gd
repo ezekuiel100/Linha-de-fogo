@@ -20,7 +20,7 @@ var step := Step.CAMP
 var radio_down := false
 var has_docs := false
 var helicopter: Helicopter
-var truck: PatrolVehicle
+var transport: PatrolVehicle
 
 var _world: DesertWorld
 var _radio: Interactable
@@ -35,12 +35,8 @@ var _arrival := 0.0
 func _begin() -> void:
 	_world = main.world
 	if Game.operation:
-		if Game.operation.route == Game.Plan.Route.TRUCK:
-			truck = PatrolVehicle.new()
-			truck.kind = PatrolVehicle.Kind.TRUCK
-			truck.world = _world
-			truck.position = _world.ground(DesertWorld.TRUCK_STOP.x, DesertWorld.TRUCK_STOP.y)
-			main.add_armor(truck)
+		if Game.operation.route == Game.Plan.Route.FERRY:
+			_prepare_vehicle(Game.operation)
 		else:
 			_player.yaw = -PI / 2.0
 			if Game.arrival == null:
@@ -52,6 +48,20 @@ func _begin() -> void:
 	_signal.needs_sight = false
 	add_to_group("grenade_targets")
 	_refresh()
+
+
+func _prepare_vehicle(plan: Game.Plan) -> void:
+	var at := DesertWorld.ROAD_START if plan.drive else DesertWorld.SOUTH_STOP
+	transport = PatrolVehicle.new()
+	transport.kind = plan.vehicle
+	transport.world = _world
+	transport.position = _world.ground(at.x, at.y)
+	main.add_armor(transport)
+	if plan.drive:
+		_player.enter(transport)
+		_player.third_person = true
+		_player.pitch = -0.22
+		_hud.banner(Settings.hint("{move}  Dirigir     {camera+}  Câmera     {interact+}  Sair"))
 
 
 func landing(offset := 0.0) -> Vector3:

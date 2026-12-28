@@ -10,6 +10,8 @@ var _route_note: Label
 var _manifest: Label
 var _confirm: Button
 var _pilot: CheckButton
+var _vehicles: HBoxContainer
+var _driver: CheckButton
 var _travel_hint: Label
 
 
@@ -42,6 +44,8 @@ func _init(plan: Plan) -> void:
 	_choices(left, Career.LEVELS.map(func(level: Dictionary) -> String: return level.title),
 		plan.difficulty, func(i: int) -> void: draft.difficulty = i)
 	var right := _section(row)
+	if plan.index == 0:
+		right.add_theme_constant_override("separation", 9)
 	if plan.index in [0, 1]:
 		_label(right, "EQUIPE   /   Desmarque todos para ir sozinho", 18, AMBER)
 		var roles := HBoxContainer.new()
@@ -65,7 +69,7 @@ func _init(plan: Plan) -> void:
 			func(i: int) -> void: draft.kit = i as Plan.KitChoice)
 	_label(right, "DESLOCAMENTO   /   185 km" if plan.index == 0 else "DESLOCAMENTO", 18, AMBER)
 	if plan.index == 0:
-		_choices(right, ["Helicóptero  ·  Oeste", "Navio e caminhão  ·  Sul"], plan.route, _route)
+		_choices(right, ["Helicóptero  ·  Oeste", "Navio e veículo  ·  Sul"], plan.route, _route)
 		_pilot = CheckButton.new()
 		_pilot.text = "Pilotar o helicóptero"
 		_pilot.button_pressed = draft.pilot
@@ -73,6 +77,17 @@ func _init(plan: Plan) -> void:
 			draft.pilot = on
 			_update())
 		right.add_child(_pilot)
+		var names := Plan.VEHICLES.map(func(kind: int) -> String: return PatrolVehicle.LABELS[kind])
+		_vehicles = _choices(right, names, Plan.VEHICLES.find(plan.vehicle), func(i: int) -> void:
+			draft.vehicle = Plan.VEHICLES[i]
+			_update())
+		_driver = CheckButton.new()
+		_driver.text = "Chegar ao volante"
+		_driver.button_pressed = draft.drive
+		_driver.toggled.connect(func(on: bool) -> void:
+			draft.drive = on
+			_update())
+		right.add_child(_driver)
 	_route_note = _label(right, "", 19, INK, true)
 	_gap(right, 0, true)
 	_manifest = _label(right, "", 19, GOOD, true)
@@ -102,16 +117,23 @@ func _route(i: int) -> void:
 	draft.route = i as Plan.Route
 	if draft.route != Plan.Route.HELI:
 		_pilot.button_pressed = false
+	else:
+		_driver.button_pressed = false
 	_update()
 
 
 func _update() -> void:
 	if _pilot:
 		_pilot.visible = draft.route == Plan.Route.HELI
-	_travel_hint.text = Settings.hint("Confirme e siga o marcador de embarque na ilha. " + (
-		"{move}  Voar     {jump+}  Subir     {crouch+}  Descer     {camera+}  Câmera     {interact+}  Pular viagem"
-		if draft.pilot else "{camera+}  Trocar câmera     {jump+}  Pular viagem"))
+		_vehicles.visible = draft.route == Plan.Route.FERRY
+		_driver.visible = _vehicles.visible
+	var hint := "Confirme e siga o marcador de embarque na ilha. {camera+}  Trocar câmera     {jump+}  Pular viagem"
+	if draft.pilot:
+		hint = "{move}  Voar     {jump+}  Subir     {crouch+}  Descer     {camera+}  Câmera     {interact+}  Pular viagem"
+	elif draft.drive:
+		hint = "Após a travessia, a missão começa ao volante. {move}  Dirigir     {camera+}  Câmera     {interact+}  Sair"
+	_travel_hint.text = Settings.hint(hint)
 	_route_note.text = draft.note()
 	var size_text := ["Você vai sozinho", "Você e 1 aliado", "Você e 2 aliados", "Você e 3 aliados"]
 	_manifest.text = size_text[draft.roles.size()]
-	_confirm.text = "Confirmar plano  ·  " + Plan.STATIONS[draft.route]
+	_confirm.text = "Confirmar plano  ·  " + draft.station()

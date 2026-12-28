@@ -50,9 +50,8 @@ func begin(world: World, mission: Mission, plan: Plan, departing: bool) -> void:
 			Plan.Route.HELI:
 				world.island.heli.hide()
 				_origin = world.island.heli.global_position
-			Plan.Route.TRUCK:
-				world.island.truck.hide()
-				_load_ferry(plan.roles)
+			Plan.Route.FERRY:
+				_load_ferry(world.island.garage[plan.vehicle], plan.roles)
 			Plan.Route.PORT:
 				_craft = world.island.boat
 				_origin = _craft.global_position
@@ -68,7 +67,7 @@ func begin(world: World, mission: Mission, plan: Plan, departing: bool) -> void:
 		if _route == Plan.Route.HELI:
 			_origin = mission.landing()
 		else:
-			_craft = mission.truck
+			_craft = mission.transport
 			_origin = _craft.global_position
 			_duration = 3.6
 	if _route == Plan.Route.HELI:
@@ -87,7 +86,7 @@ func begin(world: World, mission: Mission, plan: Plan, departing: bool) -> void:
 		_airframe.take_aboard(_passenger, side)
 		for role in plan.roles:
 			_airframe.take_aboard(Island.soldier(role), -side)
-	elif _route in [Plan.Route.PORT, Plan.Route.TRUCK]:
+	elif _route in [Plan.Route.PORT, Plan.Route.FERRY]:
 		_add_trail()
 	_craft.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_camera.far = world.view_distance
@@ -152,7 +151,7 @@ func _update(t: float, delta: float) -> void:
 	match _route:
 		Plan.Route.HELI:
 			_flight(t, delta)
-		Plan.Route.TRUCK:
+		Plan.Route.FERRY:
 			if outbound:
 				_sail(t, true)
 			else:
@@ -239,7 +238,7 @@ func _sail(t: float, cargo: bool) -> void:
 
 
 func _add_trail() -> void:
-	var cargo := _route == Plan.Route.TRUCK and outbound
+	var cargo := _route == Plan.Route.FERRY and outbound
 	for sign_x in [-1.0, 1.0]:
 		var particles := Fx.puffs(Color("d0eced") if outbound else World.dirt.lightened(0.22), 45, 0.8)
 		particles.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -254,7 +253,7 @@ func _add_trail() -> void:
 		_craft.add_child(particles)
 		_trail.append(particles)
 		if not outbound:
-			# O caminhão pertence à missão e continua dirigível após a chegada.
+			# O veículo pertence à missão e continua dirigível após a chegada.
 			tree_exiting.connect(particles.queue_free)
 
 
@@ -270,7 +269,7 @@ func _launch(t: float) -> void:
 
 
 ## Navio de desembarque com a carga que sai da garagem, no canal ao lado da ilha.
-func _load_ferry(roles: Array[int]) -> void:
+func _load_ferry(vehicle: PatrolVehicle, roles: Array[int]) -> void:
 	_origin = Vector3(46, 0.45, 15)
 	_craft = Node3D.new()
 	add_child(_craft)
@@ -285,10 +284,9 @@ func _load_ferry(roles: Array[int]) -> void:
 	Kit.box(_craft, Vector3(6.1, 0.85, 2.9), Vector3(0, 4, 5.7), Island.GLASS)
 	Kit.box(_craft, Vector3(6.8, 0.2, 3.3), Vector3(0, 4.5, 5.7), Island.WHITE)
 	Kit.cylinder(_craft, 0.06, 0.11, 3.2, Vector3(1, 6, 5.7), Island.STEEL)
-	var truck := (_world as BaseWorld).island.truck
-	truck.reparent(_craft, false)
-	truck.position = Vector3(0, 1.2, -1.3)
-	truck.show()
+	vehicle.reparent(_craft, false)
+	vehicle.position = Vector3(0, 1.2, -1.3)
+	vehicle.reset_physics_interpolation()
 	var passenger := Island.soldier(SquadMember.Role.MEDIC)
 	passenger.position = Vector3(-2.45, 1.2, 2.0)
 	_craft.add_child(passenger)

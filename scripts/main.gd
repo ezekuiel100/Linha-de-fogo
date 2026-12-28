@@ -334,7 +334,8 @@ func start_trip(plan: Game.Plan, outbound: bool) -> void:
 
 func _end_trip(skipped: bool, plan: Game.Plan, outbound: bool) -> void:
 	if outbound:
-		if not skipped and plan.index == 0:
+		# Ao volante, a própria missão começa na estrada, com a equipe do plano.
+		if not skipped and plan.index == 0 and not plan.drive:
 			Game.arrival = plan
 		deploy(plan)
 		return

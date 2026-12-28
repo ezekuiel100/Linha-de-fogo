@@ -62,6 +62,10 @@ func boarded(player: Player) -> void:
 		member.global_position = center()
 
 
+func has_passenger(member: SquadMember) -> bool:
+	return member in _passengers
+
+
 func disembarked() -> void:
 	_sound.stop()
 	_speed = 0

@@ -205,6 +205,8 @@ func add_shake(amount: float) -> void:
 
 ## Assume o veículo.
 func enter(v: Vehicle) -> void:
+	# Ao começar já ao volante, espere soltar a tecla usada no embarque.
+	_use_spent = Input.is_action_pressed("interact")
 	vehicle = v
 	v.driver = self
 	v.boarded(self)
