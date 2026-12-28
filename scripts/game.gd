@@ -70,6 +70,8 @@ func _ready() -> void:
 	_key("squad_hold", KEY_F2)
 	_key("show_fps", KEY_F3)
 	_key("squad_attack", KEY_F4)
+	_key("squad_attack", KEY_T)
+	_mouse("squad_attack", MOUSE_BUTTON_MIDDLE)
 	_key("squad_quiet", KEY_F5)
 	_mouse("fire", MOUSE_BUTTON_LEFT)
 	_mouse("aim", MOUSE_BUTTON_RIGHT)

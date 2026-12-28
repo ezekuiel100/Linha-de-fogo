@@ -222,12 +222,12 @@ func _squad() -> void:
 		and foe.health == 500.0)
 	player.pitch = 1.0
 	await wait(0.2)
-	await tap("squad_attack")
-	check("mira vazia não quebra o silêncio", team.quiet and not team.target)
+	await _press_key(KEY_T)
+	check("T avisa sobre mira vazia sem quebrar o silêncio", team.quiet and not team.target and team.notice.begins_with("Mire"))
 	aim_at(foe.global_position + Vector3.UP * 1.1)
 	await wait(0.4)
-	await tap("squad_attack")
-	check("F4 indica o alvo e rompe o silêncio", team.target == foe and not team.quiet and team.notice == "")
+	await _press_key(KEY_F4)
+	check("F4 indica o alvo e rompe o silêncio", team.target == foe and not team.quiet and team.notice != "")
 	await shot("squad_attack")
 	await wait(1.3)
 	check("atirador cobre a equipe", sniper.exposed > 0.0, str(sniper.exposed))
@@ -243,6 +243,35 @@ func _squad() -> void:
 	main.mission._on_docs_taken()
 	check("rádio comemora os documentos", team.radio.caption != "" and team.radio.stream != null, team.radio.caption)
 	await shot("squad")
+	place(main.world.ground(-3, 21, 0.1), Vector3(9, 0.55, 4))
+	await wait(8.0)
+	await _press_key(KEY_F4)
+	var entrance := team.target
+	check("F4 marca sacos na entrada do Deserto", entrance is Crushable, team.notice)
+	await wait(3.0)
+	check("especialista abre passagem no Deserto", demo.exposed > 0.0 and not team.target, team.notice)
+	aim_at(Vector3(0, 0, 4))
+	await wait(3.5)
+	var tap_f4 := InputEventKey.new()
+	tap_f4.keycode = KEY_F4
+	tap_f4.pressed = true
+	Input.parse_input_event(tap_f4)
+	var up := tap_f4.duplicate() as InputEventKey
+	up.pressed = false
+	Input.parse_input_event(up)
+	await wait(1.5)
+	check("toque rápido em F4 lança um foguete no chão", demo.exposed > 3.0 and not team.target and team.notice == "Foguete lançado", team.notice)
+	aim_at(main.world.ground(-3, 17))
+	await wait(0.3)
+	var middle := InputEventMouseButton.new()
+	middle.button_index = MOUSE_BUTTON_MIDDLE
+	middle.pressed = true
+	Input.parse_input_event(middle)
+	await wait(0.3)
+	middle = middle.duplicate()
+	middle.pressed = false
+	Input.parse_input_event(middle)
+	check("clique do meio respeita distância mínima", team.target != null and team.notice.contains("9 m"), team.notice)
 	demo.take_damage(150.0)
 	check("baixa sai da ação", not demo.is_in_group("squad") and not demo.is_physics_processing())
 	medic.take_damage(150.0)
@@ -264,8 +293,8 @@ func _squad() -> void:
 	# Reagrupe o esquadrão fora do estacionamento, com visão dos dois alvos.
 	place(main.world.ground(-19, 114, 0.1), bags.global_position + Vector3.UP * 0.55)
 	await wait(6.0)
-	await tap("squad_attack")
-	check("marca sacos de areia", team.target == bags)
+	await _press_key(KEY_T)
+	check("T marca sacos de areia", team.target == bags)
 	await wait(2.0)
 	check("foguete abre passagem", not bags.is_in_group("crushable") and not team.target)
 	var tank: Tank = main.mission.tanks[0]
@@ -283,6 +312,19 @@ func _squad() -> void:
 	await wait(0.5)
 	await tap("squad_attack")
 	check("F4 também funciona no tanque", team.target == tank)
+
+
+func _press_key(code: Key) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.keycode = code
+	event.pressed = true
+	Input.parse_input_event(event)
+	await wait(0.08)
+	event = event.duplicate()
+	event.pressed = false
+	Input.parse_input_event(event)
+	await wait(0.08)
 
 
 func _weather() -> void:

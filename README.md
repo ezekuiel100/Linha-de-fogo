@@ -31,7 +31,7 @@ Em uma cópia nova do repositório, abra `project.godot` no editor uma vez e esp
 | F1 | Sigam-me! |
 | F2 | Defendam esta posição! |
 | F3 | Mostrar ou esconder o FPS (também nos menus) |
-| F4 | Ataquem o alvo na mira! |
+| F4, T ou clique da rodinha | Atacar o alvo na mira. No chão ou em uma superfície fixa, o especialista dispara um único foguete. |
 | F5 | Alternar silêncio do rádio e suspensão dos disparos aliados |
 | F11 | Alternar tela cheia |
 

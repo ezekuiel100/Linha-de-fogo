@@ -24,7 +24,8 @@ var _point := Vector3.ZERO
 func _ready() -> void:
 	add_to_group("squad")
 	_equip(KINDS[role], Game.LAYER_SQUAD)
-	_agent.path_desired_distance = 0.55
+	# A 8 m/s o soldado precisa de 1,33 m para frear antes de uma curva.
+	_agent.path_desired_distance = 1.5
 	_agent.target_desired_distance = 0.8
 	add_child(_agent)
 	_think = role * 0.06
@@ -100,15 +101,22 @@ func _decide() -> void:
 		if marked and (role == Role.DEMO or marked is Enemy):
 			var point := squad.aim_point()
 			var dist := chest().distance_to(point)
-			if role == Role.DEMO and dist < SAFE_DISTANCE:
+			if role == Role.DEMO and squad.player.chest().distance_to(point) < SAFE_DISTANCE:
+				squad.notify_order("Fique a pelo menos 9 m do alvo")
+			elif role == Role.DEMO and dist < SAFE_DISTANCE:
+				squad.notify_order("Especialista recuando para disparar")
 				goal = global_position + point.direction_to(chest()) * 4.0
 			elif dist <= REACH[role] and _clear(point, marked):
 				_focus = marked
 				_point = point
 				goal = global_position
+				if role == Role.DEMO and _shot_cd > 0.0:
+					squad.notify_order("Recarregando foguete · %d s" % ceili(_shot_cd))
 			else:
 				# Fecha a distância até conseguir linha de tiro.
-				goal = marked.global_position
+				if role == Role.DEMO:
+					squad.notify_order("Especialista fora de alcance" if dist > REACH[role] else "Especialista sem linha de tiro")
+				goal = point
 		else:
 			_watch()
 	if _agent.target_position.distance_to(goal) > 0.65:
@@ -144,7 +152,12 @@ func _clear(point: Vector3, intended: CollisionObject3D = null) -> bool:
 		mask |= Game.LAYER_ENEMY | Game.LAYER_PLAYER
 	var query := PhysicsRayQueryParameters3D.create(chest(), point, mask)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	return not hit or hit.collider == intended
+	if not hit:
+		return true
+	if hit.collider != intended:
+		return false
+	# Uma elevação do mesmo terreno pode bloquear o ponto marcado.
+	return intended is Enemy or intended is Armor or hit.position.distance_to(point) < 0.5
 
 
 ## O primeiro contato não quebra a furtividade. Só reage a quem já entrou em combate.
@@ -167,13 +180,13 @@ func _fire() -> void:
 	var dir := from.direction_to(_point)
 	if role == Role.DEMO:
 		if squad.player.chest().distance_to(_point) < SAFE_DISTANCE:
-			squad.notify_order("Afaste-se do alvo para liberar o foguete")
+			squad.notify_order("Fique a pelo menos 9 m do alvo")
 			return
 		for member in squad.members:
 			if member.health > 0.0 and member.chest().distance_to(_point) < SAFE_DISTANCE:
-				squad.notify_order("Aliado perto demais do alvo")
+				squad.notify_order("Aliado a menos de 9 m do alvo")
 				return
-		squad.notice = ""
+		squad.rocket_launched()
 		Shell.launch(from, dir * 85.0, 140.0, self, Shell.Kind.ROCKET).thin_trail()
 		Sfx.play_at("rocket", from, 1.0, 200.0)
 	else:

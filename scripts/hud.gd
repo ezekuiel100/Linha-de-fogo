@@ -256,7 +256,7 @@ func _controls(m: Dictionary) -> void:
 		_text("[N]  Ligar ou desligar a visão noturna", 20, Color("bde1ff"))
 	_text(m.controls, 18, INK.darkened(0.2))
 	if squad:
-		_text("ESQUADRÃO    F1  Seguir     F2  Defender aqui     F4  Atacar na mira     F5  Silêncio", 16, FRIEND)
+		_text("ESQUADRÃO    F1  Seguir     F2  Defender     F4 / T / clique do meio  Atacar     F5  Silêncio", 16, FRIEND)
 
 
 func show_briefing(index: int) -> void:
@@ -651,7 +651,10 @@ func _draw_squad() -> void:
 			var p := camera.unproject_position(head)
 			_canvas.draw_polyline(PackedVector2Array([p + Vector2(-6, -4), p, p + Vector2(6, -4)]), color, 3, true)
 	if squad.notice != "":
-		_string(Vector2(38, y + 30), squad.notice, 16, FRIEND)
+		var center := _canvas.size * 0.5 + Vector2(0, 115)
+		var span := ThemeDB.fallback_font.get_string_size(squad.notice, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		_canvas.draw_rect(Rect2(center - Vector2(span / 2 + 10, 21), Vector2(span + 20, 30)), Color(0, 0, 0, 0.75))
+		_string(center - Vector2(span / 2, 0), squad.notice, 18, FRIEND)
 	if Game.captions and squad.radio.caption != "":
 		var line := "RÁDIO  /  " + squad.radio.caption
 		var width := ThemeDB.fallback_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x

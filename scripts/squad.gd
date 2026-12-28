@@ -22,6 +22,14 @@ var _notice_left := 0.0
 var _contact_cd := 0.0
 var _last_contact: Enemy
 var _next_voice := 0
+var _attack_pending := false
+var _point_order := false
+
+
+func _input(event: InputEvent) -> void:
+	# Guarda inclusive um toque que termina antes do próximo passo da física.
+	if event.is_action_pressed("squad_attack") or (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F4):
+		_attack_pending = true
 
 
 func _ready() -> void:
@@ -50,16 +58,20 @@ func slot(index: int) -> Vector3:
 
 
 func _physics_process(delta: float) -> void:
-	if wiped_out:
-		return
+	var attack := _attack_pending or Input.is_action_just_pressed("squad_attack")
+	_attack_pending = false
 	_notice_left -= delta
-	_contact_cd -= delta
-	_mark_left -= delta
 	if _notice_left <= 0.0:
 		notice = ""
-	if target and (_mark_left <= 0.0 or not _valid(target)):
+	if wiped_out:
+		if attack:
+			notify_order("Esquadrão abatido")
+		return
+	_contact_cd -= delta
+	_mark_left -= delta
+	if target and (_mark_left <= 0.0 or (not _point_order and not _valid(target))):
 		target = null
-		notice = ""
+		notify_order("Ordem expirada" if _mark_left <= 0.0 else "Alvo eliminado")
 	if Input.is_action_just_pressed("squad_quiet"):
 		quiet = not quiet
 		if quiet:
@@ -78,7 +90,7 @@ func _physics_process(delta: float) -> void:
 		anchor = player.global_position
 		_yaw = player.yaw
 		_respond("hold")
-	elif Input.is_action_just_pressed("squad_attack"):
+	elif attack:
 		_mark()
 
 
@@ -92,8 +104,12 @@ func _valid(body: CollisionObject3D) -> bool:
 
 func _mark() -> void:
 	var hit := get_world_3d().direct_space_state.intersect_ray(player.aim_ray())
-	if not hit or not _valid(hit.collider):
-		notify_order("Mire em um inimigo ou obstáculo destrutível")
+	if not hit:
+		notify_order("Mire no chão, em uma estrutura ou em um inimigo")
+		return
+	var point_order := not _valid(hit.collider)
+	if point_order and not hit.collider is StaticBody3D:
+		notify_order("Alvo inválido")
 		return
 	var demo := members[SquadMember.Role.DEMO]
 	if not hit.collider is Enemy and demo.health <= 0.0:
@@ -101,13 +117,21 @@ func _mark() -> void:
 		return
 	notice = ""
 	target = hit.collider
+	_point_order = point_order
 	_impact = hit.position
 	_mark_left = MARK_TIME
 	quiet = false
+	notify_order("Alvo marcado" if demo.health > 0.0 else "Alvo marcado · Especialista abatido")
 	if target is Enemy:
 		_respond("attack")
 	else:
 		radio.say("attack", demo)
+
+
+func rocket_launched() -> void:
+	if _point_order:
+		target = null
+	notify_order("Foguete lançado")
 
 
 func aim_point() -> Vector3:
