@@ -148,7 +148,8 @@ func add_armor(a: Armor, brain: ArmorAI = null) -> void:
 
 func _process(delta: float) -> void:
 	if not get_tree().paused and not finished:
-		_time += delta
+		if mission and not mission.settled:
+			_time += delta
 		_watch_health()
 		_watch_dossiers()
 

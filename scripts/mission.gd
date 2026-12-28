@@ -18,6 +18,8 @@ var main: Node
 var secrets: Array[int] = []
 ## Ligado quando algum inimigo consegue gritar ou pedir reforços.
 var alarmed := false
+## Objetivos cumpridos: o relógio para enquanto a cena final termina.
+var settled := false
 
 var _player: Player
 var _hud: Hud

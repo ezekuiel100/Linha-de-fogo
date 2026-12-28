@@ -4,8 +4,11 @@ extends CharacterBody3D
 ## A equipe de resgate não sofre dano. SquadMember especializa o aliado para as missões terrestres.
 
 signal boarded(ally: Ally)
+## Chegou ao fim de `route`.
+signal arrived
 
 const RUN := 5.0
+const HURRY := 6.5
 const RANGE := 60.0
 const HIT_CHANCE := 0.35
 const DAMAGE := 34.0
@@ -13,6 +16,8 @@ const DOOR := 1.9
 
 ## Helicóptero pousado para onde correr; nulo para ficar na posição.
 var ride: Chopper
+## Caminho até o abrigo, onde ele entra e some; vazio para ficar na posição.
+var route: Array[Vector3] = []
 
 var _home := Vector3.ZERO
 var _shot_cd := 0.0
@@ -42,6 +47,9 @@ func _equip(kind: Enemy.Kind, layer: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if not route.is_empty():
+		_retreat(delta)
+		return
 	var goal := _home
 	if ride:
 		# Entra pela porta do lado em que está.
@@ -61,6 +69,20 @@ func _physics_process(delta: float) -> void:
 	else:
 		_cover(delta)
 	_move(dir, RUN, delta)
+
+
+func _retreat(delta: float) -> void:
+	var to := route[0] - global_position
+	to.y = 0.0
+	if to.length() < 0.7:
+		route.remove_at(0)
+		if route.is_empty():
+			arrived.emit()
+			queue_free()
+		return
+	_face = atan2(-to.x, -to.z)
+	_aim = -0.55
+	_move(to.normalized(), HURRY, delta)
 
 
 func _move(dir: Vector3, speed: float, delta: float) -> void:

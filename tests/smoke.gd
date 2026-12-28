@@ -1962,10 +1962,35 @@ func _jungle() -> void:
 	await shot("71_inimigo_abatido")
 	fly_at(c, m.pad(12), m.pad(12) + Vector3(0, 0, -20))
 	press("crouch")
-	await calm_wait(4.0)
+	for i in 60:
+		if m.step == JungleMission.Step.DONE:
+			break
+		await calm_wait(0.1)
 	release("crouch")
 	check("pousou na base", m.step == JungleMission.Step.DONE)
-	await calm_wait(2.0)
+	var clock: float = main._time
+	var most := 0
+	var ended := 0.0
+	var pics := DisplayServer.get_name() != "headless"
+	var tall := Camera3D.new()
+	if pics:
+		main.add_child(tall)
+		tall.look_at_from_position(m.pad(11) + Vector3(13, 0, -13), m.pad(0) + Vector3(-2, 0, 5))
+		tall.make_current()
+	press("jump")
+	while not main.finished and ended < 12.0:
+		await calm_wait(0.1)
+		ended += 0.1
+		most = maxi(most, m._running)
+		if pics and int(round(ended * 10)) % 10 == 0:
+			await shot("71_desembarque_%d" % int(round(ended)))
+	release("jump")
+	tall.queue_free()
+	player.camera.make_current()
+	check("equipe desce e chega às barracas", most >= 2 and m._running == 0 and not c.has_passengers(),
+		"%d correndo juntos, fim em %.1f s" % [most, ended])
+	check("não decola com a equipe descendo", c.landed)
+	check("o desembarque não conta no tempo", absf(main._time - clock) < 0.1)
 	await get_tree().create_timer(1.2, true).timeout
 	check("vitória", main.finished and get_tree().paused)
 	await shot("72_vitoria_selva")

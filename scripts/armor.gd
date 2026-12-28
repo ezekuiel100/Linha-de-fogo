@@ -36,6 +36,8 @@ var pitch_max := 0.5
 var aim_point := Vector3.ZERO
 var last_damage := 0.0
 
+## Não leva dano, como no fim da missão.
+var safe := false
 var model := Node3D.new()
 var turret := Node3D.new()
 var gun := Node3D.new()
@@ -110,7 +112,7 @@ func fire() -> bool:
 
 
 func take_damage(amount: float, from: Vector3) -> void:
-	if not alive:
+	if not alive or safe:
 		return
 	if directional:
 		var to := global_basis.inverse() * (from - global_position)

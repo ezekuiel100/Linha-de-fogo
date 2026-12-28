@@ -8,6 +8,9 @@ const TEAM := 4
 ## Distância do ponto em que a equipe aceita embarcar.
 const REACH := 17.0
 const BOARD_GAP := 1.6
+## Intervalo entre os saltos na base, e o máximo que a vitória espera por eles.
+const EXIT_GAP := 0.45
+const EXIT_LIMIT := 9.0
 const TEAM_REPAIR := 350.0
 ## Por onde a emboscada chega, em relação à equipe.
 const AMBUSH_DIST := 46.0
@@ -28,6 +31,10 @@ var _waves := 0
 var _was_landed := false
 ## Há quanto tempo o helicóptero espera no chão.
 var _wait := 0.0
+## Quem já desceu na base e ainda corre para as barracas.
+var _running := 0
+var _exit_t := 0.0
+var _exit_cd := 0.6
 
 
 func _begin() -> void:
@@ -132,8 +139,12 @@ func _process(delta: float) -> void:
 		_pick_up(delta)
 	if step == Step.RETURN and chopper.landed and chopper.driver and _flat_dist(pad()) < 14.0:
 		step = Step.DONE
+		settled = true
+		chopper.safe = true
+		chopper.unloading = true
 		_hud.banner("Equipe a salvo!")
-		_after(2.0, completed.emit)
+	elif step == Step.DONE and not main.finished:
+		_unload(delta)
 	_refresh()
 
 
@@ -153,6 +164,25 @@ func _pick_up(delta: float) -> void:
 	_wait = _wait + delta if ready else 0.0
 	for i in team.size():
 		team[i].ride = chopper if ready and _wait > i * BOARD_GAP + 0.5 else null
+
+
+## A equipe salta e corre para as barracas; a vitória espera todos entrarem.
+func _unload(delta: float) -> void:
+	# A bordo, quem o protege é o helicóptero.
+	_player.safe = _player.vehicle == null
+	_exit_t += delta
+	_exit_cd -= delta
+	if chopper.has_passengers() and _exit_cd <= 0.0:
+		_exit_cd = EXIT_GAP
+		var shelters: Array[Vector3] = []
+		for t in JungleWorld.TENTS:
+			shelters.append(_world.ground(JungleWorld.BASE.x + t.x, JungleWorld.BASE.y + t.y))
+		var a := chopper.let_off(shelters)
+		a.arrived.connect(func() -> void: _running -= 1)
+		_running += 1
+		_world.add_child(a)
+	if (not chopper.has_passengers() and _running == 0 and _exit_t > 2.0) or _exit_t > EXIT_LIMIT:
+		completed.emit()
 
 
 func _on_boarded(a: Ally) -> void:

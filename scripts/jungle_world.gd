@@ -9,6 +9,8 @@ const WATER := -5.0
 
 const BASE := Vector2(-22, 186)
 const PAD := Vector2(-22, 178)
+## Entradas das barracas, em relação à base.
+const TENTS: Array[Vector2] = [Vector2(-12.9, 4), Vector2(-12.9, 11), Vector2(13.9, 10)]
 const PICKUP := Vector2(-136, -118)
 ## Cada local: centro e a posição das defesas em relação a ele.
 const SITES: Array[Dictionary] = [

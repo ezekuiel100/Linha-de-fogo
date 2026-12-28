@@ -27,6 +27,8 @@ var fire_rockets := false
 var rocket_damage := 130.0
 
 var rockets := ROCKETS
+## Fica no chão enquanto a equipe desce.
+var unloading := false
 var paint := Color(0.3, 0.35, 0.27)
 
 var _airframe: Airframe
@@ -71,6 +73,8 @@ func _ready() -> void:
 func control(player: Player) -> void:
 	move = Vector3(Input.get_axis("move_left", "move_right"),
 		Input.get_axis("crouch", "jump"), Input.get_axis("move_back", "move_forward"))
+	if unloading:
+		move = Vector3.ZERO
 	heading = player.yaw
 	machine_gun = Input.is_action_pressed("fire")
 	fire_rockets = Input.is_action_pressed("aim")
@@ -105,6 +109,30 @@ func show_inside(on: bool) -> void:
 ## O soldado senta na porta por onde entrou.
 func take_aboard(ally: Ally) -> void:
 	_airframe.take_aboard(ally.give_body(), signf(to_local(ally.global_position).x))
+
+
+func has_passengers() -> bool:
+	return not _airframe.passengers.is_empty()
+
+
+## Um soldado salta da porta e corre até `shelter`, contornando o nariz se ele ficar do outro lado.
+func let_off(shelters: Array[Vector3]) -> Ally:
+	var seat := _airframe.let_off()
+	var side := signf(seat.x)
+	var ally := Ally.new()
+	ally.position = to_global(Vector3(side * 1.6, 0.5, seat.z))
+	ally.rotation.y = rotation.y - side * PI / 2.0
+	var shelter := shelters[0]
+	for s in shelters:
+		if to_local(s).x * side > to_local(shelter).x * side:
+			shelter = s
+	ally.route = [to_global(Vector3(side * 2.8, 0, seat.z))]
+	if to_local(shelter).x * side < 2.8:
+		ally.route.append(to_global(Vector3(side * 2.8, 0, -5.4)))
+		ally.route.append(to_global(Vector3(-side * 2.8, 0, -5.4)))
+	var path := NavigationServer3D.map_get_path(get_world_3d().navigation_map, ally.route[-1], shelter, true)
+	ally.route.append_array(path.slice(1) if path.size() > 1 else PackedVector3Array([shelter]))
+	return ally
 
 
 func leave_block() -> String:

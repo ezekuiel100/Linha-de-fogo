@@ -105,6 +105,14 @@ func take_aboard(body: SoldierBody, side: float) -> void:
 	body.reset_physics_interpolation()
 
 
+## Esvazia o primeiro lugar ocupado e devolve onde ele fica.
+func let_off() -> Vector3:
+	var i: int = passengers.keys().min()
+	passengers[i].queue_free()
+	passengers.erase(i)
+	return SEATS[i]
+
+
 func spin(delta: float, power := 1.0) -> void:
 	rotor_power = power
 	rotor.rotation.y = fposmod(rotor.rotation.y + delta * 24.0 * power, TAU)

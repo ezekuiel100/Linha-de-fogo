@@ -258,7 +258,7 @@ A blindagem é forte na frente e fraca atrás, e se repara sozinha depois de 6 s
 
 1. Entre no helicóptero e destrua os três radares, em qualquer ordem.
 2. Pouse junto da fumaça verde, a noroeste, e espere os quatro soldados embarcarem.
-3. Volte e pouse na base. Um helicóptero inimigo tenta impedir.
+3. Volte e pouse na base. Um helicóptero inimigo tenta impedir. No chão, a equipe desce e corre para as barracas.
 
 Solto, o helicóptero para no ar e mantém a altura, e sobe sozinho diante de morros, mas não desvia de árvores. Os radares guiam os mísseis do local: sem radar, os lançadores ficam cegos. Contra um míssil, solte iscas ou desça para trás das árvores. A fuselagem se repara depois de 6 s sem levar dano.
 
