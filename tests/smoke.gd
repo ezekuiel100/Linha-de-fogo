@@ -978,8 +978,29 @@ func _drop_grenade(at: Vector3) -> void:
 		await calm_wait(0.05)
 
 
-## A granada derruba a antena, com ou sem o explosivo armado.
 func _antenna() -> void:
+	freeze(true)
+	freeze_armor(true)
+	var base: Vector3 = main.world.mast_base()
+	Shell.launch(base + Vector3(5, 2, 0), Vector3.DOWN * 85, 140, player, Shell.Kind.ROCKET)
+	await wait(0.3)
+	check("foguete distante preserva a antena", not main.mission.radio_down)
+	Shell.launch(base + Vector3(2, 2, 0), Vector3.DOWN * 85, 140, player, Shell.Kind.ROCKET)
+	await wait(0.3)
+	check("bazuca na base derruba a antena", main.mission.radio_down)
+
+	await _load_main()
+	freeze(true)
+	freeze_armor(true)
+	place(Vector3(-3, 0.1, -9.5), base + Vector3.UP * 7)
+	for member: SquadMember in main.squad.members:
+		member.global_position = player.global_position + Vector3(2 + member.role, 0, 1)
+	await wait(0.4)
+	await _press_key(KEY_F4)
+	await wait(3.0)
+	check("F4 no alto do mastro derruba a antena", main.mission.radio_down, main.squad.notice)
+
+	await _load_main()
 	freeze(true)
 	var m: DesertMission = main.mission
 	var w: DesertWorld = main.world

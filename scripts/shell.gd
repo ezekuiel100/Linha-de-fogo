@@ -14,6 +14,7 @@ var splash := 150.0
 var kind := Kind.SHELL
 var life := 4.5
 
+var _friendly_rocket := false
 var _origin := Vector3.ZERO
 var _exclude: Array[RID] = []
 var _trail: CPUParticles3D
@@ -28,6 +29,7 @@ static func launch(from: Vector3, speed: Vector3, hit_damage: float, shooter: Co
 
 
 func _start(from: Vector3, speed: Vector3, hit_damage: float, shooter: CollisionObject3D) -> void:
+	_friendly_rocket = kind == Kind.ROCKET and (shooter is Player or shooter is SquadMember)
 	velocity = speed
 	damage = hit_damage
 	_origin = from
@@ -108,6 +110,8 @@ func _land(hit: Dictionary) -> void:
 		Sfx.play_at("impact", hit.position, -4.0)
 	else:
 		kills.append_array(Blast.at(hit.position + hit.normal * 0.2, radius, splash, target, 0.25))
+	if _friendly_rocket:
+		get_tree().call_group("rocket_targets", "rocket_blast", hit.position, hit.collider)
 	landed.emit(kills)
 	_vanish()
 

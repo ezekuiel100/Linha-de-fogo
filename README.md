@@ -139,7 +139,7 @@ No **Deserto** e na **Planície**, de dia ou à noite, até três aliados acompa
 
 - O **médico** procura quem está mais ferido por perto, inclusive você. Recupera até 30 de vida a cada 9 segundos e precisa chegar a 4,5 m, sem obstáculos no caminho.
 - O **atirador de elite** cobre a equipe a até 135 m. Todos revidam quando o inimigo dá o alarme.
-- O **especialista em explosivos** lança foguetes contra alvos marcados. Sem ordem, defende-se com uma submetralhadora a até 40 m. Use F4 nos sacos de areia da entrada do acampamento, em paredes de alvenaria, cercas, canhões ou blindados. Mantenha a equipe a pelo menos 9 m do alvo. Para sabotar a antena, use E ou uma granada.
+- O **especialista em explosivos** lança foguetes contra alvos marcados. Sem ordem, defende-se com uma submetralhadora a até 40 m. Use F4 nos sacos de areia da entrada do acampamento, em paredes de alvenaria, cercas, canhões ou blindados. Mantenha a equipe a pelo menos 9 m do alvo. Você também pode marcar a antena com F4.
 
 **F1** reúne o grupo. **F2** fixa a defesa onde você está. **F4** dá prioridade ao alvo na mira por até 20 segundos. Quando ele cai, os soldados voltam à ordem anterior. F1 e F2 também cancelam o ataque.
 
@@ -257,7 +257,7 @@ Para ver o ferrolho do rifle de precisão, solte a mira logo depois de atirar. A
 
 ### Missão 1: deserto
 
-1. Derrube a antena de rádio e pegue os documentos na casa do fundo, em qualquer ordem. Para a antena, arme o explosivo na base (segure E) ou jogue uma granada a até 3,5 m dela; tiros não a derrubam. A explosão atrai reforços.
+1. Derrube a antena de rádio e pegue os documentos na casa do fundo, em qualquer ordem. Acerte o mastro com a bazuca ou marque-o com F4 para o especialista. Também vale armar o explosivo na base (segure E) ou detonar uma granada ou foguete aliado a até 3,5 m da base. A explosão atrai reforços.
 2. Fuja para a zona de pouso, a oeste, e solte a fumaça.
 3. Resista até o helicóptero pousar e embarque.
 
