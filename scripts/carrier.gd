@@ -115,7 +115,8 @@ func _build() -> void:
 	var rings: Array[PackedVector3Array] = []
 	for r: Array in [[-129.0, 3.0, 0.6], [-100.0, 14.5, 7.0], [-50.0, 18.0, 12.5], [105.0, 18.0, 13.0], [121.0, 16.0, 11.0]]:
 		rings.append(PackedVector3Array([Vector3(r[1], 8.0, r[0]), Vector3(-r[1], 8.0, r[0]), Vector3(-r[2], -11.0, r[0]), Vector3(r[2], -11.0, r[0])]))
-	Kit.loft(model, rings, Vector3(0, 7.5, 0), HULL)
+	# O convés já fecha o casco. A face superior cobriria a escada e o elevador.
+	Kit.loft(model, rings, Vector3(0, 7.5, 0), HULL, 0)
 	var line: Array[PackedVector3Array] = []
 	for r: Array in [[-119.0, 4.0, 3.0], [-99.0, 11.0, 10.6], [-50.0, 16.0, 15.6], [105.0, 16.3, 15.9], [121.3, 14.4, 14.0]]:
 		line.append(PackedVector3Array([Vector3(r[1], 1.0, r[0]), Vector3(-r[1], 1.0, r[0]), Vector3(-r[2], -1.0, r[0]), Vector3(r[2], -1.0, r[0])]))

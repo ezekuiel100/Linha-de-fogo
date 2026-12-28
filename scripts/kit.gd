@@ -96,12 +96,14 @@ static func mountain(parent: Node3D, pos: Vector3, radius: float, h: float, colo
 
 ## Corpo facetado que liga contornos sucessivos, todos com o mesmo número de pontos:
 ## fuselagens e cascos. A origem precisa ficar dentro do corpo.
-static func loft(parent: Node3D, rings: Array[PackedVector3Array], pos: Vector3, color: Color) -> MeshInstance3D:
+static func loft(parent: Node3D, rings: Array[PackedVector3Array], pos: Vector3, color: Color, open_edge := -1) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := rings[0].size()
 	for k in rings.size() - 1:
 		for i in n:
+			if i == open_edge:
+				continue
 			var j := (i + 1) % n
 			_face(st, rings[k][i], rings[k][j], rings[k + 1][j])
 			_face(st, rings[k][i], rings[k + 1][j], rings[k + 1][i])
