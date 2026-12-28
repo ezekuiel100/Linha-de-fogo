@@ -1,7 +1,13 @@
 extends Node
-## Autoload: histórico das missões, recorde do treino e medalhas, gravados entre uma sessão e outra.
+## Autoload: a campanha gravada. Histórico das missões, carreira, compras, segredos e medalhas.
+## Tudo é salvo sozinho a cada mudança; as regras e os preços ficam em career.gd.
+
+## Avisa que a campanha foi gravada, ou que a gravação falhou.
+signal saved(ok: bool)
 
 const PATH := "user://progresso.cfg"
+## Cópia da gravação anterior, usada se a principal se perder ou estragar.
+const BACKUP := ".bak"
 
 ## `goal` é quanto falta juntar; quem conta é count(), pela chave `count`.
 const MEDALS: Array[Dictionary] = [
@@ -17,6 +23,12 @@ const MEDALS: Array[Dictionary] = [
 	{"name": "Olho de Águia", "text": "Acerte 25 tiros na cabeça", "count": "headshots", "goal": 25, "ribbon": Color("e07b2c")},
 	{"name": "Quebra-aço", "text": "Destrua 40 veículos e canhões", "count": "wrecks", "goal": 40, "ribbon": Color("5b6470")},
 	{"name": "Mestre de Tiro", "text": "Faça 600 pontos no desafio do treino", "count": "range_best", "goal": 600, "ribbon": Color("d8c13a")},
+	{"name": "Três Estrelas", "text": "Consiga três estrelas em uma missão", "count": "perfect", "goal": 1, "ribbon": Color("c99a2e")},
+	{"name": "Constelação", "text": "Consiga todas as estrelas, de dia e à noite", "count": "stars", "goal": 0, "ribbon": Color("3b57a8")},
+	{"name": "Segundas Intenções", "text": "Cumpra todos os objetivos secretos", "count": "secrets", "goal": 0, "ribbon": Color("5d3f73")},
+	{"name": "Arquivo Completo", "text": "Encontre todos os dossiês", "count": "dossiers", "goal": 0, "ribbon": Color("8a6a43")},
+	{"name": "Tropa de Elite", "text": "Conclua uma missão na dificuldade Elite", "count": "elite", "goal": 1, "ribbon": Color("1f1f24")},
+	{"name": "Alto Comando", "text": "Chegue à patente de General", "count": "rank", "goal": 13, "ribbon": Color("b0282a")},
 ]
 
 const EMPTY := {"won": 0, "lost": 0, "time": 0.0, "kills": 0, "headshots": 0, "wrecks": 0, "shots": 0, "hits": 0}
@@ -24,38 +36,155 @@ const EMPTY := {"won": 0, "lost": 0, "time": 0.0, "kills": 0, "headshots": 0, "w
 var stats := EMPTY.duplicate()
 ## Melhor tempo de cada missão concluída: a chave junta o índice e o período, como "0_dia".
 var clears := {}
+## Mais estrelas em uma só partida, com as mesmas chaves de `clears`.
+var stars := {}
+## Dificuldades já vencidas, um bit para cada, com as mesmas chaves.
+var levels := {}
 var range_best := 0
+var xp := 0
+var cash := 0
+## Compras: ver gun_id() e part_id() em career.gd e os `id` de Career.GEAR.
+var owned: Array[String] = []
+## Objetivos secretos cumpridos e dossiês encontrados, como "0_1": missão e posição.
+var secrets: Array[String] = []
+var dossiers: Array[String] = []
 ## Lugares da base que o jogador já conheceu.
 var visited: Array[String] = []
+
+## A gravação lida já tinha carreira; as antigas só tinham tempos e estatísticas.
+var _has_career := false
 
 
 func _ready() -> void:
 	# Os testes rodam ao mesmo tempo e não podem mexer no histórico de quem joga.
 	if Game.testing:
 		return
+	var found := load_from(PATH) or load_from(PATH + BACKUP)
+	# Quem já jogava antes de haver compras fica com a arma e as peças que usava.
+	if not found or not _has_career:
+		_keep_current_kit()
+		save()
+	if not owns_gun(Game.primary):
+		Game.set_primary(0)
+
+
+func load_from(path: String) -> bool:
 	var cfg := ConfigFile.new()
-	if cfg.load(PATH) != OK:
-		return
+	if cfg.load(path) != OK or not cfg.has_section("numeros"):
+		return false
 	for key: String in EMPTY:
 		stats[key] = cfg.get_value("numeros", key, EMPTY[key])
-	for key in (cfg.get_section_keys("missoes") if cfg.has_section("missoes") else PackedStringArray()):
-		clears[key] = float(cfg.get_value("missoes", key))
+	for part: Array in [["missoes", clears], ["estrelas", stars], ["dificuldades", levels]]:
+		part[1].clear()
+		for key in (cfg.get_section_keys(part[0]) if cfg.has_section(part[0]) else PackedStringArray()):
+			part[1][key] = cfg.get_value(part[0], key)
 	range_best = int(cfg.get_value("base", "treino", 0))
 	visited.assign(cfg.get_value("base", "visitados", []))
+	_has_career = cfg.has_section("carreira")
+	xp = int(cfg.get_value("carreira", "experiencia", 0))
+	cash = int(cfg.get_value("carreira", "dinheiro", 0))
+	owned.assign(cfg.get_value("carreira", "compras", []))
+	secrets.assign(cfg.get_value("carreira", "segredos", []))
+	dossiers.assign(cfg.get_value("carreira", "dossies", []))
+	return true
 
 
 func save() -> void:
-	if Game.testing:
-		return
+	if not Game.testing:
+		saved.emit(save_to(PATH))
+
+
+## Grava em um arquivo à parte e só depois troca: uma queda no meio não estraga a campanha.
+func save_to(path: String) -> bool:
 	var cfg := ConfigFile.new()
 	for key: String in stats:
 		cfg.set_value("numeros", key, stats[key])
-	for key: String in clears:
-		cfg.set_value("missoes", key, clears[key])
+	for part: Array in [["missoes", clears], ["estrelas", stars], ["dificuldades", levels]]:
+		for key: String in part[1]:
+			cfg.set_value(part[0], key, part[1][key])
 	cfg.set_value("base", "treino", range_best)
 	cfg.set_value("base", "visitados", visited)
-	cfg.save(PATH)
+	cfg.set_value("carreira", "experiencia", xp)
+	cfg.set_value("carreira", "dinheiro", cash)
+	cfg.set_value("carreira", "compras", owned)
+	cfg.set_value("carreira", "segredos", secrets)
+	cfg.set_value("carreira", "dossies", dossiers)
+	var fresh := path + ".tmp"
+	if cfg.save(fresh) != OK:
+		return false
+	# Só uma gravação que ainda abre vira cópia de segurança.
+	var old := ConfigFile.new()
+	if old.load(path) == OK and old.has_section("numeros"):
+		DirAccess.rename_absolute(path, path + BACKUP)
+	return DirAccess.rename_absolute(fresh, path) == OK
 
+
+func _keep_current_kit() -> void:
+	if Game.primary > 0:
+		_own(Career.gun_id(Game.primary))
+	for index: int in Game.mods:
+		for slot: String in Game.mods[index]:
+			if int(Game.mods[index][slot]) > 0:
+				_own(Career.gun_id(index))
+				_own(Career.part_id(index, slot, Game.mods[index][slot]))
+
+
+# --- Carreira ----------------------------------------------------------------
+
+func rank() -> int:
+	return Career.rank_at(xp)
+
+
+func rank_title() -> String:
+	return Career.RANKS[rank()].title
+
+
+func owns_gun(index: int) -> bool:
+	return Career.GUNS[index].price == 0 or Career.gun_id(index) in owned
+
+
+func owns_part(index: int, slot: String, part: int) -> bool:
+	return Career.PARTS[slot][part] == 0 or Career.part_id(index, slot, part) in owned
+
+
+func has_gear(id: String) -> bool:
+	return id in owned
+
+
+## Motivo para não poder comprar, ou "" quando pode.
+func buy_block(price: int, min_rank := 0) -> String:
+	if rank() < min_rank:
+		return "Exige a patente " + Career.RANKS[min_rank].title
+	if cash < price:
+		return "Faltam " + Career.cash(price - cash)
+	return ""
+
+
+func buy(id: String, price: int, min_rank := 0) -> bool:
+	if id in owned or buy_block(price, min_rank) != "":
+		return false
+	cash -= price
+	_own(id)
+	save()
+	return true
+
+
+func _own(id: String) -> void:
+	if id not in owned:
+		owned.append(id)
+
+
+## Soma a recompensa. Cada promoção vem com um prêmio em dinheiro; devolve quantas houve.
+func _gain(pay: Vector2i) -> int:
+	var before := rank()
+	xp += pay.x
+	cash += pay.y
+	var steps := rank() - before
+	cash += steps * Career.PROMOTION_CASH
+	return steps
+
+
+# --- Missões -----------------------------------------------------------------
 
 static func key_of(mission: int, night: bool) -> String:
 	return "%d_%s" % [mission, "noite" if night else "dia"]
@@ -70,26 +199,103 @@ func cleared(mission: int) -> bool:
 	return best_time(mission, false) > 0.0 or best_time(mission, true) > 0.0
 
 
-## Soma o resultado de uma partida e devolve o nome das medalhas novas.
-func record_mission(mission: int, night: bool, won: bool, time: float, numbers: Dictionary) -> Array[String]:
+## Cumprir a missão já vale uma estrela, mesmo em gravações de antes das estrelas.
+func best_stars(mission: int, night: bool) -> int:
+	return maxi(int(stars.get(key_of(mission, night), 0)), 1 if best_time(mission, night) > 0.0 else 0)
+
+
+func most_stars(mission: int) -> int:
+	return maxi(best_stars(mission, false), best_stars(mission, true))
+
+
+## Dificuldade mais alta já vencida, ou -1.
+func best_level(mission: int, night: bool) -> int:
+	var won := int(levels.get(key_of(mission, night), 0))
+	for i in range(Career.LEVELS.size() - 1, -1, -1):
+		if won & (1 << i):
+			return i
+	return -1
+
+
+func has_secret(mission: int, index: int) -> bool:
+	return "%d_%d" % [mission, index] in secrets
+
+
+func has_dossier(mission: int, index: int) -> bool:
+	return "%d_%d" % [mission, index] in dossiers
+
+
+func dossiers_in(mission: int) -> int:
+	return dossiers.filter(func(id: String) -> bool: return id.begins_with("%d_" % mission)).size()
+
+
+## Por onde a campanha continua: a primeira missão que falta e, depois, a de menos estrelas.
+func next_mission() -> int:
+	var best := 0
+	for i in MissionList.ALL.size():
+		if not cleared(i):
+			return i
+		if most_stars(i) < most_stars(best):
+			best = i
+	return best
+
+
+## Soma o resultado de uma partida. `feats` traz a dificuldade, as estrelas e os segredos dela.
+## Devolve o que mostrar: linhas da recompensa, total, promoções, medalhas novas e segredos novos.
+func record_mission(mission: int, night: bool, won: bool, time: float, numbers: Dictionary, feats := {}) -> Dictionary:
 	var before := _earned()
 	stats["won" if won else "lost"] += 1
 	stats.time += time
 	for key: String in numbers:
 		stats[key] += numbers[key]
+	var report := {"lines": [] as Array[Dictionary], "pay": Vector2i.ZERO, "ranks": 0, "medals": [] as Array[String]}
 	if won:
 		var key := key_of(mission, night)
+		var level: int = feats.get("level", 1)
+		var shine: int = feats.get("stars", 1)
+		var past := int(levels.get(key, 0))
+		var lines := Career.mission_pay(level, shine, numbers, past & (1 << level) == 0)
+		levels[key] = past | (1 << level)
+		stars[key] = maxi(best_stars(mission, night), shine)
 		clears[key] = minf(clears.get(key, INF), maxf(time, 0.1))
+		for i: int in feats.get("secrets", []):
+			if not has_secret(mission, i):
+				secrets.append("%d_%d" % [mission, i])
+				lines.append({"text": "Objetivo secreto: " + Secrets.ALL[mission].secrets[i].title, "pay": Career.PAY_SECRET})
+		for line in lines:
+			report.pay += line.pay
+		report.lines = lines
+		report.ranks = _gain(report.pay)
+	report.medals = _news(before)
 	save()
-	return _news(before)
+	return report
+
+
+## Dossiê recolhido: vale na hora, mesmo que a missão fracasse depois. Devolve o texto do aviso.
+func find_dossier(mission: int, index: int) -> String:
+	if has_dossier(mission, index):
+		return ""
+	var before := _earned()
+	dossiers.append("%d_%d" % [mission, index])
+	var steps := _gain(Career.PAY_DOSSIER)
+	var medals := _news(before)
+	save()
+	var list: Array = Secrets.ALL[mission].dossiers
+	var text := "Dossiê %d de %d: %s" % [dossiers_in(mission), list.size(), list[index].title]
+	if steps > 0:
+		text += "  ·  Promoção: " + rank_title()
+	if not medals.is_empty():
+		text += "  ·  Medalha: " + ", ".join(medals)
+	return text
 
 
 ## Devolve as medalhas novas; o recorde só muda se for superado.
 func record_range(score: int) -> Array[String]:
 	var before := _earned()
 	range_best = maxi(range_best, score)
+	var medals := _news(before)
 	save()
-	return _news(before)
+	return medals
 
 
 func visit(place: String) -> void:
@@ -102,8 +308,24 @@ func accuracy() -> float:
 	return float(stats.hits) / stats.shots if stats.shots > 0 else 0.0
 
 
+# --- Medalhas ----------------------------------------------------------------
+
+func star_count() -> int:
+	var n := 0
+	for i in MissionList.ALL.size():
+		n += best_stars(i, false) + best_stars(i, true)
+	return n
+
+
 func goal(medal: Dictionary) -> int:
-	return medal.goal if medal.goal > 0 else MissionList.ALL.size()
+	if medal.goal > 0:
+		return medal.goal
+	match medal.count:
+		"stars":
+			return Secrets.star_total()
+		"secrets", "dossiers":
+			return Secrets.total(medal.count)
+	return MissionList.ALL.size()
 
 
 func count(medal: Dictionary) -> int:
@@ -114,10 +336,27 @@ func count(medal: Dictionary) -> int:
 			return clears.size()
 		"range_best":
 			return range_best
-		"missions", "nights":
+		"stars":
+			return star_count()
+		"secrets":
+			return secrets.size()
+		"dossiers":
+			return dossiers.size()
+		"rank":
+			return rank()
+		"perfect", "elite", "missions", "nights":
 			for i in MissionList.ALL.size():
-				if best_time(i, true) > 0.0 or (what == "missions" and cleared(i)):
-					done += 1
+				var hit := false
+				match what:
+					"perfect":
+						hit = most_stars(i) == 3
+					"elite":
+						hit = maxi(best_level(i, false), best_level(i, true)) == Career.LEVELS.size() - 1
+					"missions":
+						hit = cleared(i)
+					"nights":
+						hit = best_time(i, true) > 0.0
+				done += 1 if hit else 0
 			return done
 	if what.begins_with("mission_"):
 		return 1 if cleared(what.trim_prefix("mission_").to_int()) else 0
@@ -140,5 +379,8 @@ func _earned() -> Array[String]:
 	return list
 
 
+## Medalhas conquistadas desde `before`, já com o prêmio em dinheiro de cada uma.
 func _news(before: Array[String]) -> Array[String]:
-	return _earned().filter(func(medal: String) -> bool: return medal not in before)
+	var fresh := _earned().filter(func(medal: String) -> bool: return medal not in before)
+	cash += fresh.size() * Career.MEDAL_CASH
+	return fresh

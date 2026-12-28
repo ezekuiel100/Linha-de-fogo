@@ -90,7 +90,7 @@ func _hunt(jet: Jet, delta: float) -> void:
 	if _burst_t > 2.8:
 		_burst_t = 0.0
 		_reroll()
-	jet.aim_point = prey.center() + _error * dist * error_rate
+	jet.aim_point = prey.center() + _error * dist * error_rate * Game.level().aim
 	jet.machine_gun = _burst_t < 1.0 and angle < 0.13 and dist < 430.0
 	_lock_on(jet, prey, angle, dist, delta)
 

@@ -47,12 +47,13 @@ func _begin() -> void:
 		_hang(i)
 		var spot := interior.gun_spots[i]
 		var it := _add(Vector3(spot.x, spot.y - 0.3, spot.z - 0.5), 1.35, "equipar: " + Gun.PRIMARIES[i].title, 0.0, _equip.bind(i))
-		it.blocked = func() -> String: return Gun.PRIMARIES[i].title + " já está com você" if Game.primary == i else ""
+		it.blocked = _rack_block.bind(it, i)
 	_add(interior.bench + Vector3(0.9, 0, 0), 1.9, "personalizar as armas", 0.0, open_bench)
 	_show_on_bench(Game.primary)
+	_add(BaseInterior.SHELVES + Vector3(0, 1.3, 0.6), 2.0, "comprar equipamento", 0.0, func() -> void: main.open_panel(BasePanels.store()))
 	# Pelos quatro lados da mesa
 	_add(interior.map_table + Vector3(0, 1.3, 0), 4.8, "abrir o mapa das missões", 0.0, open_map).needs_sight = false
-	_add(interior.cabinet + Vector3(0, -0.4, 0.6), 3.0, "ver medalhas e estatísticas", 0.0, open_records)
+	_add(interior.cabinet + Vector3(0, -0.4, 0.6), 3.0, "ver carreira, medalhas e dossiês", 0.0, open_records)
 	for item in interior.hangar.exhibits:
 		_add(item.pos, 3.0, "ver a ficha: " + item.info.name, 0.0, open_card.bind(item)).needs_sight = false
 	_challenge = _add(interior.range_console + Vector3(0, 1.2, 0.3), 1.8, "", 0.0, _toggle_challenge)
@@ -117,7 +118,7 @@ func _restock(delta: float) -> void:
 	var w := _player.weapon
 	for g in w.guns:
 		g.reserve = g.max_reserve
-	_refill = _refill + delta if w.grenades < Weapon.MAX_GRENADES else 0.0
+	_refill = _refill + delta if w.grenades < w.max_grenades else 0.0
 	if _refill > GRENADE_REFILL:
 		_refill = 0.0
 		w.grenades += 1
@@ -174,7 +175,23 @@ func _display_gun(i: int, size: float) -> Gun:
 	return g
 
 
+## A arma que ainda não é do jogador mostra o preço; comprar exige segurar a tecla.
+func _rack_block(it: Interactable, i: int) -> String:
+	var title: String = Gun.PRIMARIES[i].title
+	if Progress.owns_gun(i):
+		it.action = "equipar: " + title
+		it.hold = 0.0
+		return title + " já está com você" if Game.primary == i else ""
+	var info := Career.GUNS[i]
+	it.action = "comprar: %s  ·  %s" % [title, Career.cash(info.price)]
+	it.hold = 0.8
+	var block := Progress.buy_block(info.price, info.rank)
+	return "%s  ·  %s  ·  %s" % [title, Career.cash(info.price), block] if block != "" else ""
+
+
 func _equip(i: int) -> void:
+	if not Progress.owns_gun(i) and not Progress.buy(Career.gun_id(i), Career.GUNS[i].price, Career.GUNS[i].rank):
+		return
 	main._equip(i)
 	Sfx.play("swap")
 	_hud.banner("%s com você. Teste no campo ao lado" % Gun.PRIMARIES[i].title)
@@ -196,7 +213,7 @@ func open_bench() -> void:
 	panel.part_changed.connect(func(index: int) -> void:
 		_show_on_bench(index)
 		_hang(index)
-		if index == Game.primary:
+		if index == Game.primary and Progress.owns_gun(index):
 			_player.weapon.equip(index))
 	_focus = interior.bench + Vector3(0, -0.04, -0.62)
 	_look_at_exhibit(_focus + Vector3(1.25, 0.24, 0), 0.0)

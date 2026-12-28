@@ -27,8 +27,14 @@ var markers: Array[Dictionary] = []
 ## O que a missão manda proteger: a vida aparece no alto da tela.
 var ward: Armor
 var ward_name := ""
+## Dossiês por perto, que ganham um marcador.
+var finds: Array[Vector3] = []
+## Devolve a linha com o andamento da partida, para a pausa.
+var status := Callable()
 ## Tela da base aberta por cima do jogo parado.
 var panel: Control
+## O que fazer ao fechar uma tela aberta por cima de um menu.
+var _back := Callable()
 
 var _marker_labels: Array[Rect2] = []
 var _visor: ColorRect
@@ -40,6 +46,10 @@ var _reserve: Label
 var _prompt: Label
 var _banner: Label
 var _fps: Label
+var _saved: Label
+var _saved_tween: Tween
+## Largura do texto do menu aberto.
+var _wide := 640.0
 var _banner_tween: Tween
 var _goal_title := ""
 var _goals: Array[Dictionary] = []
@@ -91,6 +101,10 @@ func _ready() -> void:
 	_fps.reparent(self, false)
 	_fps.visible = Game.show_fps
 	Game.show_fps_changed.connect(_fps.set_visible)
+	_saved = _label(18, Vector2(1, 0), Vector2(-458, 38), HORIZONTAL_ALIGNMENT_RIGHT, 420)
+	_saved.reparent(self, false)
+	_saved.modulate.a = 0.0
+	Progress.saved.connect(_show_saved)
 
 
 func bind(p: Player) -> void:
@@ -119,6 +133,17 @@ func banner(text: String) -> void:
 	_banner_tween.tween_property(_banner, "modulate:a", 0.0, 0.6)
 
 
+func _show_saved(ok: bool) -> void:
+	_saved.text = "Progresso salvo" if ok else "Não foi possível salvar o progresso"
+	_saved.add_theme_color_override("font_color", INK if ok else DANGER)
+	if _saved_tween:
+		_saved_tween.kill()
+	_saved_tween = _saved.create_tween()
+	_saved.modulate.a = 1.0
+	_saved_tween.tween_interval(1.8 if ok else 6.0)
+	_saved_tween.tween_property(_saved, "modulate:a", 0.0, 0.5)
+
+
 ## No campo de treinamento, o aviso desce para não cobrir o placar.
 func lower_banner(on: bool) -> void:
 	_banner.position.y = _canvas.size.y * 0.3 if on else 130.0
@@ -137,7 +162,27 @@ func open_panel(p: Control) -> void:
 	_canvas.visible = false
 
 
+## Tela da base aberta a partir de um menu; ao fechar, `back` refaz o menu de antes.
+func open_over_menu(p: BasePanels, back: Callable) -> void:
+	open_panel(p)
+	_back = back
+	p.closed.connect(_close_over_menu)
+
+
+func _close_over_menu() -> void:
+	var back := _back
+	_drop_panel()
+	back.call()
+
+
+func _input(event: InputEvent) -> void:
+	if panel and _back.is_valid() and event.is_action_pressed("pause"):
+		get_viewport().set_input_as_handled()
+		_close_over_menu()
+
+
 func _drop_panel() -> void:
+	_back = Callable()
 	if panel:
 		panel.queue_free()
 		panel = null
@@ -154,19 +199,27 @@ func night_vision_on() -> bool:
 
 
 func show_title() -> void:
-	_open("LINHA DE FOGO", "Conheça a base ou vá direto para uma missão")
+	_open("LINHA DE FOGO", "%s     %s XP     %s     %d de %d estrelas" % [Progress.rank_title(), Career.number(Progress.xp),
+		Career.cash(Progress.cash), Progress.star_count(), Secrets.star_total()])
 	_button("ENTRAR NO PORTA-AVIÕES", base_pressed.emit)
+	var next := Progress.next_mission()
+	_button("%s CAMPANHA  ·  %s" % ["COMEÇAR A" if Progress.clears.is_empty() else "CONTINUAR A", MissionList.ALL[next].title],
+		mission_chosen.emit.bind(next, MissionList.ALL[next].get("night_only", false)))
 	for i in MissionList.ALL.size():
 		var m := MissionList.ALL[i]
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		_box.add_child(row)
+		var cell := HBoxContainer.new()
+		cell.custom_minimum_size.x = 420
+		row.add_child(cell)
 		var label := Label.new()
 		label.text = "%s  ·  %s" % [m.title, m.feature]
-		label.custom_minimum_size.x = 350
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.add_theme_font_size_override("font_size", 20)
 		label.add_theme_color_override("font_color", INK)
-		row.add_child(label)
+		cell.add_child(label)
+		cell.add_child(StarRow.new(Progress.most_stars(i)))
 		for night: bool in [false, true]:
 			if not night and m.get("night_only", false):
 				continue
@@ -180,9 +233,18 @@ func show_title() -> void:
 			b.add_theme_color_override("font_color", Color("bde1ff") if night else ACCENT)
 			b.pressed.connect(mission_chosen.emit.bind(i, night))
 			row.add_child(b)
+	_pair([["Equipamentos", _open_store.bind(show_title)], ["Carreira e medalhas", _open_records.bind(show_title)]])
 	_sensitivity()
 	_options()
 	_button("Sair", get_tree().quit)
+
+
+func _open_store(back: Callable) -> void:
+	open_over_menu(BasePanels.store(), back)
+
+
+func _open_records(back: Callable) -> void:
+	open_over_menu(BasePanels.records(), back)
 
 
 func _period(m: Dictionary) -> String:
@@ -199,14 +261,86 @@ func _controls(m: Dictionary) -> void:
 
 func show_briefing(index: int) -> void:
 	var m := MissionList.ALL[index]
-	_open("LINHA DE FOGO", m.title + "  ·  " + _period(m))
-	_text(m.text, 20)
-	_text(m.night_hint if Game.night else m.hint, 20, ACCENT)
+	_open(m.title.to_upper(), _period(m), 900.0)
+	_text(m.text, 19)
+	_text(m.night_hint if Game.night else m.hint, 19, ACCENT)
+	_challenges(index)
 	_controls(m)
+	_difficulty()
 	if m.has("loadout"):
 		_loadout()
 	_button("COMEÇAR MISSÃO", start_pressed.emit)
-	_button("Voltar", show_title)
+	_pair([["Equipamentos  ·  " + Career.cash(Progress.cash), _open_store.bind(show_briefing.bind(index))], ["Voltar", show_title]])
+
+
+## O que vale estrela e as pistas do que está escondido.
+func _challenges(index: int) -> void:
+	var rules := Secrets.ALL[index]
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 30)
+	_box.add_child(row)
+	# Guarda-se só quantas estrelas vieram, então a contagem fica no título, e não em cada regra.
+	var left := _list(row, "ESTRELAS", StarRow.new(Progress.best_stars(index, Game.night), 3, 8.0))
+	for text in Secrets.star_texts(index):
+		var dot := Label.new()
+		dot.text = "•"
+		dot.add_theme_font_size_override("font_size", 17)
+		_line(left, text, dot)
+	var right := _list(row, "OBJETIVOS SECRETOS  ·  DOSSIÊS: %d de %d" % [Progress.dossiers_in(index), rules.dossiers.size()])
+	for i: int in rules.secrets.size():
+		var known := Progress.has_secret(index, i)
+		_line(right, rules.secrets[i].text if known else "???  " + rules.secrets[i].clue, StarRow.new(1 if known else 0, 1, 8.0))
+
+
+func _list(row: Control, title: String, mark: Control = null) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.size_flags_stretch_ratio = 1.0
+	box.custom_minimum_size.x = 435
+	box.add_theme_constant_override("separation", 3)
+	row.add_child(box)
+	var l := Label.new()
+	l.text = title
+	l.add_theme_font_size_override("font_size", 16)
+	l.add_theme_color_override("font_color", ACCENT)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	head.add_child(l)
+	if mark:
+		head.add_child(mark)
+	box.add_child(head)
+	return box
+
+
+func _line(box: Control, text: String, mark: Control) -> void:
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 8)
+	box.add_child(line)
+	line.add_child(mark)
+	var l := Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.add_theme_font_size_override("font_size", 17)
+	l.add_theme_color_override("font_color", INK)
+	line.add_child(l)
+
+
+## Botões lado a lado: cada item é [texto, ação].
+func _pair(items: Array, columns := 2) -> void:
+	var grid := GridContainer.new()
+	grid.columns = columns
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 10)
+	_box.add_child(grid)
+	for item: Array in items:
+		var b := Button.new()
+		b.text = item[0]
+		b.custom_minimum_size.y = 48
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 20 if columns == 2 else 18)
+		b.pressed.connect(item[1])
+		grid.add_child(b)
 
 
 ## Pausa na base, com atalho para as missões.
@@ -227,7 +361,9 @@ func show_pause() -> void:
 		_show_base_pause()
 		return
 	var m := MissionList.ALL[Game.mission]
-	_open("PAUSADO", m.title + "  ·  " + _period(m))
+	_open("PAUSADO", "%s  ·  %s  ·  %s" % [m.title, _period(m), Game.level().title])
+	if status.is_valid():
+		_text(status.call(), 20, ACCENT)
 	_controls(m)
 	_button("Continuar", resume_pressed.emit)
 	_button("Reiniciar missão", restart_pressed.emit)
@@ -238,17 +374,73 @@ func show_pause() -> void:
 	_button("Sair do jogo", get_tree().quit)
 
 
-func show_result(won: bool, summary: String, stats: String, medals: Array[String] = []) -> void:
-	_open("MISSÃO CUMPRIDA" if won else ("MISSÃO FRACASSADA" if player.alive else "VOCÊ FOI ABATIDO"), summary)
-	_text(stats, 22)
-	if not medals.is_empty():
-		_text("%s: %s" % ["Medalha conquistada" if medals.size() == 1 else "Medalhas conquistadas", ", ".join(medals)], 22, ACCENT)
-	_button("Voltar à base", base_pressed.emit)
-	_button("Jogar de novo" if won else "Tentar de novo", restart_pressed.emit)
-	if MissionList.ALL[Game.mission].has("loadout"):
-		_button("Trocar de arma", loadout_pressed.emit)
-	_button("Escolher outra missão", title_pressed.emit)
-	_button("Sair do jogo", get_tree().quit)
+## `report` vem de Progress.record_mission(), com as três estrelas da partida em `checks`.
+func show_result(won: bool, summary: String, stats: String, report: Dictionary) -> void:
+	_open("MISSÃO CUMPRIDA" if won else ("MISSÃO FRACASSADA" if player.alive else "VOCÊ FOI ABATIDO"), summary, 760.0)
+	_text(stats, 20)
+	if won:
+		var goals := VBoxContainer.new()
+		goals.add_theme_constant_override("separation", 3)
+		goals.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		goals.custom_minimum_size.x = 520
+		_box.add_child(goals)
+		var texts := Secrets.star_texts(Game.mission)
+		for i in texts.size():
+			_line(goals, texts[i], StarRow.new(1 if report.checks[i] else 0, 1, 11.0))
+		_reward(report)
+		_rank_bar(report.ranks)
+	else:
+		_text("Sem vitória não há recompensa. Os dossiês recolhidos continuam com você.", 18, INK.darkened(0.2))
+	if not report.medals.is_empty():
+		_text("%s: %s  (+\u2060%s)" % ["Medalha conquistada" if report.medals.size() == 1 else "Medalhas conquistadas",
+			", ".join(report.medals), Career.cash(report.medals.size() * Career.MEDAL_CASH).replace(" ", "\u00a0")], 18, ACCENT)
+	var actions := [["Jogar de novo" if won else "Tentar de novo", restart_pressed.emit], ["Voltar à base", base_pressed.emit],
+		["Arma e dificuldade" if MissionList.ALL[Game.mission].has("loadout") else "Dificuldade", loadout_pressed.emit],
+		["Equipamentos", _open_store.bind(_reopen_menu)],
+		["Outra missão", title_pressed.emit], ["Sair do jogo", get_tree().quit]]
+	_pair(actions, 3)
+
+
+## Volta ao menu que ficou escondido, sem refazê-lo.
+func _reopen_menu() -> void:
+	_menu.visible = true
+	_canvas.visible = false
+
+
+func _reward(report: Dictionary) -> void:
+	var table := GridContainer.new()
+	table.columns = 3
+	table.add_theme_constant_override("h_separation", 24)
+	table.add_theme_constant_override("v_separation", 1)
+	table.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_box.add_child(table)
+	var rows: Array = report.lines.map(func(line: Dictionary) -> Array: return [line.text, line.pay, INK, 17])
+	rows.append(["Total", report.pay, ACCENT, 20])
+	for row: Array in rows:
+		var cells := [row[0], "+%s XP" % Career.number(row[1].x), "+" + Career.cash(row[1].y)]
+		for k in cells.size():
+			var l := Label.new()
+			l.text = cells[k]
+			l.custom_minimum_size.x = 340 if k == 0 else 90
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if k == 0 else HORIZONTAL_ALIGNMENT_RIGHT
+			l.add_theme_font_size_override("font_size", row[3])
+			l.add_theme_color_override("font_color", row[2])
+			table.add_child(l)
+
+
+func _rank_bar(promotions: int) -> void:
+	var at := Progress.rank()
+	if promotions > 0:
+		_text("PROMOÇÃO: %s  (+%s)" % [Career.RANKS[at].title.to_upper(), Career.cash(promotions * Career.PROMOTION_CASH)], 24, ACCENT)
+	var top := at == Career.RANKS.size() - 1
+	_text("%s  ·  %s XP" % [Career.RANKS[at].title, Career.number(Progress.xp)] if top else "%s  ·  %s de %s XP para %s" % [
+		Career.RANKS[at].title, Career.number(Progress.xp), Career.number(Career.RANKS[at + 1].xp), Career.RANKS[at + 1].title], 18)
+	var bar := Control.new()
+	bar.custom_minimum_size.y = 10
+	bar.draw.connect(func() -> void:
+		bar.draw_rect(Rect2(Vector2.ZERO, bar.size), Color(1, 1, 1, 0.14))
+		bar.draw_rect(Rect2(0, 0, bar.size.x * Career.rank_share(Progress.xp), bar.size.y), ACCENT))
+	_box.add_child(bar)
 
 
 func _process(delta: float) -> void:
@@ -408,6 +600,8 @@ func _draw_hud() -> void:
 		if locking and is_instance_valid(locking.lock_target) and m.get("armor") == locking.lock_target:
 			continue
 		_draw_marker(m.pos, m.text)
+	for at in finds:
+		_draw_marker(at, "Dossiê", StarRow.GOLD)
 	for e in enemies:
 		if e.call > 0.0:
 			_draw_marker(e.global_position + Vector3(0, 2.6, 0), "Oficial", DANGER, e.call)
@@ -497,7 +691,7 @@ func _draw_infantry_panel(w: Weapon) -> void:
 	_string(Vector2(size.x - 460, size.y - 106), title, 16, INK, HORIZONTAL_ALIGNMENT_RIGHT, 424)
 	if w.reloading:
 		_bar(Rect2(size.x - 222, size.y - 137, 186, 6), w.reload_progress(), ACCENT)
-	for i in Weapon.MAX_GRENADES:
+	for i in w.max_grenades:
 		var at := Vector2(size.x - 48 - i * 24, size.y - 34)
 		_canvas.draw_circle(at, 8.5, Color(0, 0, 0, 0.5))
 		if i < w.grenades:
@@ -769,9 +963,11 @@ func _label(font_size: int, anchor: Vector2, offset: Vector2, align: HorizontalA
 	return l
 
 
-func _open(title: String, subtitle: String) -> void:
+func _open(title: String, subtitle: String, wide := 640.0) -> void:
 	_drop_panel()
+	_wide = wide
 	for child in _box.get_children():
+		_box.remove_child(child)
 		child.queue_free()
 	_text(title, 58, ACCENT)
 	if subtitle != "":
@@ -785,7 +981,7 @@ func _text(text: String, font_size: int, color := INK) -> Label:
 	l.text = text
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size.x = 640
+	l.custom_minimum_size.x = _wide
 	l.add_theme_font_size_override("font_size", font_size)
 	l.add_theme_color_override("font_color", color)
 	_box.add_child(l)
@@ -794,33 +990,47 @@ func _text(text: String, font_size: int, color := INK) -> Label:
 
 ## Escolha da arma principal, com a descrição da que está marcada.
 func _loadout() -> void:
-	_text("ARMA PRINCIPAL  (a pistola silenciada vai junto)", 16, ACCENT)
+	var names := []
+	var locked := []
+	for i in Gun.PRIMARIES.size():
+		locked.append(not Progress.owns_gun(i))
+		names.append(Gun.PRIMARIES[i].title + ("  " + Career.cash(Career.GUNS[i].price) if locked[i] else ""))
+	_choice("ARMA", names, Game.primary,
+		func(i: int) -> String: return Gun.PRIMARIES[i].about, primary_chosen.emit, locked)
+
+
+func _difficulty() -> void:
+	_choice("DIFICULDADE", Career.LEVELS.map(func(l: Dictionary) -> String: return l.title), Game.difficulty,
+		func(i: int) -> String: return Career.LEVELS[i].about, Game.set_difficulty)
+
+
+## Linha de botões em que um fica marcado, com a descrição dele embaixo.
+func _choice(title: String, names: Array, current: int, describe: Callable, action: Callable, locked := []) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	_box.add_child(row)
-	var about := _text(Gun.PRIMARIES[Game.primary].about, 18)
-	# Espaço para duas linhas, para o menu não pular ao mudar a escolha.
-	about.custom_minimum_size.y = 52
+	var about := _text("%s  ·  %s" % [title, describe.call(current)], 17, ACCENT)
 	var chosen := StyleBoxFlat.new()
 	chosen.bg_color = ACCENT
 	chosen.set_corner_radius_all(3)
 	chosen.set_content_margin_all(4)
 	var group := ButtonGroup.new()
-	for i in Gun.PRIMARIES.size():
+	for i in names.size():
 		var b := Button.new()
-		b.text = Gun.PRIMARIES[i].title
+		b.text = names[i]
+		b.disabled = i < locked.size() and locked[i]
 		b.toggle_mode = true
 		b.button_group = group
-		b.button_pressed = i == Game.primary
-		b.custom_minimum_size.y = 46
+		b.button_pressed = i == current
+		b.custom_minimum_size.y = 42
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size", 18)
 		for state: String in ["pressed", "hover_pressed"]:
 			b.add_theme_stylebox_override(state, chosen)
 			b.add_theme_color_override("font_%s_color" % state, Color(0.1, 0.07, 0.03))
 		b.pressed.connect(func() -> void:
-			about.text = Gun.PRIMARIES[i].about
-			primary_chosen.emit(i))
+			about.text = "%s  ·  %s" % [title, describe.call(i)]
+			action.call(i))
 		row.add_child(b)
 
 

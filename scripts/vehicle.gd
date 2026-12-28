@@ -148,8 +148,9 @@ func _physics_process(delta: float) -> void:
 	_since_hit += delta
 	_condition(delta)
 	if team == Team.PLAYER:
-		if _since_hit > REPAIR_DELAY:
-			health = minf(health + repair_rate * delta, max_health)
+		var crew := Progress.has_gear("oficina")
+		if _since_hit > (REPAIR_DELAY * 0.67 if crew else REPAIR_DELAY):
+			health = minf(health + repair_rate * (1.4 if crew else 1.0) * delta, max_health)
 		if driver == null:
 			_idle()
 	_fire_machine_gun(delta)

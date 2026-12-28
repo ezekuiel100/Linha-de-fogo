@@ -139,6 +139,8 @@ func _draw_pin(i: int) -> void:
 	draw_circle(top, r + 2.0, Color(0, 0, 0, 0.45))
 	draw_circle(top, r, color)
 	if Progress.cleared(i):
+		for k in 3:
+			StarRow.paint(self, at + Vector2((k - 1) * 17.0, 35.0), 7.5, k < Progress.most_stars(i))
 		draw_polyline([top + Vector2(-6, 0), top + Vector2(-1.5, 5), top + Vector2(6.5, -5)], Color("10291b"), 3.0, true)
 	else:
 		draw_circle(top, r * 0.35, Color("3a2408"))

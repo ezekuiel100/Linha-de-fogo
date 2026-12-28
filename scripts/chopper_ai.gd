@@ -54,7 +54,7 @@ func _steer(c: Chopper, delta: float) -> void:
 
 	var target := player.chest()
 	var speed := player.vehicle.velocity if player.vehicle else player.velocity
-	c.aim_point = target + speed * 0.12 + _error * dist * error_rate
+	c.aim_point = target + speed * 0.12 + _error * dist * error_rate * Game.level().aim
 	_burst_t = fmod(_burst_t + delta, 3.4)
 	c.machine_gun = _sees and _burst_t < 1.0 and dist < 150.0
 	_rocket_cd -= delta

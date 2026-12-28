@@ -28,8 +28,6 @@ const PATROL_SPEED := 1.6
 const RUN_SPEED := 4.0
 const FLEE_SPEED := 5.2
 const DAMAGE := 6.0
-## Quantos podem atirar ao mesmo tempo; os outros se posicionam.
-const MAX_SHOOTERS := 2
 const SPREAD := 0.042
 const HEAD_Y := 1.46
 ## De quanto em quanto tempo o reforço atualiza onde acha que o jogador está.
@@ -328,7 +326,7 @@ func _look(step: float) -> void:
 				return
 		if _sees:
 			_last_seen = player.global_position
-			var time := lerpf(0.25, 2.2, dist / sight) * (1.8 if player.crouching else 1.0)
+			var time: float = lerpf(0.25, 2.2, dist / sight) * (1.8 if player.crouching else 1.0) * Game.level().notice
 			if state == State.SEARCH:
 				time *= 0.5
 			awareness += step / time
@@ -433,7 +431,7 @@ func _combat(delta: float) -> Vector3:
 			_launch_rocket()
 		return dir
 	if _sees and _shot_cd <= 0.0 and absf(angle_difference(rotation.y, _face)) < 0.25:
-		if not _firing and _shooters() >= MAX_SHOOTERS:
+		if not _firing and _shooters() >= Game.level().shooters:
 			_shot_cd = randf_range(0.3, 0.7)
 			return dir
 		_firing = true
@@ -498,7 +496,7 @@ func _target_chest() -> Vector3:
 func _shoot() -> void:
 	var from := _muzzle.global_position
 	var aim := (_target_chest() - from).normalized()
-	var wobble := (HEAVY_SPREAD if kind == Kind.HEAVY else SPREAD) * (1.5 if player.sprinting else 1.0) * (1.25 if velocity.length() > 1.0 else 1.0)
+	var wobble: float = (HEAVY_SPREAD if kind == Kind.HEAVY else SPREAD) * (1.5 if player.sprinting else 1.0) * (1.25 if velocity.length() > 1.0 else 1.0) * Game.level().aim
 	aim = (aim + Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)) * wobble).normalized()
 	_fire_bullet(from, aim, DAMAGE)
 	Sfx.play_at("machine_gun" if kind == Kind.HEAVY else "enemy_shot", from, 2.0)
@@ -530,7 +528,7 @@ func _fire_bullet(from: Vector3, aim: Vector3, damage: float) -> void:
 func _snipe(delta: float) -> void:
 	if aiming <= 0.0:
 		if _sees and _shot_cd <= 0.0 and absf(angle_difference(rotation.y, _face)) < 0.15:
-			if _shooters() >= MAX_SHOOTERS:
+			if _shooters() >= Game.level().shooters:
 				_shot_cd = randf_range(0.3, 0.7)
 				return
 			aiming = 0.01
@@ -659,7 +657,7 @@ func _launch_rocket() -> void:
 	var dist := from.distance_to(target)
 	if player.vehicle:
 		target += player.vehicle.velocity * (dist / ROCKET_SPEED) * 0.4
-	target += Vector3(randfn(0, 1), randfn(0, 0.5), randfn(0, 1)) * dist * 0.025
+	target += Vector3(randfn(0, 1), randfn(0, 0.5), randfn(0, 1)) * dist * 0.025 * Game.level().aim
 	Shell.launch(from, from.direction_to(target) * ROCKET_SPEED, ROCKET_DAMAGE, self, Shell.Kind.ROCKET)
 	Fx.root.flash(from)
 	Sfx.play_at("rocket", from, 4.0, 250.0)

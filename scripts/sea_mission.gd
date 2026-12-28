@@ -24,6 +24,7 @@ var raiders: Array[Jet] = []
 var _world: SeaWorld
 var _wave := 0
 var _warn_cd := 0.0
+var _used_flares := false
 
 
 func _begin() -> void:
@@ -86,6 +87,7 @@ func _mount(part: Armor, at: Vector3, brain: ArmorAI) -> void:
 
 func _process(delta: float) -> void:
 	_warn_cd -= delta
+	_used_flares = _used_flares or jet.flares_left > 0.0
 	if step == Step.EMBARK and _player.vehicle:
 		step = Step.TAKEOFF
 	if step == Step.TAKEOFF and jet.phase == Jet.Phase.FLYING:
@@ -173,7 +175,14 @@ func _go_for_ship() -> void:
 				_spawn(JetAI.Job.HUNT, ship.global_position + Vector3(-300.0 + i * 600.0, 260.0, -500.0)))
 
 
+func last_secrets() -> void:
+	if not _used_flares:
+		reveal(1)
+
+
 func _on_ship_destroyed(_a: Armor) -> void:
+	if step < Step.SHIP:
+		reveal(0)
 	if step == Step.SHIP:
 		_go_home()
 	elif step < Step.SHIP:

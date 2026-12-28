@@ -119,6 +119,8 @@ func take_damage(amount: float, from: Vector3) -> void:
 			amount *= 1.6
 		elif angle > 0.9:
 			amount *= 1.25
+	if team == Team.PLAYER:
+		amount *= Game.level().hurt
 	last_damage = amount
 	health = maxf(health - amount, 0.0)
 	damaged.emit(from)

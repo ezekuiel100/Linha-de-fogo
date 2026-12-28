@@ -36,6 +36,8 @@ var briefing_seen := false
 var primary := 0
 ## Peças montadas em cada arma: ver gun_mods.gd.
 var mods := {}
+## Dificuldade, como posição em Career.LEVELS.
+var difficulty := 1
 ## Ligado pelos testes automáticos: não prende o mouse nem mostra o menu inicial.
 var testing := false
 
@@ -81,6 +83,11 @@ func _ready() -> void:
 			captions = bool(cfg.get_value("audio", "legendas", true))
 			primary = int(cfg.get_value("equipamento", "arma", 0))
 			mods = cfg.get_value("equipamento", "pecas", {})
+			difficulty = clampi(int(cfg.get_value("jogo", "dificuldade", 1)), 0, Career.LEVELS.size() - 1)
+	# Os robôs medem cada dificuldade com --nivel=0 a 3.
+	for arg in OS.get_cmdline_user_args():
+		if testing and arg.begins_with("--nivel="):
+			difficulty = clampi(int(arg.trim_prefix("--nivel=")), 0, Career.LEVELS.size() - 1)
 
 
 func _input(event: InputEvent) -> void:
@@ -111,6 +118,17 @@ func set_primary(index: int) -> void:
 		save_config()
 
 
+func set_difficulty(index: int) -> void:
+	difficulty = index
+	if not testing:
+		save_config()
+
+
+## Regras da dificuldade atual: ver Career.LEVELS.
+func level() -> Dictionary:
+	return Career.LEVELS[difficulty]
+
+
 func at_base() -> bool:
 	return mission == BASE
 
@@ -132,6 +150,7 @@ func save_config() -> void:
 		cfg.set_value("audio", "legendas", captions)
 		cfg.set_value("equipamento", "arma", primary)
 		cfg.set_value("equipamento", "pecas", mods)
+		cfg.set_value("jogo", "dificuldade", difficulty)
 	cfg.save(CONFIG_PATH)
 
 

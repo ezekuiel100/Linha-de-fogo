@@ -1,6 +1,6 @@
 class_name BasePanels
 extends Control
-## Telas da base: bancada de armas, mapa das missões, medalhas e fichas dos veículos.
+## Telas da base: bancada, loja, mapa das missões, carreira e fichas dos veículos.
 ## Cada uma ocupa a tela inteira por cima do jogo parado; Esc ou "Fechar" volta para a base.
 
 signal closed
@@ -19,6 +19,8 @@ const DARK_TEXT := Color(0.1, 0.07, 0.03)
 
 var _column: VBoxContainer
 var _weapon := 0
+## Peça escolhida na bancada que ainda não foi comprada: [encaixe, posição].
+var _wish := []
 
 
 func _init() -> void:
@@ -47,6 +49,12 @@ static func missions() -> BasePanels:
 	return p
 
 
+static func store() -> BasePanels:
+	var p := BasePanels.new()
+	p._fill_store()
+	return p
+
+
 static func records() -> BasePanels:
 	var p := BasePanels.new()
 	p._fill_records()
@@ -70,6 +78,7 @@ func _side_panel(wide: float) -> void:
 	panel.anchor_right = 1.0
 	panel.anchor_bottom = 1.0
 	panel.offset_left = -wide
+	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	panel.add_theme_stylebox_override("panel", _box(BACK, 34))
 	add_child(panel)
 	_column = VBoxContainer.new()
@@ -183,26 +192,31 @@ func _clear(box: Control) -> void:
 
 func _fill_bench() -> void:
 	_clear(_column)
-	_label(_column, "BANCADA", 34, AMBER)
-	_label(_column, "As peças valem no treino e nas missões.", 17, DIM)
-	_choices(_column, Gun.PRIMARIES.map(func(g: Dictionary) -> String: return g.title), _weapon, func(i: int) -> void:
+	var top := HBoxContainer.new()
+	_column.add_child(top)
+	_label(top, "BANCADA", 34, AMBER).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label(top, Career.cash(Progress.cash), 26, GOOD)
+	_label(_column, "As peças valem no treino e nas missões. O $ marca o que falta comprar.", 14, DIM, true)
+	_choices(_column, range(Gun.PRIMARIES.size()).map(func(i: int) -> String:
+		return Gun.PRIMARIES[i].title + ("" if Progress.owns_gun(i) else " $")), _weapon, func(i: int) -> void:
 		_weapon = i
+		_wish = []
 		weapon_changed.emit(i)
 		_fill_bench.call_deferred(), 14)
 	_gap(_column, 2)
-	var mods: Dictionary = Game.mods.get(_weapon, {})
+	var mods: Dictionary = Game.mods.get(_weapon, {}).duplicate()
+	if not _wish.is_empty():
+		mods[_wish[0]] = _wish[1]
 	for slot: String in GunMods.FITS[_weapon]:
 		var data: Dictionary = GunMods.SLOTS[slot]
 		var now := GunMods.chosen(mods, slot)
 		_label(_column, data.title.to_upper(), 15, AMBER)
-		_choices(_column, data.parts.map(func(part: Dictionary) -> String: return part.title), now, func(i: int) -> void:
-			Game.set_mod(_weapon, slot, i)
-			Sfx.play("swap", -4.0)
-			part_changed.emit(_weapon)
-			_fill_bench.call_deferred(), 15)
+		_choices(_column, range(data.parts.size()).map(func(i: int) -> String:
+			return data.parts[i].title + ("" if Progress.owns_part(_weapon, slot, i) else " $")), now, _pick_part.bind(slot), 15)
 		_label(_column, data.parts[now].about, 15, DIM, true)
 	_gap(_column, 0, true)
-	var fitted := Gun.primary(_weapon)
+	var fitted := Gun._stock(_weapon)
+	GunMods.fit(fitted, _weapon, mods)
 	var stock := Gun._stock(_weapon)
 	var before := GunMods.bars(stock)
 	var after := GunMods.bars(fitted)
@@ -215,7 +229,139 @@ func _fill_bench() -> void:
 	fitted.free()
 	stock.free()
 	_gap(_column, 4)
-	_close_button(_column)
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 8)
+	_column.add_child(foot)
+	_bench_offer(foot)
+	_close_button(foot)
+	foot.get_child(-1).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+
+func _pick_part(part: int, slot: String) -> void:
+	if Progress.owns_gun(_weapon) and Progress.owns_part(_weapon, slot, part):
+		_wish = []
+		_fit_part(slot, part)
+	else:
+		# Só mostra como ficaria, até a compra.
+		_wish = [slot, part]
+	_fill_bench.call_deferred()
+
+
+func _fit_part(slot: String, part: int) -> void:
+	Game.set_mod(_weapon, slot, part)
+	Sfx.play("swap", -4.0)
+	part_changed.emit(_weapon)
+
+
+## Botão de compra da arma ou da peça em vista, quando há o que comprar.
+func _bench_offer(foot: Control) -> void:
+	var id := Career.gun_id(_weapon)
+	var title: String = Gun.PRIMARIES[_weapon].title
+	var price: int = Career.GUNS[_weapon].price
+	var min_rank: int = Career.GUNS[_weapon].rank
+	if Progress.owns_gun(_weapon):
+		if _wish.is_empty():
+			return
+		id = Career.part_id(_weapon, _wish[0], _wish[1])
+		title = GunMods.SLOTS[_wish[0]].parts[_wish[1]].title
+		price = Career.PARTS[_wish[0]][_wish[1]]
+		min_rank = 0
+	var b := _offer(foot, title, id, price, min_rank, func() -> void:
+		# A peça comprada já sai montada; a arma, sem as peças que faltam.
+		if Progress.owns_gun(_weapon) and not _wish.is_empty() and Progress.owns_part(_weapon, _wish[0], _wish[1]):
+			_fit_part(_wish[0], _wish[1])
+			_wish = []
+		else:
+			part_changed.emit(_weapon)
+		_fill_bench.call_deferred())
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+
+## Botão "Comprar", que fica apagado e diz o motivo quando não dá.
+func _offer(parent: Control, title: String, id: String, price: int, min_rank: int, bought: Callable) -> Button:
+	var block := Progress.buy_block(price, min_rank)
+	var b := _button(parent, block if block != "" else "Comprar%s  ·  %s" % [" " + title if title != "" else "", Career.cash(price)],
+		func() -> void:
+			if Progress.buy(id, price, min_rank):
+				Sfx.play("done", -6.0, 0.0)
+				bought.call(), block == "")
+	b.disabled = block != ""
+	b.add_theme_font_size_override("font_size", 17)
+	b.add_theme_stylebox_override("disabled", _box(Color(1, 1, 1, 0.05), 6, 3))
+	b.add_theme_color_override("font_disabled_color", DIM)
+	return b
+
+
+# --- Loja --------------------------------------------------------------------
+
+func _fill_store() -> void:
+	_clear(self)
+	var back := PanelContainer.new()
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	back.add_theme_stylebox_override("panel", _box(BACK, 40))
+	add_child(back)
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 14)
+	back.add_child(page)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 30)
+	page.add_child(top)
+	_label(top, "EQUIPAMENTOS", 34, AMBER).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label(top, Progress.rank_title(), 24)
+	_label(top, Career.cash(Progress.cash), 30, GOOD)
+	var row := HBoxContainer.new()
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 40)
+	page.add_child(row)
+	var guns := _store_column(row, "ARMAS PRINCIPAIS")
+	for i in Gun.PRIMARIES.size():
+		var info := Gun.PRIMARIES[i]
+		var cell := _store_item(guns, info.title, info.about)
+		if Progress.owns_gun(i):
+			_label(cell, "Sua", 18, GOOD)
+		else:
+			_offer(cell, "", Career.gun_id(i), Career.GUNS[i].price, Career.GUNS[i].rank, _fill_store.call_deferred)
+	var gear := _store_column(row, "EQUIPAMENTO PERMANENTE")
+	for item in Career.GEAR:
+		var cell := _store_item(gear, item.title, item.about)
+		if Progress.has_gear(item.id):
+			_label(cell, "Em uso", 18, GOOD)
+		else:
+			_offer(cell, "", item.id, item.price, item.rank, _fill_store.call_deferred)
+	_label(page, "O dinheiro vem das missões, dos dossiês, das medalhas e das promoções. As peças de cada arma ficam na bancada do arsenal.", 17, DIM, true)
+	_close_button(page)
+
+
+func _store_column(row: Control, title: String) -> VBoxContainer:
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.custom_minimum_size.x = 700
+	column.add_theme_constant_override("separation", 9)
+	row.add_child(column)
+	_label(column, title, 18, AMBER)
+	return column
+
+
+## Cartão com nome e descrição; devolve a linha, para pôr o preço à direita.
+func _store_item(column: Control, title: String, about: String) -> Control:
+	var card := PanelContainer.new()
+	card.custom_minimum_size.y = 92
+	card.add_theme_stylebox_override("panel", _box(Color(1, 1, 1, 0.06), 12, 4))
+	column.add_child(card)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 18)
+	card.add_child(row)
+	var text := VBoxContainer.new()
+	text.alignment = BoxContainer.ALIGNMENT_CENTER
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(text)
+	_label(text, title, 22)
+	_label(text, about, 16, DIM, true)
+	var side := VBoxContainer.new()
+	side.alignment = BoxContainer.ALIGNMENT_CENTER
+	side.custom_minimum_size.x = 225
+	row.add_child(side)
+	return side
 
 
 # --- Ficha do veículo --------------------------------------------------------
@@ -286,7 +432,7 @@ func _fill_order(i: int) -> void:
 	_label(_column, m.feature, 18, DIM)
 	_label(_column, m.text, 19, INK, true)
 	_gap(_column, 4)
-	_label(_column, "MELHOR TEMPO", 15, AMBER)
+	_label(_column, "MELHOR RESULTADO", 15, AMBER)
 	var only_night: bool = m.get("night_only", false)
 	for night: bool in ([true] if only_night else [false, true]):
 		var line := HBoxContainer.new()
@@ -294,7 +440,19 @@ func _fill_order(i: int) -> void:
 		var title := _label(line, "Noite" if night else "Dia", 18, NIGHT if night else INK)
 		title.custom_minimum_size.x = 90
 		var best := Progress.best_time(i, night)
-		_label(line, "%d:%02d" % [int(best) / 60, int(best) % 60] if best > 0.0 else "ainda não cumprida", 18, GOOD if best > 0.0 else DIM)
+		var result := _label(line, Career.clock(best) if best > 0.0 else "ainda não cumprida", 18, GOOD if best > 0.0 else DIM)
+		if best <= 0.0:
+			continue
+		result.custom_minimum_size.x = 80
+		line.add_child(StarRow.new(Progress.best_stars(i, night)))
+		if Progress.best_level(i, night) >= 0:
+			_label(line, "   " + Career.LEVELS[Progress.best_level(i, night)].title, 17, DIM)
+	var rules := Secrets.ALL[i]
+	_label(_column, "PARA AS TRÊS ESTRELAS", 15, AMBER)
+	var stars := Secrets.star_texts(i)
+	_label(_column, "%s\n%s" % [stars[1], stars[2]], 17, INK, true)
+	var found := range(rules.secrets.size()).filter(func(k: int) -> bool: return Progress.has_secret(i, k)).size()
+	_label(_column, "Segredos: %d de %d     Dossiês: %d de %d" % [found, rules.secrets.size(), Progress.dossiers_in(i), rules.dossiers.size()], 17, DIM)
 	if m.has("loadout"):
 		_label(_column, "ARMA PRINCIPAL", 15, AMBER)
 		_label(_column, "%s. Troque no arsenal ou nas instruções." % Gun.PRIMARIES[Game.primary].title, 18, INK, true)
@@ -305,34 +463,55 @@ func _fill_order(i: int) -> void:
 	_close_button(_column)
 
 
-# --- Medalhas e estatísticas -------------------------------------------------
+# --- Carreira, medalhas e arquivo --------------------------------------------
 
-func _fill_records() -> void:
+const TABS := ["Carreira", "Medalhas", "Segredos e dossiês"]
+
+
+func _fill_records(tab := 0) -> void:
+	_clear(self)
 	var back := PanelContainer.new()
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	back.add_theme_stylebox_override("panel", _box(BACK, 40))
 	add_child(back)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 40)
-	back.add_child(row)
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 14)
+	back.add_child(page)
+	_choices(page, TABS, tab, func(i: int) -> void: _fill_records.call_deferred(i), 20)
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 50)
+	page.add_child(body)
+	match tab:
+		0:
+			_fill_career(body)
+		1:
+			_fill_medals(body)
+		2:
+			_fill_archive(body)
+	_close_button(page)
+
+
+func _fill_career(body: Control) -> void:
 	var left := VBoxContainer.new()
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.add_theme_constant_override("separation", 16)
-	row.add_child(left)
-	_label(left, "MEDALHAS  ·  %d de %d" % [Progress.medals_won(), Progress.MEDALS.size()], 34, AMBER)
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 14)
-	left.add_child(grid)
-	for medal in Progress.MEDALS:
-		grid.add_child(_medal(medal))
+	left.add_theme_constant_override("separation", 5)
+	body.add_child(left)
+	var at := Progress.rank()
+	_label(left, Career.RANKS[at].title.to_upper(), 34, AMBER)
+	_label(left, "%s XP     %s     %d de %d estrelas" % [Career.number(Progress.xp), Career.cash(Progress.cash),
+		Progress.star_count(), Secrets.star_total()], 20)
+	_gap(left, 6)
+	for i in range(Career.RANKS.size() - 1, -1, -1):
+		var share := 1.0 if i < at else (Career.rank_share(Progress.xp) if i == at else 0.0)
+		_bar(left, Career.RANKS[i].title, Career.number(Career.RANKS[i].xp), share, AMBER if i == at else (GOOD if i < at else DIM))
+	_gap(left, 4)
+	_label(left, "A barra da patente atual mostra o caminho até a próxima. Repetir uma missão sempre rende, e as dificuldades altas rendem mais.", 16, DIM, true)
 
 	_column = VBoxContainer.new()
-	_column.custom_minimum_size.x = 400
+	_column.custom_minimum_size.x = 480
 	_column.add_theme_constant_override("separation", 9)
-	row.add_child(_column)
+	body.add_child(_column)
 	_label(_column, "ESTATÍSTICAS", 34, AMBER)
 	var s := Progress.stats
 	var minutes := int(s.time) / 60
@@ -353,8 +532,45 @@ func _fill_records() -> void:
 		rule.color = Color(1, 1, 1, 0.08)
 		rule.custom_minimum_size.y = 1
 		_column.add_child(rule)
-	_gap(_column, 0, true)
-	_close_button(_column)
+
+
+func _fill_medals(body: Control) -> void:
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation", 12)
+	body.add_child(left)
+	_label(left, "%d de %d medalhas  ·  cada uma rende %s" % [Progress.medals_won(), Progress.MEDALS.size(), Career.cash(Career.MEDAL_CASH)], 20, AMBER)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 10)
+	left.add_child(grid)
+	for medal in Progress.MEDALS:
+		grid.add_child(_medal(medal))
+
+
+## Uma coluna por missão: segredos em cima, dossiês embaixo. O que falta mostra só a pista.
+func _fill_archive(body: Control) -> void:
+	body.add_theme_constant_override("separation", 22)
+	for m in MissionList.ALL.size():
+		var column := VBoxContainer.new()
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		column.custom_minimum_size.x = 270
+		column.add_theme_constant_override("separation", 5)
+		body.add_child(column)
+		_label(column, MissionList.ALL[m].title, 21, AMBER)
+		for i: int in Secrets.ALL[m].secrets.size():
+			var item: Dictionary = Secrets.ALL[m].secrets[i]
+			var done := Progress.has_secret(m, i)
+			_label(column, "Segredo: " + (item.title if done else "???"), 17, GOOD if done else INK)
+			_label(column, item.text if done else item.clue, 15, DIM, true)
+		_gap(column, 8)
+		for i: int in Secrets.ALL[m].dossiers.size():
+			var item: Dictionary = Secrets.ALL[m].dossiers[i]
+			var found := Progress.has_dossier(m, i)
+			_label(column, "Dossiê: " + (item.title if found else "???"), 17, GOOD if found else INK, true)
+			_label(column, item.text if found else "Pista: " + item.clue, 15, DIM, true)
 
 
 func _medal(medal: Dictionary) -> Control:
@@ -367,7 +583,7 @@ func _medal(medal: Dictionary) -> Control:
 	row.add_theme_constant_override("separation", 14)
 	cell.add_child(row)
 	var icon := Control.new()
-	icon.custom_minimum_size = Vector2(50, 96)
+	icon.custom_minimum_size = Vector2(50, 94)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon.draw.connect(func() -> void:
 		var ribbon: Color = medal.ribbon if won else Color("37434a")

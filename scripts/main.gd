@@ -16,6 +16,12 @@ var _kills := 0
 var _headshots := 0
 var _wrecks := 0
 var _time := 0.0
+## Menor parte da vida a que o jogador ou o veículo dele chegou.
+var _lowest := 1.0
+## Pastas ainda no mapa e o que se usa para recolher cada uma.
+var _dossiers: Array[Dossier] = []
+## Oficiais que já conseguiram reforços.
+var _callers := {}
 
 
 func _ready() -> void:
@@ -54,6 +60,7 @@ func _ready() -> void:
 	hud.primary_chosen.connect(_equip)
 	hud.loadout_pressed.connect(_to_briefing)
 	hud.base_pressed.connect(_to_base)
+	hud.status = progress_lines
 	hud.map_pressed.connect(func() -> void: (mission as BaseMission).open_map())
 	player.died.connect(_finish.bind(false))
 	player.weapon.hit_enemy.connect(func(_killed: bool, head: bool) -> void:
@@ -86,6 +93,8 @@ func _ready() -> void:
 		level.add_child(squad)
 		mission.objective_done.connect(squad.celebrate)
 	level.add_child(mission)
+	if not Game.at_base():
+		_place_dossiers()
 	ready_to_play = true
 
 	if Game.briefing_seen or Game.testing:
@@ -105,9 +114,12 @@ func add_enemy(e: Enemy) -> void:
 	e.player = player
 	e.sight_factor = world.weather.get("sight", 1.0)
 	e.died.connect(_on_enemy_died)
+	e.alarm_raised.connect(func(_e: Enemy) -> void: mission.alarmed = true)
 	e.call_started.connect(func(_e: Enemy) -> void:
 		hud.banner("Um oficial está chamando reforços: impeça!"))
 	e.call_finished.connect(func(officer: Enemy) -> void:
+		_callers[officer] = true
+		mission.alarmed = true
 		if not finished and mission.send_backup(officer):
 			hud.banner("O oficial conseguiu: reforços a caminho"))
 	_level.add_child(e)
@@ -118,6 +130,9 @@ func add_enemy(e: Enemy) -> void:
 func add_armor(a: Armor, brain: ArmorAI = null) -> void:
 	_level.add_child(a)
 	if a is Vehicle and a.team == Armor.Team.PLAYER:
+		if Progress.has_gear("blindagem"):
+			a.max_health *= 1.2
+			a.health = a.max_health
 		a.entry = Interactable.new(a.center(), 4.6, a.entry_action)
 		a.entry.needs_sight = false
 		a.entry.used.connect(player.enter.bind(a))
@@ -134,6 +149,70 @@ func add_armor(a: Armor, brain: ArmorAI = null) -> void:
 func _process(delta: float) -> void:
 	if not get_tree().paused and not finished:
 		_time += delta
+		_watch_health()
+		_watch_dossiers()
+
+
+func _watch_health() -> void:
+	var share := player.health / Player.MAX_HEALTH
+	if player.vehicle:
+		share = minf(share, player.vehicle.health / player.vehicle.max_health)
+	_lowest = minf(_lowest, share)
+
+
+# --- Estrelas, segredos e dossiês --------------------------------------------
+
+func kills() -> int:
+	return _kills
+
+
+## Quais das três estrelas valem agora, na ordem de Secrets.star_texts().
+func star_checks(won: bool) -> Array[bool]:
+	var rules := Secrets.ALL[Game.mission]
+	var feat := true
+	if rules.has("low"):
+		feat = _lowest >= rules.low
+	elif rules.has("ward"):
+		feat = hud.ward != null and hud.ward.health >= hud.ward.max_health * rules.ward
+	elif rules.has("quiet"):
+		feat = not mission.alarmed
+	return [won, won and _time <= rules.par, won and feat]
+
+
+## Andamento da partida para o menu de pausa.
+func progress_lines() -> String:
+	var m := Game.mission
+	return "Tempo: %s     Segredos: %d de %d     Dossiês: %d de %d" % [Career.clock(_time),
+		mission.secrets.size(), Secrets.ALL[m].secrets.size(), Progress.dossiers_in(m), Secrets.ALL[m].dossiers.size()]
+
+
+func _place_dossiers() -> void:
+	var list: Array = Secrets.ALL[Game.mission].dossiers
+	for i in list.size():
+		if Progress.has_dossier(Game.mission, i):
+			continue
+		var d := Dossier.new()
+		d.index = i
+		var at: Vector3 = list[i].at
+		d.position = world.ground(at.x, at.z, at.y)
+		_level.add_child(d)
+		_dossiers.append(d)
+		var pick := Interactable.new(d.position + Vector3(0, 0.4, 0), 1.9, "pegar o dossiê")
+		pick.used.connect(func() -> void:
+			pick.enabled = false
+			_dossiers.erase(d)
+			d.queue_free()
+			Sfx.play("done", -4.0, 0.0)
+			hud.banner(Progress.find_dossier(Game.mission, i)))
+		player.interactables.append(pick)
+
+
+## A pé e por perto, o marcador da pasta aparece.
+func _watch_dossiers() -> void:
+	hud.finds.clear()
+	for d in _dossiers:
+		if player.vehicle == null and d.global_position.distance_to(player.global_position) < Dossier.REVEAL:
+			hud.finds.append(d.global_position + Vector3(0, 1.0, 0))
 
 
 func _input(event: InputEvent) -> void:
@@ -230,11 +309,16 @@ func _restart() -> void:
 func _on_enemy_died(enemy: Enemy) -> void:
 	enemies.erase(enemy)
 	_kills += 1
+	mission.enemy_down(enemy, _callers.has(enemy))
 
 
 func _finish(won: bool) -> void:
 	if finished:
 		return
+	# O resultado vale por este instante, e não pelo que acontecer até a tela aparecer.
+	if won:
+		mission.last_secrets()
+	var checks := star_checks(won)
 	finished = true
 	if squad:
 		squad.stand_down()
@@ -243,12 +327,14 @@ func _finish(won: bool) -> void:
 	Game.capture_mouse(false)
 	get_tree().paused = true
 	var info := MissionList.ALL[Game.mission]
-	var stats := "Tempo: %d:%02d" % [int(_time) / 60, int(_time) % 60]
+	var stats := "Tempo: " + Career.clock(_time)
 	if info.has("wrecks"):
 		stats += "     %s: %d" % [info.wrecks, _wrecks]
 	else:
 		stats += "     Abatidos: %d" % _kills
 		stats += "     Veículos e canhões: %d" % _wrecks if _wrecks > 0 else "     Tiros na cabeça: %d" % _headshots
-	var medals := Progress.record_mission(Game.mission, Game.night, won, _time, {"kills": _kills, "headshots": _headshots,
-		"wrecks": _wrecks, "shots": player.weapon.shots, "hits": player.weapon.hits})
-	hud.show_result(won, mission.victory_text() if won else info.lost, stats, medals)
+	var report := Progress.record_mission(Game.mission, Game.night, won, _time, {"kills": _kills, "headshots": _headshots,
+		"wrecks": _wrecks, "shots": player.weapon.shots, "hits": player.weapon.hits},
+		{"level": Game.difficulty, "stars": checks.count(true), "secrets": mission.secrets})
+	report.checks = checks
+	hud.show_result(won, mission.victory_text() if won else info.lost, stats, report)

@@ -12,7 +12,9 @@ const THROW_TIME := 0.55
 ## Momento do arremesso em que a granada sai da mão.
 const THROW_RELEASE := 0.2
 const THROW_SPEED := 15.0
+## Sem o cinto de granadas.
 const MAX_GRENADES := 3
+const BELT_GRENADES := 5
 const ROCKET_SPEED := 60.0
 const ROCKET_RADIUS := 6.0
 const ROCKET_SPLASH := 165.0
@@ -20,7 +22,8 @@ const ROCKET_SPLASH := 165.0
 var player: Player
 var guns: Array[Gun] = []
 var gun: Gun
-var grenades := MAX_GRENADES
+var max_grenades := BELT_GRENADES if Progress.has_gear("cinto") else MAX_GRENADES
+var grenades := max_grenades
 var aim_amount := 0.0
 var spread := 0.01
 var reloading := false
@@ -103,7 +106,7 @@ func stow() -> void:
 	_cancel_reload()
 	_lower_from = -1.0
 	if not _thrown:
-		grenades = mini(MAX_GRENADES, grenades + 1)
+		grenades = mini(max_grenades, grenades + 1)
 	_thrown = true
 	_throw_t = 0.0
 	_swap_t = 0.0
@@ -143,7 +146,7 @@ func hands_free() -> bool:
 
 
 func is_full() -> bool:
-	return grenades == MAX_GRENADES and guns.all(func(g: Gun) -> bool: return g.is_full())
+	return grenades == max_grenades and guns.all(func(g: Gun) -> bool: return g.is_full())
 
 
 func refill() -> void:
@@ -151,7 +154,7 @@ func refill() -> void:
 		g.reserve = g.max_reserve
 		if not (g == gun and reloading):
 			g.ammo = g.mag_size
-	grenades = MAX_GRENADES
+	grenades = max_grenades
 	Sfx.play("reload", -4.0)
 
 

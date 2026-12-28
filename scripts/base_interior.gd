@@ -14,6 +14,8 @@ const HANGAR := Rect2(-14.5, 34, 29, 66)
 const ARSENAL := Rect2(-14.5, 8, 12.5, 13.5)
 const OPS := Rect2(-14.5, 21.5, 12.5, 12.5)
 const QUARTERS := Rect2(2, 21.5, 12.5, 12.5)
+## Estantes de munição do arsenal, onde se compra equipamento.
+const SHELVES := Vector3(-4.2, FLOOR, 8.6)
 const RANGE := Rect2(-12, -64, 24, 72)
 const BLOCK := Rect2(-14.5, 8, 29, 26)
 ## Linha de tiro: daqui para a proa ficam os alvos.
@@ -285,6 +287,7 @@ func _build_arsenal() -> void:
 	for x: float in [-5.9, -2.5]:
 		Kit.box(self, Vector3(0.06, 2.3, 0.7), Vector3(x, FLOOR + 1.15, 8.6), STEEL)
 	_sign("CAMPO DE TREINAMENTO", Vector3(-8, FLOOR + 2.75, 8.2), 0.0, 0.32)
+	_sign("EQUIPAMENTOS", Vector3(SHELVES.x, FLOOR + 2.75, 8.2), 0.0, 0.32)
 	_crew(Vector3(-12.2, FLOOR, 16.6), PI / 2.0, Crew.KHAKI, Crew.Pose.STAND)
 
 
@@ -378,7 +381,8 @@ func _build_quarters() -> void:
 	_sign("MEDALHAS", cabinet + Vector3(0, 1.2, 0.05), 0.0, 0.32)
 	for i in Progress.MEDALS.size():
 		var medal := Node3D.new()
-		medal.position = cabinet + Vector3(-2.6 + (i % 6) * 1.04, 0.42 - (i / 6) * 0.8, 0.12)
+		medal.position = cabinet + Vector3(-2.6 + (i % 6) * 1.04, 0.5 - (i / 6) * 0.54, 0.12)
+		medal.scale = Vector3.ONE * 0.85
 		add_child(medal)
 		_medals.append(medal)
 	World.Night.light(self, cabinet + Vector3(0, 0.6, 1.6), Color(1.0, 0.9, 0.7), 4.5, 1.2)
@@ -414,8 +418,8 @@ func refresh_records() -> void:
 		var color := Color("57d98b") if done else AMBER
 		_pins[i].material_override = Kit.mat(color, 2.0)
 	var s := Progress.stats
-	_stats.text = "REGISTRO DE SERVIÇO\n\nMissões cumpridas   %d\nInimigos abatidos   %d\nVeículos destruídos   %d\nPrecisão   %d%%\nMedalhas   %d de %d" % [
-		s.won, s.kills, s.wrecks, roundi(Progress.accuracy() * 100.0), Progress.medals_won(), Progress.MEDALS.size()]
+	_stats.text = "REGISTRO DE SERVIÇO\n%s\nMissões cumpridas   %d\nInimigos abatidos   %d\nVeículos destruídos   %d\nPrecisão   %d%%\nMedalhas   %d de %d" % [
+		Progress.rank_title(), s.won, s.kills, s.wrecks, roundi(Progress.accuracy() * 100.0), Progress.medals_won(), Progress.MEDALS.size()]
 
 
 # --- Campo de treinamento ----------------------------------------------------

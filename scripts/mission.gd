@@ -14,6 +14,11 @@ signal failed
 ## Partida (main.gd), definida antes de entrar na cena.
 var main: Node
 
+## Objetivos secretos cumpridos nesta partida; só contam para a carreira com a vitória.
+var secrets: Array[int] = []
+## Ligado quando algum inimigo consegue gritar ou pedir reforços.
+var alarmed := false
+
 var _player: Player
 var _hud: Hud
 ## Quem vem quando um oficial chama.
@@ -28,6 +33,27 @@ func _ready() -> void:
 
 ## Prepara os objetivos; o mapa e os personagens já existem.
 func _begin() -> void:
+	pass
+
+
+## Cumpre o objetivo secreto `index` da lista em secrets.gd. Repetir não faz nada.
+func reveal(index: int) -> void:
+	if index in secrets or main.finished:
+		return
+	secrets.append(index)
+	Sfx.play("done", -4.0, 0.0, 1.25)
+	# Espera o aviso do próprio objetivo passar.
+	_after(1.6, func() -> void:
+		_hud.banner("Objetivo secreto: %s" % Secrets.ALL[Game.mission].secrets[index].title))
+
+
+## Segredos que só se decidem no fim, chamados na vitória.
+func last_secrets() -> void:
+	pass
+
+
+## Inimigo comum morto. `called` diz se ele já tinha conseguido reforços.
+func enemy_down(_enemy: Enemy, _called: bool) -> void:
 	pass
 
 

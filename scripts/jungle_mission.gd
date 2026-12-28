@@ -22,6 +22,8 @@ var interceptor: Chopper
 var boat: PatrolVehicle
 
 var _world: JungleWorld
+## Antiaéreos e lançadores ainda de pé.
+var _threats := 0
 var _waves := 0
 var _was_landed := false
 ## Há quanto tempo o helicóptero espera no chão.
@@ -68,6 +70,7 @@ func _build_defences(i: int) -> void:
 		gunner.lead = 0.65
 		gunner.tolerance = 0.07
 		gunner.error_rate = 0.04
+		_count_threat(f)
 		main.add_armor(f, gunner)
 	for o: Vector2 in site.sams:
 		var s := Sam.new()
@@ -75,7 +78,16 @@ func _build_defences(i: int) -> void:
 		s.rotation.y = PI
 		var operator := SamAI.new()
 		operator.radar = r
+		_count_threat(s)
 		main.add_armor(s, operator)
+
+
+func _count_threat(a: Armor) -> void:
+	_threats += 1
+	a.destroyed.connect(func(_a: Armor) -> void:
+		_threats -= 1
+		if _threats == 0:
+			reveal(0))
 
 
 func _spawn_chopper() -> void:
@@ -198,7 +210,10 @@ func _send_interceptor() -> void:
 	interceptor.position = _world.ground(INTERCEPTOR.x, INTERCEPTOR.y, 40.0)
 	interceptor.rotation.y = PI
 	interceptor.landed = false
-	interceptor.destroyed.connect(func(_a: Armor) -> void: _hud.banner("Helicóptero inimigo abatido!"))
+	interceptor.destroyed.connect(func(_a: Armor) -> void:
+		_hud.banner("Helicóptero inimigo abatido!")
+		if step == Step.RETURN:
+			reveal(1))
 	main.add_armor(interceptor, ChopperAI.new())
 
 

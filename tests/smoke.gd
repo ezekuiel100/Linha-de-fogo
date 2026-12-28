@@ -15,8 +15,14 @@ func _ready() -> void:
 		if arg.begins_with("--part="):
 			part = arg.trim_prefix("--part=")
 	Game.night = "--night" in OS.get_cmdline_user_args()
+	# Os testes de armas contam com o arsenal inteiro; o da carreira começa do zero.
+	for i in Gun.PRIMARIES.size():
+		Progress.owned.append(Career.gun_id(i))
+		for slot: String in GunMods.FITS[i]:
+			for k in range(1, Career.PARTS[slot].size()):
+				Progress.owned.append(Career.part_id(i, slot, k))
 	var parts := {
-		"weather": _weather, "shadow": _shadow, "squad": _squad,
+		"career": _career, "secrets": _secrets, "dossiers": _dossiers, "career_views": _career_views, "weather": _weather, "shadow": _shadow, "squad": _squad,
 		"movement": _movement, "views": _views, "shooting": _shooting,
 		"pistol": _pistol, "arsenal": _arsenal, "hands": _hands, "grenade": _grenade, "mission": _mission,
 		"stealth": _stealth_and_patrol, "combat": _combat_and_defeat, "kinds": _kinds, "kinds_views": _kinds_views, "voices": _voices,
@@ -26,7 +32,7 @@ func _ready() -> void:
 		"base": _base, "base_views": _base_views}
 	var missions := {"patrol": 1, "boat": 2, "tank": 1, "plains": 1, "chopper": 2, "missile": 2, "jungle": 2, "jungle_views": 2,
 		"jet": 3, "jet_safety": 3, "dogfight": 3, "sea": 3, "sea_views": 3, "shadow": 4,
-		"base": Game.BASE, "base_views": Game.BASE}
+		"base": Game.BASE, "base_views": Game.BASE, "career_views": Game.BASE}
 	check("parte existe", part == "" or parts.has(part), part)
 	for key: String in parts:
 		if part == "" or part == key:
@@ -2598,6 +2604,8 @@ func _base() -> void:
 			await get_tree().process_frame
 			var tall: float = bench._column.get_combined_minimum_size().y + 68.0
 			check("bancada cabe na tela: arma %d, peças %d" % [i, part], tall <= 900.0, str(tall))
+			var area: Rect2 = bench._column.get_global_rect()
+			check("bancada não passa da borda: arma %d, peças %d" % [i, part], area.end.x <= bench.size.x - 33.0 and area.size.x <= 520.0, str(area))
 			bench.queue_free()
 	Game.mods = {0: {"carregador": 1, "cano": 1}}
 	main._equip(0)
@@ -2861,3 +2869,469 @@ func _base_views() -> void:
 	await get_tree().create_timer(0.3, true).timeout
 	await shot("base_inicio")
 	Game.mods = {}
+
+
+# --- Carreira ----------------------------------------------------------------
+
+func fresh_career() -> void:
+	Progress.stats = Progress.EMPTY.duplicate()
+	for d: Dictionary in [Progress.clears, Progress.stars, Progress.levels]:
+		d.clear()
+	for list: Array[String] in [Progress.owned, Progress.secrets, Progress.dossiers]:
+		list.clear()
+	Progress.xp = 0
+	Progress.cash = 0
+
+
+## Altura do menu aberto; a tela tem 900.
+func menu_height() -> float:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	return main.hud._box.get_combined_minimum_size().y
+
+
+func _career() -> void:
+	freeze(true)
+	fresh_career()
+	check("patentes em ordem", range(1, Career.RANKS.size()).all(func(i: int) -> bool: return Career.RANKS[i].xp > Career.RANKS[i - 1].xp)
+		and Career.rank_at(0) == 0 and Career.rank_at(599) == 0 and Career.rank_at(600) == 1 and Career.rank_at(999999) == 13)
+	check("um preço por arma e por peça", Career.GUNS.size() == Gun.PRIMARIES.size() and GunMods.SLOTS.keys().all(
+		func(slot: String) -> bool: return Career.PARTS[slot].size() == GunMods.SLOTS[slot].parts.size()))
+	check("números com ponto", Career.cash(1234567) == "$ 1.234.567" and Career.number(999) == "999")
+	check("um conjunto de segredos por missão", Secrets.ALL.size() == MissionList.ALL.size() and Secrets.star_total() == 27)
+
+	# Compras
+	check("começa só com o fuzil", Progress.owns_gun(0) and not Progress.owns_gun(1) and not Progress.owns_part(0, "cano", 1))
+	check("sem dinheiro não compra", not Progress.buy("arma_1", 800) and "Faltam $ 800" == Progress.buy_block(800))
+	Progress.cash = 5000
+	check("a patente também conta", not Progress.buy("arma_4", 3500, 3) and "3º Sargento" in Progress.buy_block(3500, 3))
+	check("compra uma vez só", Progress.buy("arma_1", 800) and not Progress.buy("arma_1", 800) and Progress.cash == 4200)
+
+	# Efeito dos equipamentos e da dificuldade
+	var base_delay := player.regen_delay()
+	for level in Career.LEVELS.size():
+		Game.difficulty = level
+		player.health = 100.0
+		player.take_damage(20.0, Vector3.ZERO, true)
+		check("dano em " + Career.LEVELS[level].title, is_equal_approx(player.health, 100.0 - 20.0 * Career.LEVELS[level].hurt), str(player.health))
+	Game.difficulty = 1
+	Progress.owned.append_array(["cinto", "mochila", "socorros", "colete", "blindagem"])
+	player.health = 100.0
+	player.take_damage(20.0, Vector3.ZERO, true)
+	check("colete", is_equal_approx(player.health, 84.0), str(player.health))
+	check("primeiros socorros", is_equal_approx(player.regen_delay(), base_delay * 0.6))
+	var gun := Gun.primary(0)
+	check("mochila", gun.max_reserve == 225 and gun.reserve == 180, str(gun.max_reserve))
+	gun.free()
+	var tank := Tank.new()
+	tank.team = Armor.Team.PLAYER
+	tank.max_health = 1000.0
+	tank.world = main.world
+	tank.position = main.world.ground(0, 40, 0.2)
+	main.add_armor(tank)
+	check("blindagem extra", tank.max_health == 1200.0 and tank.health == 1200.0)
+	await _load_main()
+	freeze(true)
+	check("cinto de granadas", player.weapon.max_grenades == 5 and player.weapon.grenades == 5)
+	await shot("carreira_cinco_granadas")
+	fresh_career()
+
+	# Recompensa: a dificuldade multiplica, e a primeira vez vale mais.
+	var numbers := {"kills": 10, "headshots": 2, "wrecks": 1}
+	var first := Progress.record_mission(0, false, true, 200.0, numbers, {"level": 1, "stars": 3, "secrets": [0]})
+	check("primeira vitória", first.pay == Vector2i(400 + 300 + 100 + 10 + 25 + 300 + 150, 300 + 300 + 50 + 10 + 20 + 200 + 200), str(first.pay))
+	check("promoção e medalhas", first.ranks == 1 and Progress.rank_title() == "Soldado" and "Três Estrelas" in first.medals, str(first.medals))
+	check("prêmios somados", Progress.cash == first.pay.y + Career.PROMOTION_CASH + first.medals.size() * Career.MEDAL_CASH, str(Progress.cash))
+	var again := Progress.record_mission(0, false, true, 250.0, numbers, {"level": 1, "stars": 2, "secrets": [0]})
+	check("repetir ainda rende", again.pay == Vector2i(735, 580) and again.medals.is_empty(), str(again.pay))
+	check("melhores marcas não caem", Progress.best_stars(0, false) == 3 and Progress.best_time(0, false) == 200.0 and Progress.secrets == (["0_0"] as Array[String]))
+	var elite := Progress.record_mission(0, false, true, 250.0, numbers, {"level": 3, "stars": 2})
+	check("elite rende o dobro, e a dificuldade nova conta como primeira vez", elite.pay == Vector2i(735 + 300, 580 + 200) * 2 and "Tropa de Elite" in elite.medals, str(elite.pay))
+	var purse := Vector2i(Progress.xp, Progress.cash)
+	var lost := Progress.record_mission(1, false, false, 90.0, numbers, {"level": 1, "stars": 0, "secrets": [0]})
+	check("derrota não paga nem conta segredo", lost.pay == Vector2i.ZERO and purse == Vector2i(Progress.xp, Progress.cash) and not Progress.has_secret(1, 0) and not Progress.cleared(1))
+	check("campanha continua na próxima", Progress.next_mission() == 1)
+
+	# Gravação: ida e volta, cópia de segurança e arquivo antigo.
+	var path := "user://teste_carreira_%d.cfg" % OS.get_process_id()
+	Progress.owned.assign(["arma_1", "colete"])
+	Progress.dossiers.assign(["0_2"])
+	check("grava duas vezes", Progress.save_to(path) and Progress.save_to(path))
+	var kept := [Progress.xp, Progress.cash, Progress.owned.duplicate(), Progress.stars.duplicate(), Progress.levels.duplicate(), Progress.dossiers.duplicate()]
+	fresh_career()
+	check("lê o que gravou", Progress.load_from(path) and kept == [Progress.xp, Progress.cash, Progress.owned, Progress.stars, Progress.levels, Progress.dossiers], str(kept))
+	var broken := FileAccess.open(path, FileAccess.WRITE)
+	broken.store_string("[numeros\nwon=")
+	broken.close()
+	fresh_career()
+	check("arquivo estragado é recusado", not Progress.load_from(path))
+	check("a cópia recupera a campanha", Progress.load_from(path + Progress.BACKUP) and Progress.xp == kept[0])
+	check("gravar por cima do estragado não perde a cópia", Progress.save_to(path) and Progress.load_from(path + Progress.BACKUP) and Progress.xp == kept[0])
+	var old := ConfigFile.new()
+	old.set_value("numeros", "won", 1)
+	old.set_value("missoes", "0_dia", 312.0)
+	old.save(path)
+	fresh_career()
+	check("arquivo de antes da carreira", Progress.load_from(path) and not Progress._has_career and Progress.best_stars(0, false) == 1 and Progress.xp == 0)
+	Game.primary = 3
+	Game.mods = {0: {"cano": 1, "mira": 0}}
+	Progress._keep_current_kit()
+	check("quem já jogava mantém arma e peças", Progress.owns_gun(3) and Progress.owns_part(0, "cano", 1) and not Progress.owns_part(0, "mira", 1) and not Progress.owns_gun(2))
+	Game.primary = 0
+	Game.mods = {}
+	for file: String in [path, path + Progress.BACKUP]:
+		DirAccess.remove_absolute(file)
+
+	# Menus: tudo cabe na tela e funciona pelos botões.
+	fresh_career()
+	var hud: Hud = main.hud
+	var lines: Array[Dictionary] = []
+	for i in 8:
+		lines.append({"text": "Primeira vez neste período e dificuldade", "pay": Vector2i(9999, 9999)})
+	hud.show_result(true, "Rádio destruído e documentos a salvo.", "Tempo: 5:00", {"lines": lines, "pay": Vector2i(9999, 9999), "ranks": 2,
+		"checks": [true, true, false], "medals": ["Batismo de Fogo", "Raposa do Deserto", "Três Estrelas", "Força Especial", "Segundas Intenções", "Tropa de Elite"]})
+	var full := await menu_height()
+	check("resultado mais cheio cabe", full <= 890.0, str(full))
+	hud.show_title()
+	var tall := await menu_height()
+	check("tela inicial cabe", tall <= 890.0, str(tall))
+	check("oferece a campanha", hud._box.get_child(3).text.contains("COMEÇAR A CAMPANHA"), hud._box.get_child(3).text)
+	for night: bool in [false, true]:
+		for i in MissionList.ALL.size():
+			if not night and MissionList.ALL[i].get("night_only", false):
+				continue
+			Game.night = night
+			hud.show_briefing(i)
+			tall = await menu_height()
+			check("instruções cabem: %d %s" % [i, night], tall <= 890.0, str(tall))
+	Game.night = false
+	hud.show_briefing(0)
+	await get_tree().process_frame
+	var rows := hud._box.find_children("*", "HBoxContainer", false, false)
+	var guns: HBoxContainer = rows.back()
+	var levels: HBoxContainer = rows[-2]
+	check("arma não comprada fica travada", not guns.get_child(0).disabled and guns.get_child(1).disabled and "800" in guns.get_child(1).text)
+	levels.get_child(2).pressed.emit()
+	check("escolhe a dificuldade", Game.difficulty == 2)
+	Game.difficulty = 1
+	Progress.cash = 1000
+	hud._open_store(hud.show_briefing.bind(0))
+	await get_tree().process_frame
+	var buy: Button = hud.panel.find_children("*", "Button", true, false)[0]
+	check("loja oferece a escopeta", buy.text == "Comprar  ·  $ 800" and not buy.disabled, buy.text)
+	buy.pressed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check("loja vende", Progress.owns_gun(1) and Progress.cash == 200)
+	await tap("pause")
+	check("Esc volta às instruções", hud.panel == null and hud._menu.visible)
+	rows = hud._box.find_children("*", "HBoxContainer", false, false)
+	check("arma comprada fica livre", not rows.back().get_child(1).disabled)
+	hud.hide_menu()
+
+	# Bancada: a peça só entra na arma depois de comprada.
+	Progress.cash = 700
+	var bench := BasePanels.bench(0)
+	hud.add_child(bench)
+	bench._pick_part(1, "cano")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check("peça em vista não é montada", Game.mods.get(0, {}).get("cano", 0) == 0 and bench._wish == ["cano", 1])
+	buy = bench._column.get_child(-1).get_child(0)
+	check("bancada oferece a peça", buy.text == "Comprar Silenciador  ·  $ 600", buy.text)
+	buy.pressed.emit()
+	await get_tree().process_frame
+	check("peça comprada já sai montada", Game.mods[0].cano == 1 and Progress.cash == 100 and bench._wish.is_empty())
+	bench.queue_free()
+	Game.mods = {}
+
+	# Vitória de verdade, com as três estrelas.
+	fresh_career()
+	await _load_main()
+	freeze(true)
+	main._watch_health()
+	main._finish(true)
+	await get_tree().create_timer(1.0, true).timeout
+	check("vitória grava as estrelas", Progress.best_stars(0, false) == 3 and Progress.xp > 0 and get_tree().paused)
+	tall = await menu_height()
+	check("resultado cabe", tall <= 890.0, str(tall))
+	hud = main.hud
+	hud._open_store(hud._reopen_menu)
+	await tap("pause")
+	check("Esc volta ao resultado", hud.panel == null and hud._menu.visible)
+	# O pior caso: todas as linhas, promoção e medalhas.
+	Progress.secrets.clear()
+	var report := Progress.record_mission(0, true, true, 100.0, {"kills": 22, "headshots": 5, "wrecks": 2}, {"level": 3, "stars": 3, "secrets": [0, 1]})
+	report.checks = [true, true, false]
+	hud.show_result(true, "Rádio destruído e documentos a salvo.", "Tempo: 4:12", report)
+	tall = await menu_height()
+	check("resultado cheio cabe", tall <= 890.0, str(tall))
+	get_tree().paused = false
+	await _load_main()
+	freeze(true)
+	player.take_damage(60.0, Vector3.ZERO, true)
+	await wait(0.1)
+	main._time = 400.0
+	check("tempo e vida tiram estrelas", main.star_checks(true) == ([true, false, false] as Array[bool]), str(main.star_checks(true)))
+
+
+## Cabe uma pessoa em pé neste ponto do chão.
+func stands(p: Vector3) -> bool:
+	var body := CapsuleShape3D.new()
+	body.radius = 0.35
+	body.height = 1.4
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = body
+	q.transform.origin = p + Vector3(0, 1.15, 0)
+	q.collision_mask = Game.LAYER_WORLD | Game.LAYER_VEHICLE
+	return player.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+## Anda de verdade até o dossiê, saindo de algum ponto livre a 7 m em volta e, nas casas, passando pela porta.
+func reach_on_foot(d: Dossier) -> bool:
+	var goal := d.global_position
+	var doors := {"-61": [Vector2(-58, 77), Vector2(-58, 72)], "47": [Vector2(55.34, 86.16), Vector2(52.12, 82.34)]}
+	var key := str(roundi(goal.x))
+	var routes := []
+	if doors.has(key):
+		routes.append(doors[key])
+	else:
+		for k in 12:
+			var o := Vector2.from_angle(TAU * k / 12.0) * 7.0
+			routes.append([Vector2(goal.x + o.x, goal.z + o.y)])
+	for route: Array in routes:
+		var from: Vector3 = main.world.ground(route[0].x, route[0].y)
+		if not stands(from):
+			continue
+		place(from + Vector3(0, 0.1, 0), goal)
+		await wait(0.1)
+		for k in range(1, route.size()):
+			await walk_to(main.world.ground(route[k].x, route[k].y), 5.0)
+		# Para ao alcance da mão, e não em cima.
+		var t := 0.0
+		press("move_forward")
+		while t < 4.0 and not player.prompt.contains("dossiê"):
+			var to := goal - player.global_position
+			player.yaw = atan2(-to.x, -to.z)
+			await get_tree().physics_frame
+			t += get_physics_process_delta_time()
+		release("move_forward")
+		await wait(0.1)
+		if player.prompt.contains("dossiê"):
+			return true
+	return false
+
+
+## Todos os dossiês dá para alcançar e recolher.
+func _dossiers() -> void:
+	fresh_career()
+	for i in MissionList.ALL.size():
+		Game.mission = i
+		Game.night = MissionList.ALL[i].get("night_only", false)
+		await _load_main()
+		freeze(true)
+		freeze_armor(true)
+		player.health = 100.0
+		var list: Array = Secrets.ALL[i].dossiers
+		check("três dossiês na missão %d" % i, main._dossiers.size() == 3)
+		var spawn := player.global_position
+		var map := player.get_world_3d().navigation_map
+		for d: Dossier in main._dossiers.duplicate():
+			var name_tag: String = list[d.index].title
+			var space := player.get_world_3d().direct_space_state
+			var ball := SphereShape3D.new()
+			ball.radius = 0.15
+			var q := PhysicsShapeQueryParameters3D.new()
+			q.shape = ball
+			q.transform.origin = d.global_position + Vector3(0, 0.45, 0)
+			q.collision_mask = Game.LAYER_WORLD
+			check("%s: não está dentro de nada" % name_tag, space.intersect_shape(q, 1).is_empty())
+			var picked := false
+			for k in 12:
+				var o := Vector2.from_angle(TAU * k / 12.0) * 1.3
+				var p := d.global_position + Vector3(o.x, 0, o.y)
+				if i in [0, 4]:
+					# Nos mapas de infantaria, exige um caminho a pé desde o começo.
+					p = NavigationServer3D.map_get_closest_point(map, p)
+					var way := NavigationServer3D.map_get_path(map, spawn, p, true)
+					if way.is_empty() or way[-1].distance_to(p) > 0.6:
+						continue
+				else:
+					p = main.world.ground(p.x, p.z)
+					if not stands(p):
+						continue
+				place(p + Vector3(0, 0.1, 0), d.global_position + Vector3(0, 0.4, 0))
+				await wait(0.12)
+				if player.prompt.contains("dossiê"):
+					picked = true
+					break
+			if i not in [0, 4]:
+				check("%s: há por onde chegar" % name_tag, await reach_on_foot(d))
+			check("%s: dá para alcançar" % name_tag, picked, str(d.global_position.round()))
+			await shot("dossie_%d_%d" % [i, d.index])
+			check("%s: marcador por perto" % name_tag, main.hud.finds.size() >= 1)
+			var index := d.index
+			var left: int = main._dossiers.size()
+			await tap("interact")
+			check("%s: recolhido" % name_tag, Progress.has_dossier(i, index) and main._dossiers.size() == left - 1)
+	Game.night = false
+	check("arquivo completo", Progress.dossiers.size() == 15 and "Arquivo Completo" in Progress._earned())
+	Game.mission = 0
+	await _load_main()
+	check("dossiê recolhido não volta", main._dossiers.is_empty())
+
+
+## Os objetivos secretos se cumprem pelo caminho certo, e só por ele.
+func _secrets() -> void:
+	fresh_career()
+	# Deserto: documentos em silêncio e oficial antes da chamada; depois, o contrário.
+	freeze(true)
+	main.mission._on_docs_taken()
+	find_kind(Enemy.Kind.OFFICER).take_damage(900.0, player.global_position, true)
+	check("deserto: os dois segredos", 0 in main.mission.secrets and 1 in main.mission.secrets, str(main.mission.secrets))
+	await _load_main()
+	freeze(true)
+	var officer := find_kind(Enemy.Kind.OFFICER)
+	officer.call_finished.emit(officer)
+	officer.take_damage(900.0, player.global_position, true)
+	main.mission._on_docs_taken()
+	check("deserto: depois do alarme não vale", main.mission.secrets.is_empty(), str(main.mission.secrets))
+
+	Game.mission = 1
+	await _load_main()
+	freeze(true)
+	freeze_armor(true)
+	main.mission.tanks[0].take_damage(9999.0, player.global_position)
+	main.mission.bunker.take_damage(9999.0, player.global_position)
+	check("planície: os dois segredos", 0 in main.mission.secrets and 1 in main.mission.secrets, str(main.mission.secrets))
+	await _load_main()
+	freeze(true)
+	freeze_armor(true)
+	player.enter(main.mission.player_tank)
+	main.mission.tanks[0].take_damage(9999.0, player.global_position)
+	for g: AtGun in main.mission.guns.duplicate():
+		g.take_damage(9999.0, player.global_position)
+	main.mission.bunker.take_damage(9999.0, player.global_position)
+	check("planície: de tanque e depois dos canhões não vale", main.mission.secrets.is_empty(), str(main.mission.secrets))
+
+	Game.mission = 2
+	await _load_main()
+	freeze(true)
+	freeze_armor(true)
+	for a: Armor in get_tree().get_nodes_in_group("armor"):
+		if a is Flak or a is Sam:
+			check("selva: ainda falta defesa", main.mission.secrets.is_empty())
+			a.take_damage(9999.0, player.global_position)
+	check("selva: defesas destruídas", main.mission.secrets == ([0] as Array[int]), str(main.mission.secrets))
+	main.mission.step = JungleMission.Step.RETURN
+	main.mission._send_interceptor()
+	main.mission.interceptor.take_damage(9999.0, player.global_position)
+	check("selva: duelo", 1 in main.mission.secrets)
+
+	Game.mission = 3
+	await _load_main()
+	freeze_armor(true)
+	check("mar: porta-aviões inteiro vale estrela", main.star_checks(true) == ([true, true, true] as Array[bool]))
+	main.mission.ship.take_damage(9999.0, player.global_position)
+	main.mission.last_secrets()
+	check("mar: os dois segredos", 0 in main.mission.secrets and 1 in main.mission.secrets)
+	main.mission.carrier.take_damage(1200.0, Vector3.ZERO)
+	check("mar: porta-aviões ferido perde a estrela", main.star_checks(true) == ([true, true, false] as Array[bool]))
+	await _load_main()
+	main.mission.jet.drop_flares()
+	await wait(0.2)
+	main.mission.last_secrets()
+	check("mar: com iscas não vale", main.mission.secrets.is_empty())
+
+	Game.mission = 4
+	Game.night = true
+	await _load_main()
+	freeze(true)
+	place(ShadowMission.FUSE_BOX + Vector3(0, -1.2, 1.4), ShadowMission.FUSE_BOX)
+	await wait(0.2)
+	check("sombra: caixa do alarme", player.prompt.contains("cortar"), player.prompt)
+	await shot("sombra_caixa")
+	await hold("interact", 1.8)
+	var before: int = main.enemies.size()
+	check("sombra: linha cortada", main.mission.line_cut and main.mission.secrets == ([1] as Array[int]))
+	main.enemies[1].alarm_raised.emit(main.enemies[1])
+	check("sombra: alarme sem reforços custa só a estrela", main.enemies.size() == before and main.mission.alarm and not main.star_checks(true)[2])
+	main.mission.last_secrets()
+	check("sombra: fantasma", 0 in main.mission.secrets)
+	Game.night = false
+
+
+## Só com vídeo: fotografa as telas da carreira, vazias e com progresso.
+func _career_views() -> void:
+	var hud: Hud = main.hud
+	for full: bool in [false, true]:
+		fresh_career()
+		var tag := "cheia" if full else "nova"
+		if full:
+			Progress.record_mission(0, false, true, 262.0, {"kills": 61, "headshots": 27, "wrecks": 12, "shots": 480, "hits": 171}, {"level": 2, "stars": 3, "secrets": [0]})
+			Progress.record_mission(1, false, true, 380.0, {"kills": 20, "wrecks": 12}, {"level": 1, "stars": 1})
+			Progress.record_mission(2, true, true, 340.0, {"kills": 12, "wrecks": 9}, {"level": 1, "stars": 2, "secrets": [1]})
+			Progress.find_dossier(0, 0)
+			Progress.find_dossier(2, 1)
+			Progress.buy("arma_1", 800)
+			Progress.buy("cinto", 900, 1)
+		get_tree().paused = true
+		hud.show_title()
+		await _snap("carreira_inicio_" + tag)
+		for i in [0, 3, 4]:
+			Game.night = i != 3
+			hud.show_briefing(i)
+			await _snap("carreira_instrucoes_%d_%s" % [i, tag])
+		Game.night = false
+		hud.open_panel(BasePanels.store())
+		await _snap("carreira_loja_" + tag)
+		hud.hide_menu()
+		for tab in BasePanels.TABS.size():
+			var p := BasePanels.records()
+			p._fill_records(tab)
+			hud.open_panel(p)
+			await _snap("carreira_aba_%d_%s" % [tab, tag])
+			hud.hide_menu()
+		hud.open_panel(BasePanels.missions())
+		await _snap("carreira_mapa_" + tag)
+		hud.hide_menu()
+		var bench := BasePanels.bench(0)
+		hud.open_panel(bench)
+		bench._pick_part(1, "cano")
+		await _snap("carreira_bancada_" + tag)
+		hud.hide_menu()
+	get_tree().paused = false
+	main.world.interior.refresh_records()
+	place(Vector3(-6.5, 6.05, 13.5), Vector3(-4.2, 7.4, 8.6))
+	await wait(0.6)
+	await shot("carreira_arsenal")
+	place(Vector3(-5.8, 6.05, 19.6), main.world.interior.gun_spots[1])
+	await wait(0.4)
+	await shot("carreira_parede")
+	place(Vector3(7, 6.05, 24.6), main.world.interior.cabinet)
+	await wait(0.4)
+	await shot("carreira_medalheiro")
+	place(Vector3(5.6, 6.05, 30.6), Vector3(5.6, 7.9, 33.8))
+	await wait(0.4)
+	await shot("carreira_mural")
+	Game.mission = 0
+	fresh_career()
+	await _load_main()
+	freeze(true)
+	main._pause()
+	await _snap("carreira_pausa")
+	main._resume()
+	main._kills = 22
+	main._headshots = 5
+	main._wrecks = 2
+	Game.difficulty = 2
+	main.mission.secrets.assign([0, 1])
+	main._finish(true)
+	await get_tree().create_timer(1.0, true).timeout
+	await _snap("carreira_resultado")
+	Game.difficulty = 1
+
+
+func _snap(file: String) -> void:
+	await get_tree().create_timer(0.25, true).timeout
+	await shot(file)

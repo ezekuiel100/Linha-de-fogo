@@ -30,6 +30,8 @@ func _begin() -> void:
 	bunker = Bunker.new()
 	bunker.position = _world.ground(PlainsWorld.HQ.x, PlainsWorld.HQ.y)
 	bunker.destroyed.connect(func(_a: Armor) -> void:
+		if step <= Step.GUNS:
+			reveal(0)
 		_hud.banner("Posto de comando destruído!")
 		_advance())
 	main.add_armor(bunker)
@@ -86,6 +88,8 @@ func _spawn_enemy_tank(at: Vector2, alert: bool) -> void:
 	t.rotation.y = PI
 	t.destroyed.connect(func(_a: Armor) -> void:
 		tanks.erase(t)
+		if _player.alive and _player.vehicle == null:
+			reveal(1)
 		_tanks_lost += 1
 		_advance())
 	tanks.append(t)

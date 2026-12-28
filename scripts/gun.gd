@@ -78,6 +78,9 @@ var slide := Node3D.new()
 static func primary(index: int) -> Gun:
 	var g := _stock(index)
 	GunMods.fit(g, index, Game.mods.get(index, {}))
+	if Progress.has_gear("mochila"):
+		g.max_reserve = ceili(g.max_reserve * 1.5)
+		g.reserve = ceili(g.reserve * 1.5)
 	return g
 
 

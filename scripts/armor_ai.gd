@@ -82,7 +82,7 @@ func _aim_and_fire(delta: float) -> void:
 	var dist := target.distance_to(armor.gun.global_position)
 	if _sees and player.vehicle:
 		target += player.vehicle.velocity * (dist / armor.shell_speed) * lead
-	armor.aim_point = target + _error * dist * error_rate
+	armor.aim_point = target + _error * dist * error_rate * Game.level().aim
 	_aligned = _aligned + delta if _sees and armor.on_target(tolerance) else 0.0
 	if armor is Tank:
 		armor.machine_gun = _sees and player.vehicle == null and dist < 50.0 and fmod(Time.get_ticks_msec() / 1000.0, 2.5) < 0.8

@@ -42,10 +42,10 @@ O jogo abre no porta-aviões. Em **Entrar no porta-aviões** você anda livremen
 | Lugar | O que fazer |
 |---|---|
 | Convés | Ver a tripulação trabalhando, os caças pousando e decolando e os helicópteros que trazem e levam soldados |
-| Arsenal | Pegar uma arma da parede ou personalizá-la na bancada |
+| Arsenal | Pegar ou comprar uma arma da parede, personalizá-la na bancada e comprar equipamentos nas estantes |
 | Campo de treinamento | Atirar em alvos parados e móveis, com munição que não acaba |
-| Sala de operações | Escolher a missão e o período em um mapa, com o melhor tempo de cada uma |
-| Alojamento | Ver as 12 medalhas e as estatísticas |
+| Sala de operações | Escolher a missão e o período em um mapa, com as estrelas e o melhor tempo de cada uma |
+| Alojamento | Ver a carreira, as 18 medalhas, os segredos e os dossiês |
 | Hangar | Conhecer nove veículos e abrir a ficha de cada um. O elevador do fundo leva de volta ao convés |
 
 A arma só sai do coldre no campo de treinamento. Lá, o console ao lado das cabines começa um desafio de 45 segundos: quanto mais longe o alvo, mais pontos, e a cabeça vale o dobro. O recorde fica gravado.
@@ -61,6 +61,27 @@ Durante uma missão, use **Esc → Voltar à base**. O **Mapa das missões** tam
 | Mira ampliada | Aproxima mais o alvo | A mira sobe mais devagar | Fuzil e metralhadora |
 | Carregador estendido | Um terço a mais de munição na arma | Recarga e passo mais lentos | Todas, menos o lança-foguete |
 | Pintura | Areia, Selva, Noite ou Neve | Nenhum | Todas |
+
+### Carreira
+
+Cada vitória rende experiência e dinheiro, inclusive ao repetir uma missão. O jogo grava tudo sozinho ao fim de cada missão, a cada compra e a cada dossiê recolhido. Na tela inicial, **Continuar a campanha** leva à próxima missão ainda não cumprida.
+
+- **Patentes:** são 14, de Recruta a General. Cada promoção rende $ 200 e algumas liberam armas e equipamentos.
+- **Estrelas:** a primeira é por cumprir a missão, a segunda pelo tempo e a terceira por uma regra própria da missão, como não ficar com menos de 50% da vida. As instruções mostram as três. Dia e noite contam à parte, em um total de 27.
+- **Objetivos secretos:** dois por missão. As instruções dão só uma pista, e o texto aparece depois de cumprido. Só valem com vitória.
+- **Dossiês:** três por missão, com uma pista do lugar. O marcador aparece a 12 m. Eles continuam com você mesmo que a missão fracasse, e juntos contam quem é a Legião Cinzenta.
+- **Medalhas:** 18, e cada uma rende $ 150.
+
+O dinheiro compra armas, peças da bancada e equipamento permanente em **Equipamentos**, nos menus ou nas estantes do arsenal. No começo, você tem o fuzil e a pistola. Quem já jogava antes da carreira mantém a arma e as peças que estava usando.
+
+| Dificuldade | O que muda | Recompensa |
+|---|---|---|
+| Recruta | Menos dano e inimigos lentos, com pontaria ruim | 70% |
+| Soldado | O equilíbrio original | 100% |
+| Veterano | Mais dano, mais pontaria e três soldados atirando ao mesmo tempo | 140% |
+| Elite | Notam depressa, erram pouco, atiram em quatro, e a vida demora a voltar | 200% |
+
+Escolha a dificuldade nas instruções da missão. A primeira vitória em cada período e dificuldade rende um bônus.
 
 ### Esquadrão aliado
 
@@ -162,7 +183,7 @@ Você é membro de uma força especial que combate uma organização terrorista 
 
 ### Armas
 
-Nas instruções das missões 1, 3 e 4 e da Operação Sombra, você escolhe a arma principal. A pistola silenciada e três granadas vão sempre junto. A escolha fica gravada, e a tela de resultado tem o botão "Trocar de arma".
+Nas instruções das missões 1, 3 e 4 e da Operação Sombra, você escolhe a arma principal. A pistola silenciada e três granadas (cinco com o cinto) vão sempre junto. A escolha fica gravada, e a tela de resultado tem o botão "Arma e dificuldade". As armas além do fuzil precisam ser compradas.
 
 As mãos acompanham o recuo, a troca de arma e a recarga. A barra junto à munição indica quando a recarga termina. Na escopeta, a barra vale para um cartucho. Se já houver munição, clique para interromper e atirar. Se apertar R enquanto a telha ou o ferrolho ainda estiver em movimento, o jogador termina o gesto e começa a recarga.
 
@@ -313,12 +334,14 @@ Regra: só avançamos quando a etapa atual estiver divertida.
 - [ ] Cidade e montanha
 - [x] Operação Sombra, primeira versão
 - [ ] Avaliar as rotas de infiltração e a dificuldade após o alarme
-- [ ] História e progressão
+- [x] Progressão: patentes, dinheiro, estrelas, segredos, dossiês e dificuldades
+- [ ] Jogar e ajustar preços, tempos das estrelas e dificuldades
+- [ ] História
 
 ### 6. Finalização
 
 - [ ] Sons definitivos (os atuais são gerados por código)
-- [ ] Desempenho e níveis de dificuldade
+- [ ] Desempenho
 - [ ] Gerar um `.exe` que dispense o Godot
 - [ ] Publicação
 
@@ -335,9 +358,12 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/base_carrier.gd`, `base_interior.gd`, `hangar.gd` e `deck_lift.gd` | Convés com aberturas, salas, veículos em exposição e elevador |
 | `scripts/deck_traffic.gd`, `deck_jet.gd` e `crew.gd` | Movimento do convés: helicópteros, caças e tripulação |
 | `scripts/training_range.gd` e `practice_target.gd` | Desafio do treino e alvos |
-| `scripts/base_panels.gd` e `ops_map.gd` | Bancada, fichas, medalhas e mapa das missões |
+| `scripts/base_panels.gd` e `ops_map.gd` | Bancada, loja, fichas, carreira e mapa das missões |
 | `scripts/gun_mods.gd` | Peças das armas e o efeito de cada uma |
-| `scripts/progress.gd` | Medalhas, estatísticas, melhores tempos e recorde |
+| `scripts/progress.gd` | Campanha gravada: experiência, dinheiro, compras, estrelas, medalhas e recordes |
+| `scripts/career.gd` | Patentes, dificuldades, preços e recompensas |
+| `scripts/secrets.gd` e `dossier.gd` | Regras das estrelas, objetivos secretos e dossiês de cada missão |
+| `scripts/star_row.gd` | Desenho das estrelas |
 | `scripts/desert_mission.gd`, `plains_mission.gd`, `jungle_mission.gd`, `sea_mission.gd` e `shadow_mission.gd` | Objetivos de cada missão |
 | `scripts/night.gd` | Perfis noturnos, luzes locais, balizas e partículas |
 | `scripts/night_sky.gdshader`, `weather.gdshader` e `night_vision.gdshader` | Céu, chuva e areia, e filtro de visão noturna |
@@ -378,7 +404,9 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/sfx.gd` | Sons |
 | `scripts/voices.gd` e `audio/voices` | Falas dos inimigos: frases, prioridade e gravações |
 
-Para mudar a dificuldade, ajuste no início de `scripts/enemy.gd`: `DAMAGE` (dano por tiro), `SPREAD` (quanto maior, pior a mira) e `MAX_SHOOTERS` (quantos atiram ao mesmo tempo). Logo abaixo ficam os números de cada tipo, como `SNIPER_DAMAGE`, `AIM_TIME` (tempo do laser), `HEAVY_HEALTH`, `CALL_TIME` (duração da chamada) e `CALLS`. O tipo de cada inimigo do mapa é o `kind` em `_define_enemies`. O tamanho dos reforços está nas chamadas de `_send_wave` em `scripts/desert_mission.gd`.
+Os preços, as recompensas e o que muda em cada dificuldade (`LEVELS`) estão em `scripts/career.gd`. O tempo da segunda estrela (`par`), os segredos e a posição dos dossiês estão em `scripts/secrets.gd`.
+
+Para mudar o equilíbrio de todas as dificuldades, ajuste no início de `scripts/enemy.gd`: `DAMAGE` (dano por tiro) e `SPREAD` (quanto maior, pior a mira). Logo abaixo ficam os números de cada tipo, como `SNIPER_DAMAGE`, `AIM_TIME` (tempo do laser), `HEAVY_HEALTH`, `CALL_TIME` (duração da chamada) e `CALLS`. O tipo de cada inimigo do mapa é o `kind` em `_define_enemies`. O tamanho dos reforços está nas chamadas de `_send_wave` em `scripts/desert_mission.gd`.
 
 O tempo até o grito (`SHOUT_DELAY`) e o alcance dele (`SHOUT_RANGE`) também ficam no início de `scripts/enemy.gd`.
 
@@ -390,7 +418,7 @@ Na selva, o dano das balas antiaéreas (`shell_damage`) está em `scripts/flak.g
 
 No mar, o tamanho das ondas (`WAVES`) e a vida e o dano dos aviões e do navio estão em `scripts/sea_mission.gd`. A vida do porta-aviões está em `scripts/carrier.gd`, e a pontaria dos pilotos (`error_rate`), em `scripts/jet_ai.gd`.
 
-Na base, o efeito das peças está em `scripts/gun_mods.gd`, as metas das medalhas em `MEDALS`, no início de `scripts/progress.gd`, e a duração do desafio (`TIME`) em `scripts/training_range.gd`. A base é a missão de índice -1 (`Game.BASE`) e não aparece em `MissionList.ALL`. O histórico fica em `user://progresso.cfg`: apague o arquivo para zerar medalhas e recordes. Ao criar uma missão, acrescente o lugar dela em `PLACES`, em `scripts/ops_map.gd`.
+Na base, o efeito das peças está em `scripts/gun_mods.gd`, as metas das medalhas em `MEDALS`, no início de `scripts/progress.gd`, e a duração do desafio (`TIME`) em `scripts/training_range.gd`. A base é a missão de índice -1 (`Game.BASE`) e não aparece em `MissionList.ALL`. O histórico fica em `user://progresso.cfg`: apague esse arquivo e a cópia `progresso.cfg.bak` para recomeçar a carreira. Ao criar uma missão, acrescente o lugar dela em `PLACES`, em `scripts/ops_map.gd`, e as estrelas, os segredos e os dossiês em `scripts/secrets.gd`.
 
 ### Ajustes da noite
 
@@ -411,6 +439,8 @@ Os testes rodam sem abrir janela e gravam os registros em `tests/out`.
 A suíte inclui as missões, o esquadrão e os veículos nos dois períodos. Use `--part=squad` para testar as ordens, os áudios, a cura e o combate no Deserto e na Planície. Para repetir só a missão da selva à noite, use `godot --headless --fixed-fps 60 --path . res://tests/smoke.tscn -- --test --part=jungle --night`.
 
 Use `--part=base` para percorrer as salas a pé e conferir a bancada, o treino, o mapa, as fichas, o elevador e o convés. Com vídeo, `--part=base_views` fotografa cada lugar e cada tela, e `--view=` limita a um grupo (`salas`, `movimento` ou `telas`) ou a uma sala, como `--view=hangar`.
+
+Use `--part=career` para conferir recompensas, compras, gravação e menus, `--part=secrets` para os objetivos secretos e `--part=dossiers` para chegar a cada dossiê. Com vídeo, `--part=career_views` fotografa as telas da carreira.
 
 Use `--part=shadow` para conferir o visor, a cópia dos dados e a extração com e sem alarme. O campo `night_only` em `MissionList.ALL` ativa a noite mesmo sem a opção `--night`.
 
@@ -435,8 +465,9 @@ GODOT=/caminho/do/Godot_console.exe tests/bot.sh 7 0.015 chopper_bot
 GODOT=/caminho/do/Godot_console.exe tests/bot.sh 7 0.015 jet_bot
 ```
 
-O último número escolhe a arma do robô do deserto, na ordem do menu (0 é o fuzil, 4 é o lança-foguete):
+Depois do robô vêm a arma do deserto, na ordem do menu (0 é o fuzil, 4 é o lança-foguete), e a dificuldade (0 é Recruta, 3 é Elite; sem o número, vale Soldado):
 
 ```
 GODOT=/caminho/do/Godot_console.exe tests/bot.sh 12 0.022 bot 1
+GODOT=/caminho/do/Godot_console.exe tests/bot.sh 7 0.015 chopper_bot 0 3
 ```

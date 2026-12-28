@@ -4,7 +4,12 @@ extends Mission
 
 const NAMES := ["Oeste", "Leste"]
 
+## Caixa do alarme, na face de dentro do muro do norte.
+const FUSE_BOX := Vector3(-14, 1.3, -27.6)
+
 var alarm := false
+## Sem a linha, o alarme ainda soa, mas ninguém de fora responde.
+var line_cut := false
 var _world: ShadowWorld
 var _links: Array[Interactable] = []
 var _escape: Interactable
@@ -18,10 +23,34 @@ func _begin() -> void:
 		_links.append(link)
 	_escape = _add(ShadowWorld.EXIT, 2.4, "embarcar no caminhão", 0.6, _leave)
 	_escape.enabled = false
+	_build_fuse_box()
 	for guard: Enemy in main.enemies:
 		guard.alarm_raised.connect(_raise_alarm)
 	_hud.night_vision_changed.connect(_refresh)
 	_refresh(_hud.night_vision_on())
+
+
+func _build_fuse_box() -> void:
+	var box := Node3D.new()
+	box.position = FUSE_BOX
+	_world.add_child(box)
+	Kit.box(box, Vector3(0.7, 0.9, 0.22), Vector3.ZERO, ShadowWorld.STEEL)
+	Kit.box(box, Vector3(0.56, 0.76, 0.03), Vector3(0, 0, 0.12), ShadowWorld.RUST)
+	Kit.box(box, Vector3(0.06, 1.6, 0.06), Vector3(0, 1.2, 0), World.METAL)
+	var lamp := Kit.box(box, Vector3.ONE * 0.08, Vector3(0.18, 0.26, 0.15), Color.RED)
+	lamp.material_override = Kit.mat(Color(1.0, 0.15, 0.1), 3.0)
+	var cut := _add(FUSE_BOX + Vector3(0, 0, 0.3), 1.8, "cortar a linha do alarme", 1.5, func() -> void: pass)
+	cut.used.connect(func() -> void:
+		cut.enabled = false
+		line_cut = true
+		lamp.hide()
+		Sfx.play("click")
+		reveal(1))
+
+
+func last_secrets() -> void:
+	if main.kills() == 0:
+		reveal(0)
 
 
 func _check_visor() -> String:
@@ -33,9 +62,12 @@ func _raise_alarm(guard: Enemy) -> void:
 		return
 	alarm = true
 	_world.alarm_lights.show()
-	send_backup(guard)
 	Sfx.play("beep")
-	_hud.banner("Alarme! Reforços a caminho")
+	if line_cut:
+		_hud.banner("Alarme! Com a linha cortada, ninguém virá")
+	else:
+		send_backup(guard)
+		_hud.banner("Alarme! Reforços a caminho")
 	_refresh(_hud.night_vision_on())
 
 

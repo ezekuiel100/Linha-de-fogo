@@ -87,6 +87,8 @@ func _blow_radio() -> void:
 func _on_docs_taken() -> void:
 	_docs.enabled = false
 	_world.docs.visible = false
+	if not alarmed:
+		reveal(1)
 	has_docs = true
 	objective_done.emit()
 	Sfx.play("done", -4.0, 0.0)
@@ -138,6 +140,11 @@ func _on_board() -> void:
 	_player.pitch = -0.12
 	helicopter.take_off()
 	_after(6.5, completed.emit)
+
+
+func enemy_down(enemy: Enemy, called: bool) -> void:
+	if enemy.kind == Enemy.Kind.OFFICER and not called:
+		reveal(0)
 
 
 func send_backup(_officer: Enemy) -> bool:

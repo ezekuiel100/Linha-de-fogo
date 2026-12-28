@@ -127,7 +127,7 @@ func _physics_process(delta: float) -> void:
 			_drive()
 		return
 	_since_hit += delta
-	if alive and _since_hit > REGEN_DELAY:
+	if alive and _since_hit > regen_delay():
 		health = minf(health + REGEN_RATE * delta, MAX_HEALTH)
 
 	var input := Vector2.ZERO
@@ -174,7 +174,7 @@ func take_damage(amount: float, from: Vector3, blast := false) -> void:
 	if _since_hit < HIT_GAP and not blast:
 		return
 	_since_hit = 0.0
-	health -= amount
+	health -= amount * Game.level().hurt * (0.8 if Progress.has_gear("colete") else 1.0)
 	recoil += Vector2(randf_range(-0.012, 0.012), 0.014)
 	Sfx.play("hurt", -3.0)
 	damaged.emit(from)
@@ -184,6 +184,11 @@ func take_damage(amount: float, from: Vector3, blast := false) -> void:
 		sprinting = false
 		weapon.stow()
 		died.emit()
+
+
+## Espera sem levar tiro até a vida começar a voltar.
+func regen_delay() -> float:
+	return REGEN_DELAY * Game.level().regen * (0.6 if Progress.has_gear("socorros") else 1.0)
 
 
 func add_shake(amount: float) -> void:
