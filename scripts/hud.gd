@@ -235,10 +235,8 @@ func show_title() -> void:
 			b.add_theme_color_override("font_color", Color("bde1ff") if night else ACCENT)
 			b.pressed.connect(mission_chosen.emit.bind(i, night))
 			row.add_child(b)
-	_pair([["Equipamentos", _open_store.bind(show_title)], ["Carreira e medalhas", _open_records.bind(show_title)]])
-	_sensitivity()
-	_options()
-	_button("Sair", get_tree().quit)
+	_pair([["Equipamentos", _open_store.bind(show_title)], ["Carreira e medalhas", _open_records.bind(show_title)],
+		["Opções", _open_options.bind(show_title)], ["Sair", get_tree().quit]])
 
 
 func _open_store(back: Callable) -> void:
@@ -249,23 +247,27 @@ func _open_records(back: Callable) -> void:
 	open_over_menu(BasePanels.records(), back)
 
 
+func _open_options(back: Callable) -> void:
+	open_over_menu(OptionsPanel.options(), back)
+
+
 func _period(m: Dictionary) -> String:
 	return "Noite  ·  " + m.weather.title if Game.night else "Dia"
 
 
 func _controls(m: Dictionary) -> void:
 	if Game.night:
-		_text("[N]  Ligar ou desligar a visão noturna", 20, Color("bde1ff"))
-	_text(m.controls, 18, INK.darkened(0.2))
+		_text(Settings.hint("[{night_vision}]  Ligar ou desligar a visão noturna"), 20, Color("bde1ff"))
+	_text(Settings.hint(m.controls), 18, INK.darkened(0.2))
 	if squad:
-		_text("ESQUADRÃO    F1  Seguir     F2  Defender     F4 / T / clique do meio  Atacar     F5  Silêncio", 16, FRIEND)
+		_text(Settings.hint("ESQUADRÃO   {squad_follow}  Seguir   {squad_hold}  Defender   {squad_attack+}  Atacar   {squad_quiet}  Silêncio"), 16, FRIEND)
 
 
 func show_briefing(index: int) -> void:
 	var m := MissionList.ALL[index]
 	_open(m.title.to_upper(), _period(m), 900.0)
 	_text(m.text, 19)
-	_text(m.night_hint if Game.night else m.hint, 19, ACCENT)
+	_text(Settings.hint(m.night_hint if Game.night else m.hint), 19, ACCENT)
 	_challenges(index)
 	_controls(m)
 	_difficulty()
@@ -348,13 +350,12 @@ func _pair(items: Array, columns := 2) -> void:
 ## Pausa na base, com atalho para as missões.
 func _show_base_pause() -> void:
 	_open("PAUSADO", "Porta-aviões")
-	_text(MissionList.ON_FOOT, 18, INK.darkened(0.2))
+	_text(Settings.hint(MissionList.ON_FOOT), 18, INK.darkened(0.2))
 	_text("A arma só sai do coldre no campo de treinamento.", 18, ACCENT)
 	_button("Continuar", resume_pressed.emit)
 	_button("Mapa das missões", map_pressed.emit)
 	_button("Tela inicial", title_pressed.emit)
-	_sensitivity()
-	_options()
+	_button("Opções", _open_options.bind(show_pause))
 	_button("Sair do jogo", get_tree().quit)
 
 
@@ -371,8 +372,7 @@ func show_pause() -> void:
 	_button("Reiniciar missão", restart_pressed.emit)
 	_button("Voltar à base", base_pressed.emit)
 	_button("Escolher outra missão", title_pressed.emit)
-	_sensitivity()
-	_options()
+	_button("Opções", _open_options.bind(show_pause))
 	_button("Sair do jogo", get_tree().quit)
 
 
@@ -576,7 +576,7 @@ func _draw_hud() -> void:
 
 	if _visor:
 		var on := _visor.visible
-		var status := "[N]  VISÃO NOTURNA  ·  " + ("LIGADA" if on else "DESLIGADA")
+		var status := "[%s]  VISÃO NOTURNA  ·  " % Settings.key("night_vision") + ("LIGADA" if on else "DESLIGADA")
 		_string(Vector2(size.x - 360, 67), status, 16, Color("8bffbd") if on else INK,
 			HORIZONTAL_ALIGNMENT_RIGHT, 322)
 
@@ -797,7 +797,7 @@ func _draw_threat(c: Aircraft) -> void:
 		return
 	var text := "RADAR TRAVANDO"
 	if missile:
-		text = "MÍSSIL!  [G] ISCAS" if c.flares_left <= 0.0 else "MÍSSIL!  DESVIE"
+		text = "MÍSSIL!  [%s] ISCAS" % Settings.key("grenade") if c.flares_left <= 0.0 else "MÍSSIL!  DESVIE"
 	_string(mid + Vector2(-250, -178), text, 26, color, HORIZONTAL_ALIGNMENT_CENTER, 500)
 
 
@@ -1046,42 +1046,3 @@ func _button(text: String, action: Callable) -> void:
 	b.add_theme_font_size_override("font_size", 22)
 	b.pressed.connect(action)
 	_box.add_child(b)
-
-
-func _options() -> void:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 40)
-	_box.add_child(row)
-	var fps := _check(row, "Mostrar FPS (F3)", Game.show_fps, Game.set_show_fps)
-	# A tecla F3 também funciona com o menu aberto.
-	Game.show_fps_changed.connect(fps.set_pressed_no_signal)
-	_check(row, "Legendas das falas", Game.captions, Game.set_captions)
-
-
-func _check(row: Control, text: String, on: bool, action: Callable) -> CheckButton:
-	var b := CheckButton.new()
-	b.text = text
-	b.add_theme_font_size_override("font_size", 18)
-	b.button_pressed = on
-	b.toggled.connect(action)
-	row.add_child(b)
-	return b
-
-
-func _sensitivity() -> void:
-	var label := Label.new()
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", 18)
-	label.text = "Sensibilidade do mouse: %.1f" % Game.sensitivity
-	_box.add_child(label)
-	var s := HSlider.new()
-	s.min_value = 0.2
-	s.max_value = 3.0
-	s.step = 0.1
-	s.value = Game.sensitivity
-	s.value_changed.connect(func(v: float) -> void:
-		Game.sensitivity = v
-		label.text = "Sensibilidade do mouse: %.1f" % v
-		Game.save_config())
-	_box.add_child(s)

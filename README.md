@@ -27,13 +27,28 @@ Em uma cópia nova do repositório, abra `project.godot` no editor uma vez e esp
 | G | Granada |
 | E | Usar: munição, explosivo, documentos, embarque |
 | N | Ligar ou desligar a visão noturna nas missões à noite, a pé ou em qualquer veículo |
-| Esc | Pausar e ajustar a sensibilidade e as legendas |
+| Esc | Pausar e abrir as opções |
 | F1 | Sigam-me! |
 | F2 | Defendam esta posição! |
 | F3 | Mostrar ou esconder o FPS (também nos menus) |
 | F4, T ou clique da rodinha | Atacar o alvo na mira. No chão ou em uma superfície fixa, o especialista dispara um único foguete. |
 | F5 | Alternar silêncio do rádio e suspensão dos disparos aliados |
 | F11 | Alternar tela cheia |
+
+Estas são as teclas padrão. Quase todas podem ser trocadas nas opções.
+
+### Opções
+
+O botão **Opções** fica na tela inicial e na pausa. Tudo é gravado na hora.
+
+| Aba | O que ajusta |
+|---|---|
+| Controles | Sensibilidade do mouse e legendas |
+| Teclas | Até três teclas ou botões do mouse por ação. Se a tecla escolhida já tiver dono, ela passa para a ação nova, e a tela avisa de onde saiu. Só Esc, F3 e F11 são fixas |
+| Vídeo | Qualidade (Baixa, Média ou Alta), resolução do cenário, campo de visão, tela cheia, V-Sync e contador de FPS |
+| Som | Volume geral, dos efeitos e das falas |
+
+As dicas na tela e nos menus mostram as teclas que você escolheu.
 
 ### A base
 
@@ -406,7 +421,9 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/squad_radio.gd` e `audio/radio` | Falas do esquadrão geradas com Kokoro em português brasileiro, com filtro de rádio |
 | `scripts/soldier_body.gd` | Modelo de soldado, comum a inimigos e aliados |
 | `scripts/hud.gd` | Interface e menus |
-| `scripts/game.gd` | Teclas e preferências |
+| `scripts/game.gd` | Preferências e estado que passa de uma missão para outra |
+| `scripts/settings.gd` | Teclas, qualidade gráfica, campo de visão e volumes, com os valores padrão |
+| `scripts/options_panel.gd` | Menu de opções |
 | `scripts/kit.gd` | Peças low poly usadas no cenário |
 | `scripts/fx.gd` | Marcas de tiro, cápsulas, destroços, poeira, explosões e fumaça |
 | `scripts/wall_section.gd` | Destruição de paredes e rotas de infantaria pelas brechas |
@@ -429,6 +446,10 @@ Na selva, o dano das balas antiaéreas (`shell_damage`) está em `scripts/flak.g
 No mar, o tamanho das ondas (`WAVES`) e a vida e o dano dos aviões e do navio estão em `scripts/sea_mission.gd`. A vida do porta-aviões está em `scripts/carrier.gd`, e a pontaria dos pilotos (`error_rate`), em `scripts/jet_ai.gd`.
 
 Na base, o efeito das peças está em `scripts/gun_mods.gd`, as metas das medalhas em `MEDALS`, no início de `scripts/progress.gd`, e a duração do desafio (`TIME`) em `scripts/training_range.gd`. A base é a missão de índice -1 (`Game.BASE`) e não aparece em `MissionList.ALL`. O histórico fica em `user://progresso.cfg`: apague esse arquivo e a cópia `progresso.cfg.bak` para recomeçar a carreira. Ao criar uma missão, acrescente o lugar dela em `PLACES`, em `scripts/ops_map.gd`, e as estrelas, os segredos e os dossiês em `scripts/secrets.gd`.
+
+### Teclas e sons novos
+
+Para criar uma ação, acrescente-a em `ACTIONS`, em `scripts/settings.gd`; ela aparece sozinha no menu. O campo `where` diz onde ela vale, e só há conflito de tecla entre ações do mesmo lugar. Em textos para o jogador, escreva `{interact}` no lugar da tecla e passe o texto por `Settings.hint()`. Todo som novo precisa do canal `Settings.EFFECTS` ou `Settings.SPEECH`, senão só o volume geral o controla.
 
 ### Ajustes da noite
 
@@ -453,6 +474,8 @@ Use `--part=effects` para verificar a ejeção, a marca de tiro, a explosão, a 
 Use `--part=base` para percorrer as salas a pé e conferir a bancada, o treino, o mapa, as fichas, o elevador e o convés. Com vídeo, `--part=base_views` fotografa cada lugar e cada tela, e `--view=` limita a um grupo (`salas`, `movimento` ou `telas`) ou a uma sala, como `--view=hangar`.
 
 Use `--part=career` para conferir recompensas, compras, gravação e menus, `--part=secrets` para os objetivos secretos e `--part=dossiers` para chegar a cada dossiê. Com vídeo, `--part=career_views` fotografa as telas da carreira.
+
+Use `--part=options` para conferir a troca de teclas, a gravação, o vídeo e os canais de som. Com vídeo, `--part=options_views` fotografa o menu e mede cada qualidade gráfica.
 
 Use `--part=shadow` para conferir o visor, a cópia dos dados e a extração com e sem alarme. O campo `night_only` em `MissionList.ALL` ativa a noite mesmo sem a opção `--night`.
 

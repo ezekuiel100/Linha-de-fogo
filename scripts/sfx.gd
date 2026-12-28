@@ -54,6 +54,7 @@ func _ready() -> void:
 	var index := AudioServer.bus_count
 	AudioServer.add_bus()
 	AudioServer.set_bus_name(index, ROOM_BUS)
+	AudioServer.set_bus_send(index, Settings.EFFECTS)
 	var reverb := AudioEffectReverb.new()
 	reverb.predelay_msec = 19.0
 	reverb.room_size = 0.58
@@ -62,6 +63,7 @@ func _ready() -> void:
 	reverb.dry = 0.88
 	AudioServer.add_bus_effect(index, reverb)
 	_wind_player.stream = _sounds["wind"]
+	_wind_player.bus = Settings.EFFECTS
 	_wind_player.volume_db = -22.0
 	add_child(_wind_player)
 	_wind_player.play()
@@ -97,8 +99,7 @@ func stream(sound: String) -> AudioStream:
 
 func play(sound: String, volume_db := 0.0, pitch_var := 0.05, pitch := 1.0) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
-	if sound in LOCAL_FX and _listener_inside():
-		p.bus = ROOM_BUS
+	p.bus = ROOM_BUS if sound in LOCAL_FX and _listener_inside() else Settings.EFFECTS
 	p.stream = _sounds[sound]
 	p.volume_db = volume_db
 	p.pitch_scale = pitch * randf_range(1.0 - pitch_var, 1.0 + pitch_var)
@@ -110,8 +111,7 @@ func play(sound: String, volume_db := 0.0, pitch_var := 0.05, pitch := 1.0) -> A
 
 func play_at(sound: String, pos: Vector3, volume_db := 0.0, max_dist := 120.0) -> void:
 	var p := AudioStreamPlayer3D.new()
-	if indoors(pos):
-		p.bus = ROOM_BUS
+	p.bus = ROOM_BUS if indoors(pos) else Settings.EFFECTS
 	p.stream = _sounds[sound]
 	p.volume_db = volume_db
 	p.unit_size = 12.0

@@ -92,7 +92,7 @@ func _process(delta: float) -> void:
 		step = Step.TAKEOFF
 	if step == Step.TAKEOFF and jet.phase == Jet.Phase.FLYING:
 		step = Step.RAID
-		_hud.banner("W: acelerar     S: frear     o nariz segue o olhar")
+		_hud.banner(Settings.hint("{move_forward}: acelerar     {move_back}: frear     o nariz segue o olhar"))
 		_after(4.5, _send_wave)
 	if step == Step.LAND and jet.alive and jet.phase == Jet.Phase.PARKED:
 		step = Step.DONE

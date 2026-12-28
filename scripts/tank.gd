@@ -34,6 +34,7 @@ func _ready() -> void:
 	_hull_query.collision_mask = Game.LAYER_WORLD | Game.LAYER_ENEMY | Game.LAYER_PLAYER
 	_hull_query.exclude = [get_rid()]
 	_engine.stream = Sfx.stream("engine")
+	_engine.bus = Settings.EFFECTS
 	_engine.unit_size = 9.0
 	_engine.max_distance = 180.0
 	_engine.position.y = 1.0

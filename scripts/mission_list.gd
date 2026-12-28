@@ -1,14 +1,15 @@
 class_name MissionList
 ## Missões disponíveis: textos dos menus e qual mapa e roteiro cada uma usa.
+## As teclas entram como {interact}: ver Settings.hint().
 
 const Night := preload("res://scripts/night.gd")
 
-const ON_FOOT := "W A S D  mover      Shift  correr      Ctrl ou C  agachar      Espaço  pular\nMouse esq.  atirar      Mouse dir.  mirar      R  recarregar      G  granada\n1, 2 ou Q  trocar de arma      E  usar      Esc  pausar"
-const IN_TANK := "W A S D  dirigir      Mouse  mirar      Mouse esq.  canhão      Espaço  metralhadora\nMouse dir.  luneta      V  câmera externa      E  entrar e sair      Esc  pausar"
+const ON_FOOT := "{move}  mover      {sprint+}  correr      {crouch+}  agachar      {jump+}  pular\n{fire+}  atirar      {aim+}  mirar      {reload+}  recarregar      {grenade+}  granada\n{weapon_1}, {weapon_2} ou {weapon_swap}  trocar de arma      {interact+}  usar      Esc  pausar"
+const IN_TANK := "{move}  dirigir      Mouse  mirar      {fire+}  canhão      {machine_gun+}  metralhadora\n{aim+}  luneta      {camera+}  câmera externa      {interact+}  entrar e sair      Esc  pausar"
 
-const IN_CHOPPER := "W A S D  voar      Mouse  apontar      Espaço  subir      Ctrl ou C  descer\nMouse esq.  metralhadora      Mouse dir.  foguetes      G  iscas\nV  câmera externa      E  entrar e sair (pousado)      Esc  pausar"
+const IN_CHOPPER := "{move}  voar      Mouse  apontar      {jump+}  subir      {crouch+}  descer\n{fire+}  metralhadora      {aim+}  foguetes      {grenade+}  iscas\n{camera+}  câmera externa      {interact+}  entrar e sair (pousado)      Esc  pausar"
 
-const IN_JET := "Mouse  apontar o nariz      W  acelerar      S  frear      A D  deslizar\nMouse esq.  canhão      Mouse dir.  míssil, com o alvo travado      G  iscas\nV  câmera externa      E  entrar e sair (pousado)      Esc  pausar"
+const IN_JET := "Mouse  apontar o nariz      {move_forward+}  acelerar      {move_back+}  frear      {move_left} {move_right}  deslizar\n{fire+}  canhão      {aim+}  míssil, com o alvo travado      {grenade+}  iscas\n{camera+}  câmera externa      {interact+}  entrar e sair (pousado)      Esc  pausar"
 
 ## `loadout`: a missão tem trechos a pé, e o menu deixa escolher a arma.
 const ALL: Array[Dictionary] = [
@@ -46,7 +47,7 @@ const ALL: Array[Dictionary] = [
 		"title": "Missão 5 · Mar", "feature": "Caça",
 		"text": "O inimigo localizou o nosso porta-aviões. Decole, derrube os bombardeiros antes que eles o alcancem, afunde o navio que comanda o ataque e pouse de volta no convés.",
 		"hint": "Os bombardeiros são a prioridade: os caças só querem distrair você. Mantenha o alvo perto da mira para travar os mísseis.",
-		"night_hint": "Priorize os bombardeiros. Na volta, alinhe-se com as luzes azuis do convés e segure S quando receber o aviso.",
+		"night_hint": "Priorize os bombardeiros. Na volta, alinhe-se com as luzes azuis do convés e segure {move_back} quando receber o aviso.",
 		"controls": IN_JET, "weather": Night.SEA,
 		"order": "Entre no caça",
 		"won": "O porta-aviões está a salvo.",
@@ -58,7 +59,7 @@ const ALL: Array[Dictionary] = [
 		"night_only": true, "weather": Night.STORM, "controls": ON_FOOT,
 		"text": "Entre sozinho no depósito de comunicações. Use o visor para localizar os dois terminais infravermelhos. Copie os dados na ordem que preferir e volte ao caminhão de extração.",
 		"night_hint": "Mantenha o visor ligado durante a cópia. Agache-se e use a pistola silenciada. Se um guarda der o alarme, virão reforços.",
-		"order": "Pressione N para localizar os terminais",
+		"order": "Pressione {night_vision} para localizar os terminais",
 		"won": "Dados recuperados. Extração concluída.",
 		"lost": "Os dados não chegaram à equipe de extração.",
 	},

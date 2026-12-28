@@ -56,6 +56,7 @@ func _ready() -> void:
 			# Sem o arquivo, a fala continua valendo pela legenda.
 			if ResourceLoader.exists(path):
 				_streams[path] = load(path)
+	_mouth.bus = Settings.SPEECH
 	_mouth.unit_size = 14.0
 	_mouth.max_distance = RANGE * 1.4
 	_mouth.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF

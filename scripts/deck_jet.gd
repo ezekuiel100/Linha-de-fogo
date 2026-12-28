@@ -33,6 +33,7 @@ func _ready() -> void:
 	add_child(_body)
 	_body.burn(0.0)
 	_sound.stream = Sfx.stream("jet")
+	_sound.bus = Settings.EFFECTS
 	_sound.unit_size = 22.0
 	_sound.max_distance = 1300.0
 	_sound.volume_db = -60.0

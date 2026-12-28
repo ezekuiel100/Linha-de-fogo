@@ -36,6 +36,7 @@ func _ready() -> void:
 			var p := turn * Vector3((i - (n - 1) / 2.0) * along / n, 0.005, out)
 			Kit.box(self, Vector3(along / n * 0.96, 0.02, 0.4), p, Color(0.88, 0.66, 0.16) if i % 2 == 0 else Color(0.1, 0.1, 0.1), Vector3(0, side * PI / 2.0, 0))
 	_sound.stream = Sfx.stream("engine")
+	_sound.bus = Settings.EFFECTS
 	_sound.unit_size = 8.0
 	_sound.volume_db = -6.0
 	_sound.pitch_scale = 0.6

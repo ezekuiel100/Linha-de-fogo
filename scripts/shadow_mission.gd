@@ -27,6 +27,7 @@ func _begin() -> void:
 	for guard: Enemy in main.enemies:
 		guard.alarm_raised.connect(_raise_alarm)
 	_hud.night_vision_changed.connect(_refresh)
+	Settings.keys_changed.connect(func() -> void: _refresh(_hud.night_vision_on()))
 	_refresh(_hud.night_vision_on())
 
 
@@ -54,7 +55,7 @@ func last_secrets() -> void:
 
 
 func _check_visor() -> String:
-	return "" if _hud.night_vision_on() else "[N] Ligue o visor para copiar os dados"
+	return "" if _hud.night_vision_on() else Settings.hint("[{night_vision}] Ligue o visor para copiar os dados")
 
 
 func _raise_alarm(guard: Enemy) -> void:
@@ -106,5 +107,5 @@ func _refresh(visor: bool) -> void:
 		if visor and link.enabled:
 			_hud.markers.append({"pos": link.pos + Vector3.UP, "text": "Terminal " + NAMES[i]})
 	if not visor:
-		title += "   [N] Localizar terminais"
+		title += Settings.hint("   [{night_vision}] Localizar terminais")
 	_hud.set_objectives(title, goals)

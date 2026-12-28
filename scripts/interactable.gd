@@ -34,5 +34,5 @@ func reason() -> String:
 
 func label() -> String:
 	if tap_action != "" and hold > 0.0:
-		return "[E] %s  ·  Segure para %s" % [tap_action, action]
-	return ("[E] %s" if hold <= 0.0 else "Segure [E] para %s") % action
+		return "[%s] %s  ·  Segure para %s" % [Settings.key("interact"), tap_action, action]
+	return ("[%s] %s" if hold <= 0.0 else "Segure [%s] para %s") % [Settings.key("interact"), action]

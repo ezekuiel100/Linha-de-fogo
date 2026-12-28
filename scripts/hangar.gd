@@ -58,9 +58,9 @@ static func controls(info: Dictionary) -> String:
 		"chopper": return MissionList.IN_CHOPPER
 		"jet": return MissionList.IN_JET
 	if info.kind == KIND.DRONE:
-		return "W A S D  voar      Espaço  subir      Ctrl  descer\nV  câmera externa      E  devolver o controle"
-	var fire := "Mouse esq.  metralhadora      " if info.arms != "Nenhum" else ""
-	return "W A S D  dirigir      Mouse  olhar      %s\nV  câmera externa      E  entrar e sair" % fire
+		return Settings.hint("{move}  voar      {jump}  subir      {crouch}  descer\n{camera}  câmera externa      {interact}  devolver o controle")
+	var fire := "{fire}  metralhadora      " if info.arms != "Nenhum" else ""
+	return Settings.hint("{move}  dirigir      Mouse  olhar      %s\n{camera}  câmera externa      {interact}  entrar e sair" % fire)
 
 
 func _park(info: Dictionary) -> void:

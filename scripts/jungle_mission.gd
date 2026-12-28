@@ -124,7 +124,7 @@ func pad(offset := 0.0) -> Vector3:
 func _process(delta: float) -> void:
 	if step == Step.EMBARK and _player.vehicle == chopper:
 		step = Step.RADARS
-		_hud.banner("Espaço: subir     Ctrl: descer")
+		_hud.banner(Settings.hint("{jump}: subir     {crouch}: descer"))
 		_after(6.0, func() -> void:
 			if step == Step.RADARS and _player.vehicle:
 				_hud.banner("Destrua os três radares"))

@@ -24,6 +24,7 @@ func _ready() -> void:
 	_build_model()
 	var sound := AudioStreamPlayer3D.new()
 	sound.stream = Sfx.stream("rotor")
+	sound.bus = Settings.EFFECTS
 	sound.unit_size = 22.0
 	sound.max_distance = 400.0
 	sound.volume_db = 4.0

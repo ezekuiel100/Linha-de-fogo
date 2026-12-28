@@ -28,7 +28,7 @@ func _ready() -> void:
 		"stealth": _stealth_and_patrol, "combat": _combat_and_defeat, "kinds": _kinds, "kinds_views": _kinds_views, "voices": _voices,
 		"patrol": _patrol, "boat": _patrol, "tank": _tank, "plains": _plains, "chopper": _chopper, "missile": _missile,
 		"jungle": _jungle, "jungle_views": _jungle_views,
-		"jet": _jet, "jet_safety": _jet_safety, "dogfight": _dogfight, "sea": _sea, "sea_views": _sea_views, "fps": _fps, "restart": _restart,
+		"jet": _jet, "jet_safety": _jet_safety, "dogfight": _dogfight, "sea": _sea, "sea_views": _sea_views, "fps": _fps, "options": _options, "options_views": _options_views, "restart": _restart,
 		"base": _base, "base_views": _base_views}
 	var missions := {"patrol": 1, "boat": 2, "tank": 1, "plains": 1, "chopper": 2, "missile": 2, "jungle": 2, "jungle_views": 2,
 		"jet": 3, "jet_safety": 3, "dogfight": 3, "sea": 3, "sea_views": 3, "shadow": 4,
@@ -121,7 +121,7 @@ func _effects() -> void:
 	place(Vector3(-10.5, 0.1, -24), at)
 	await wait(0.3)
 	var outside := Sfx.play("shot", -30.0)
-	check("tiro ao ar livre", outside.bus == &"Master")
+	check("tiro ao ar livre", outside.bus == Settings.EFFECTS)
 	var q := PhysicsRayQueryParameters3D.create(at + Vector3.BACK, at + Vector3.FORWARD, Game.LAYER_WORLD)
 	var space := player.get_world_3d().direct_space_state
 	var wall: Node3D = space.intersect_ray(q).collider
@@ -1324,7 +1324,7 @@ func _voices() -> void:
 
 	main._pause()
 	await wait(0.2)
-	var option: CheckButton = main.hud._box.find_children("*", "CheckButton", true, false)[1]
+	var option := open_option(0, "Legendas")
 	check("menu mostra a opção de legendas", option.text.begins_with("Legendas") and option.button_pressed)
 	await shot("121_legenda_opcao")
 	option.button_pressed = false
@@ -2379,6 +2379,196 @@ func _sea() -> void:
 
 
 ## O contador de FPS liga pela tecla e pelo menu, e a escolha fica gravada.
+## Abre uma aba das opções por cima da pausa e devolve a chave com aquele nome.
+func open_option(page: int, title: String) -> CheckButton:
+	main.hud.open_over_menu(OptionsPanel.options(page), main.hud.show_pause)
+	for b: CheckButton in main.hud.panel.find_children("*", "CheckButton", true, false):
+		if b.text.begins_with(title):
+			return b
+	return null
+
+
+func _options() -> void:
+	freeze(true)
+	var hud: Hud = main.hud
+	check("dicas usam as teclas padrão", Settings.hint("{move} {crouch+} {interact}") == "W A S D Ctrl ou C E", Settings.hint("{move} {crouch+} {interact}"))
+	check("nenhuma tecla repetida no padrão", _clashes().is_empty(), str(_clashes()))
+	var texts := ""
+	for m in MissionList.ALL:
+		for part: String in ["controls", "hint", "night_hint", "order"]:
+			texts += Settings.hint(m.get(part, ""))
+	check("nenhuma dica ficou sem traduzir", not "{" in texts and not "—" in texts)
+
+	main._pause()
+	var open: Button
+	for b: Button in hud._box.find_children("*", "Button", true, false):
+		if b.text == "Opções":
+			open = b
+	check("pausa tem o botão Opções", open != null)
+	open.pressed.emit()
+	var panel: OptionsPanel = hud.panel
+	check("botão abre as opções", panel != null)
+	panel._fill(1)
+
+	# Troca simples: a tecla nova vale, a antiga não.
+	panel._wait_key("interact", 0)
+	await _press_key(KEY_F)
+	check("E vira F", Settings.keys.interact[0] == KEY_F and panel._waiting.is_empty() and panel._slots.interact[0].text == "F")
+	check("aviso acompanha a troca", Interactable.new(Vector3.ZERO, 1.0, "abrir").label() == "[F] abrir")
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_F
+	key.pressed = true
+	check("jogo aceita F", key.is_action_pressed("interact"))
+	key.physical_keycode = KEY_E
+	check("jogo ignora E", not key.is_action_pressed("interact"))
+
+	# Tecla em uso: sai da ação antiga, que fica marcada.
+	panel._wait_key("reload", 0)
+	await _press_key(KEY_G)
+	check("G passa para recarregar", Settings.keys.reload[0] == KEY_G and not Settings.is_bound("grenade") and panel._note.text.contains("Granada"), panel._note.text)
+	panel._wait_key("grenade", 0)
+	await _click(MOUSE_BUTTON_XBUTTON1)
+	check("botão lateral do mouse", Settings.key("grenade") == "Mouse 4", Settings.key("grenade"))
+	# Espaço pula a pé e atira no tanque: não é conflito.
+	panel._wait_key("machine_gun", 1)
+	await _press_key(KEY_CTRL)
+	check("teclas de lugares diferentes convivem", KEY_CTRL in Settings.keys.crouch and KEY_CTRL in Settings.keys.machine_gun)
+	panel._wait_key("weapon_swap", 1)
+	await _press_key(KEY_DELETE)
+	check("Delete deixa vazio", Settings.keys.weapon_swap == [KEY_Q, 0, 0])
+	panel._wait_key("weapon_swap", 1)
+	await _click(MOUSE_BUTTON_WHEEL_DOWN)
+	check("roda volta nos dois sentidos", InputMap.action_get_events("weapon_swap").size() == 3)
+	var fps := Game.show_fps
+	panel._wait_key("jump", 0)
+	await _press_key(KEY_F3)
+	check("tecla fixa é recusada", Settings.keys.jump[0] == KEY_SPACE and not panel._waiting.is_empty() and Game.show_fps == fps)
+	await _press_key(KEY_ESCAPE)
+	check("Esc cancela sem fechar", hud.panel == panel and panel._waiting.is_empty() and Settings.keys.jump[0] == KEY_SPACE)
+
+	# Gravação em um arquivo à parte.
+	var path := "user://opcoes_teste.cfg"
+	Settings.volumes[Settings.SPEECH] = 0.3
+	Settings.fov = 85.0
+	Settings.save_to(path)
+	Settings.reset_keys()
+	check("restaurar padrão", Settings.keys.interact[0] == KEY_E and Settings.keys.grenade[0] == KEY_G)
+	Settings.volumes[Settings.SPEECH] = 1.0
+	Settings.fov = Settings.FOV_DEFAULT
+	Settings.load_from(path)
+	check("opções voltam do arquivo", Settings.keys.interact[0] == KEY_F and Settings.keys.move_left[0] == KEY_A
+		and is_equal_approx(Settings.volumes[Settings.SPEECH], 0.3) and Settings.fov == 85.0)
+	DirAccess.remove_absolute(path)
+	Settings.reset_keys()
+
+	# Vídeo: o jogo parado já mostra a mudança.
+	panel._fill(2)
+	Settings.set_fov(90.0)
+	check("campo de visão muda na pausa", is_equal_approx(player.camera.fov, 90.0), str(player.camera.fov))
+	Settings.set_fov(Settings.FOV_DEFAULT)
+	Settings.set_quality(0)
+	check("qualidade baixa", not main.world._env.ssao_enabled and get_tree().root.msaa_3d == Viewport.MSAA_DISABLED
+		and main.world._sun.directional_shadow_max_distance < main.world.shadow_distance)
+	Settings.set_quality(2)
+	check("qualidade alta", main.world._env.ssao_enabled and get_tree().root.msaa_3d == Viewport.MSAA_4X
+		and main.world._sun.directional_shadow_max_distance == main.world.shadow_distance)
+
+	# Som: cada canal com o seu volume, e nada fora deles.
+	panel._fill(3)
+	Settings.set_volume(Settings.EFFECTS, 0.0)
+	check("efeitos mudos, falas não", AudioServer.is_bus_mute(AudioServer.get_bus_index(Settings.EFFECTS))
+		and not AudioServer.is_bus_mute(AudioServer.get_bus_index(Settings.SPEECH)))
+	check("sala segue os efeitos", AudioServer.get_bus_send(AudioServer.get_bus_index(Sfx.ROOM_BUS)) == Settings.EFFECTS)
+	Settings.set_volume(Settings.EFFECTS, 1.0)
+	for m in range(Game.BASE, MissionList.ALL.size()):
+		Game.mission = m
+		await _load_main()
+		var loose := []
+		for kind in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
+			loose.append_array(get_tree().root.find_children("*", kind, true, false).filter(func(p: Node) -> bool: return p.bus == &"Master"))
+		check("sons nos canais, missão %d" % m, loose.is_empty(), str(loose))
+	Game.mission = 0
+	await _load_main()
+	main._pause()
+	main.hud._open_options(main.hud.show_pause)
+	await _press_key(KEY_ESCAPE)
+	check("Esc fecha as opções e volta à pausa", main.hud.panel == null and main.hud._menu.visible and get_tree().paused)
+
+
+## Teclas usadas por duas ações que valem no mesmo lugar.
+func _clashes() -> Array:
+	var out := []
+	for a: String in Settings.ACTIONS:
+		for b: String in Settings.ACTIONS:
+			if a < b and Settings.ACTIONS[a].where & Settings.ACTIONS[b].where:
+				for code: int in Settings.keys[a]:
+					if code != 0 and code in Settings.keys[b]:
+						out.append([a, b])
+	return out
+
+
+func _click(button: MouseButton) -> void:
+	for on: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = button
+		event.pressed = on
+		Input.parse_input_event(event)
+		await wait(0.08)
+
+
+## Só com vídeo: fotografa as opções e mede cada qualidade no mesmo ponto do mapa.
+func _options_views() -> void:
+	freeze(true)
+	main._pause()
+	await _snap("opcoes_pausa")
+	for page in OptionsPanel.PAGES.size():
+		main.hud.open_over_menu(OptionsPanel.options(page), main.hud.show_pause)
+		if page == 1:
+			Settings.set_key("reload", 0, KEY_G)
+			main.hud.panel._show_keys()
+			main.hud.panel._wait_key("jump", 0)
+		await _snap("opcoes_%d" % page)
+		main.hud.panel._waiting = []
+		Settings.reset_keys()
+	main.hud.show_title()
+	await _snap("opcoes_inicio")
+	main._resume()
+	for wide: float in [60.0, 75.0, 90.0]:
+		Settings.set_fov(wide)
+		await wait(0.3)
+		await shot("opcoes_fov_%d" % wide)
+		press("aim")
+		await wait(0.6)
+		await shot("opcoes_fov_%d_mira" % wide)
+		release("aim")
+		await wait(0.4)
+	Settings.set_fov(Settings.FOV_DEFAULT)
+	var view := get_tree().root.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(view, true)
+	for setup: Array in [[2, 1.0], [1, 1.0], [0, 1.0], [0, 0.7]]:
+		Settings.set_quality(setup[0])
+		Settings.set_render_scale(setup[1])
+		await wait(1.0)
+		var times := []
+		for i in 90:
+			await get_tree().process_frame
+			times.append(RenderingServer.viewport_get_measured_render_time_gpu(view))
+		times.sort()
+		print("qualidade %s, resolução %d%%: %.2f ms de GPU" % [Settings.QUALITY[setup[0]].title, setup[1] * 100, times[45]])
+		await shot("opcoes_qualidade_%d_%d" % [setup[0], setup[1] * 100])
+	Settings.set_render_scale(1.0)
+	Settings.set_quality(2)
+	for m in [2, 3]:
+		Game.mission = m
+		await _load_main()
+		freeze_armor(true)
+		player.enter(main.mission.jet if m == 3 else main.mission.chopper)
+		Settings.set_fov(90.0)
+		await wait(0.6)
+		await shot("opcoes_cabine_%d" % m)
+		Settings.set_fov(Settings.FOV_DEFAULT)
+
+
 func _fps() -> void:
 	var before := Game.show_fps
 	Game.set_show_fps(false)
@@ -2394,7 +2584,7 @@ func _fps() -> void:
 	check("escolha gravada", cfg.get_value("video", "mostrar_fps", false))
 	main._pause()
 	await wait(0.2)
-	var option: CheckButton = main.hud._box.find_children("*", "CheckButton", true, false)[0]
+	var option := open_option(2, "Mostrar FPS")
 	check("menu mostra a opção ligada", option.button_pressed and label.is_visible_in_tree())
 	await shot("111_fps_pausa")
 	press("show_fps")

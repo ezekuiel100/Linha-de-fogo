@@ -41,6 +41,7 @@ func _ready() -> void:
 	if kind == Kind.DRONE:
 		exits.push_front(Vector3.ZERO)
 	_sound.stream = Sfx.stream("engine")
+	_sound.bus = Settings.EFFECTS
 	_sound.unit_size = 6
 	add_child(_sound)
 
@@ -111,7 +112,7 @@ func control(_player: Player) -> void:
 func status() -> String:
 	var info := "%d km/h" % (velocity.length() * 3.6)
 	if kind == Kind.DRONE:
-		return info + "   Espaço / Ctrl   •   %d contatos" % contacts.size()
+		return info + Settings.hint("   {jump} / {crouch}") + "   •   %d contatos" % contacts.size()
 	if kind in [Kind.APC, Kind.TRUCK]:
 		info += "   %d a bordo" % _passengers.size()
 	if armed:

@@ -237,7 +237,7 @@ func _notification(what: int) -> void:
 func _start() -> void:
 	Game.briefing_seen = true
 	_resume()
-	hud.banner(MissionList.ALL[Game.mission].order)
+	hud.banner(Settings.hint(MissionList.ALL[Game.mission].order))
 
 
 func _pause() -> void:

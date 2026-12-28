@@ -183,6 +183,7 @@ func _build_tug() -> void:
 	_tug.add_child(driver)
 	driver.collision_layer = 0
 	_tug_sound.stream = Sfx.stream("engine")
+	_tug_sound.bus = Settings.EFFECTS
 	_tug_sound.unit_size = 3.5
 	_tug_sound.max_distance = 60.0
 	_tug_sound.pitch_scale = 1.3

@@ -18,6 +18,7 @@ var _clips := {}
 
 
 func _ready() -> void:
+	bus = Settings.SPEECH
 	for line: String in LINES:
 		var clips: Array[AudioStream] = []
 		for i in LINES[line].size():

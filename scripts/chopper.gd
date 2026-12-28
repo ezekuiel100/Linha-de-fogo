@@ -59,6 +59,7 @@ func _ready() -> void:
 	collision_mask = Game.LAYER_SIGHT | Game.LAYER_VEHICLE
 	heading = rotation.y
 	_sound.stream = Sfx.stream("rotor")
+	_sound.bus = Settings.EFFECTS
 	_sound.unit_size = 14.0
 	_sound.max_distance = 400.0
 	_sound.position.y = 3.0

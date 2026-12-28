@@ -1,5 +1,5 @@
 extends Node
-## Autoload: controles, preferências e estado que sobrevive ao reinício da missão.
+## Autoload: preferências e estado que sobrevive ao reinício da missão.
 
 signal show_fps_changed(on: bool)
 
@@ -45,36 +45,10 @@ var testing := false
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	testing = "--test" in OS.get_cmdline_user_args()
-	_key("move_forward", KEY_W)
-	_key("move_back", KEY_S)
-	_key("move_left", KEY_A)
-	_key("move_right", KEY_D)
-	_key("jump", KEY_SPACE)
-	_key("sprint", KEY_SHIFT)
-	_key("crouch", KEY_CTRL)
-	_key("crouch", KEY_C)
-	_key("reload", KEY_R)
-	_key("interact", KEY_E)
-	_key("grenade", KEY_G)
-	_key("machine_gun", KEY_SPACE)
-	_key("camera", KEY_V)
-	_key("night_vision", KEY_N)
-	_key("weapon_1", KEY_1)
-	_key("weapon_2", KEY_2)
-	_key("weapon_swap", KEY_Q)
-	_mouse("weapon_swap", MOUSE_BUTTON_WHEEL_UP)
-	_mouse("weapon_swap", MOUSE_BUTTON_WHEEL_DOWN)
+	# As outras teclas podem ser trocadas e ficam em settings.gd.
 	_key("pause", KEY_ESCAPE)
 	_key("fullscreen", KEY_F11)
-	_key("squad_follow", KEY_F1)
-	_key("squad_hold", KEY_F2)
 	_key("show_fps", KEY_F3)
-	_key("squad_attack", KEY_F4)
-	_key("squad_attack", KEY_T)
-	_mouse("squad_attack", MOUSE_BUTTON_MIDDLE)
-	_key("squad_quiet", KEY_F5)
-	_mouse("fire", MOUSE_BUTTON_LEFT)
-	_mouse("aim", MOUSE_BUTTON_RIGHT)
 
 	var cfg := ConfigFile.new()
 	if cfg.load(CONFIG_PATH) == OK:
@@ -94,9 +68,7 @@ func _ready() -> void:
 
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("fullscreen"):
-		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
-		DisplayServer.window_set_mode(
-			DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		Settings.set_fullscreen(DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN)
 	elif event.is_action_pressed("show_fps"):
 		set_show_fps(not show_fps)
 
@@ -162,19 +134,8 @@ func capture_mouse(on: bool) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
 
 
-func _add(action: String, event: InputEvent) -> void:
-	if not InputMap.has_action(action):
-		InputMap.add_action(action)
-	InputMap.action_add_event(action, event)
-
-
 func _key(action: String, code: Key) -> void:
 	var e := InputEventKey.new()
 	e.physical_keycode = code
-	_add(action, e)
-
-
-func _mouse(action: String, button: MouseButton) -> void:
-	var e := InputEventMouseButton.new()
-	e.button_index = button
-	_add(action, e)
+	InputMap.add_action(action)
+	InputMap.action_add_event(action, e)

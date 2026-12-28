@@ -96,6 +96,7 @@ func _ready() -> void:
 	collision_mask = Game.LAYER_SIGHT
 	wish_dir = -global_basis.z
 	_sound.stream = Sfx.stream("jet")
+	_sound.bus = Settings.EFFECTS
 	_sound.unit_size = 26.0
 	_sound.max_distance = 1200.0
 	_sound.volume_db = -60.0
@@ -123,7 +124,7 @@ func control(player: Player) -> void:
 	match phase:
 		Phase.PARKED:
 			if can_launch:
-				notice = "Segure [W] para decolar"
+				notice = Settings.hint("Segure [{move_forward}] para decolar")
 				if throttle > 0.0:
 					_launch()
 		Phase.FLYING:
@@ -140,7 +141,7 @@ func control(player: Player) -> void:
 				var home := atan2(global_position.x, global_position.z)
 				player.yaw = rotate_toward(player.yaw, home, TURN * 1.3 * get_physics_process_delta_time())
 			elif can_land():
-				notice = "Segure [S] para pousar"
+				notice = Settings.hint("Segure [{move_back}] para pousar")
 				if throttle < 0.0:
 					_begin_landing()
 

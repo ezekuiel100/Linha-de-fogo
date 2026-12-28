@@ -53,6 +53,8 @@ var enemy_spawns: Array[Dictionary] = []
 ## Navegação à parte para os tanques, que são largos demais para a da infantaria.
 var tank_map := RID()
 
+var _env: Environment
+var _sun: DirectionalLight3D
 var _foliage: ShaderMaterial
 var _noise := FastNoiseLite.new()
 var _rng := RandomNumberGenerator.new()
@@ -210,7 +212,6 @@ func _build_environment() -> void:
 	env.ambient_light_sky_contribution = 0.3
 	env.ambient_light_energy = 0.6
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.ssao_enabled = true
 	env.ssao_radius = 1.4
 	env.glow_enabled = true
 	env.glow_intensity = 0.4
@@ -227,11 +228,21 @@ func _build_environment() -> void:
 	sun.light_color = sun_color
 	sun.light_energy = 1.25
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = shadow_distance
 	if not weather.is_empty():
 		Night.apply(self, env, sun)
 	add_child(sun)
+	_env = env
+	_sun = sun
+	_apply_quality()
+	Settings.video_changed.connect(_apply_quality)
 	_build_horizon()
+
+
+func _apply_quality() -> void:
+	var q := Settings.QUALITY[Settings.quality]
+	_env.ssao_enabled = q.ssao
+	_sun.directional_shadow_mode = q.splits
+	_sun.directional_shadow_max_distance = shadow_distance * q.reach
 
 
 ## Montanhas ao fundo, só cenário.

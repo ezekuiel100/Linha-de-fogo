@@ -19,7 +19,6 @@ const MAX_HEALTH := 100.0
 const REGEN_DELAY := 5.0
 const HIT_GAP := 0.2
 const REGEN_RATE := 14.0
-const FOV_HIP := 75.0
 const FOV_SIGHT := 20.0
 
 var health := MAX_HEALTH
@@ -79,17 +78,19 @@ func _ready() -> void:
 	camera = Camera3D.new()
 	camera.near = 0.04
 	camera.far = 500.0
-	camera.fov = FOV_HIP
+	camera.fov = Settings.fov
 	_rig.add_child(camera)
 	camera.make_current()
 	weapon = Weapon.new()
 	weapon.player = self
 	camera.add_child(weapon)
+	# No menu de opções o jogo está parado, e a mudança precisa aparecer assim mesmo.
+	Settings.video_changed.connect(_update_fov)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if alive and event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var k := MOUSE_SCALE * Game.sensitivity * (camera.fov / FOV_HIP)
+		var k := MOUSE_SCALE * Game.sensitivity * (camera.fov / Settings.fov)
 		# Com a câmera inclinada numa curva, o mouse continua valendo pelo que se vê na tela.
 		var moved: Vector2 = event.screen_relative.rotated(-camera.rotation.z)
 		yaw = wrapf(yaw - moved.x * k, -PI, PI)
@@ -112,9 +113,16 @@ func _process(delta: float) -> void:
 	var lean := vehicle.view_roll() if vehicle else (0.0 if alive else 0.9)
 	var roll := lerpf(camera.rotation.z, lean, 1.0 - exp(-4.0 * delta))
 	camera.rotation = Vector3(clampf(pitch + recoil.y, -1.55, 1.55), yaw + recoil.x, roll) + jolt
-	camera.fov = lerpf(FOV_HIP, weapon.gun.aim_fov, weapon.aim_amount) + (4.0 if sprinting else 0.0)
+	_update_fov()
+
+
+func _update_fov() -> void:
 	if vehicle:
-		camera.fov = lerpf(FOV_HIP, FOV_SIGHT, smoothstep(0.0, 1.0, _sight)) + vehicle.view_fov()
+		camera.fov = lerpf(Settings.fov, FOV_SIGHT, smoothstep(0.0, 1.0, _sight)) + vehicle.view_fov()
+		return
+	# Sem luneta, a mira aproxima sempre na mesma proporção do campo de visão escolhido.
+	var aimed := weapon.gun.aim_fov * (1.0 if weapon.gun.scoped else Settings.fov / Settings.FOV_DEFAULT)
+	camera.fov = lerpf(Settings.fov, aimed, weapon.aim_amount) + (4.0 if sprinting else 0.0)
 
 
 func _physics_process(delta: float) -> void:

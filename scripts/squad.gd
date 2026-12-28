@@ -28,7 +28,8 @@ var _point_order := false
 
 func _input(event: InputEvent) -> void:
 	# Guarda inclusive um toque que termina antes do próximo passo da física.
-	if event.is_action_pressed("squad_attack") or (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F4):
+	# Alguns teclados mandam F4 sem o código físico.
+	if event.is_action_pressed("squad_attack") or (event is InputEventKey and event.pressed and not event.echo and event.keycode in Settings.keys.squad_attack):
 		_attack_pending = true
 
 

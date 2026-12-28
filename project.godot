@@ -9,6 +9,7 @@ config/features=PackedStringArray("4.8", "Forward Plus")
 [autoload]
 
 Game="*res://scripts/game.gd"
+Settings="*res://scripts/settings.gd"
 Sfx="*res://scripts/sfx.gd"
 Progress="*res://scripts/progress.gd"
 
