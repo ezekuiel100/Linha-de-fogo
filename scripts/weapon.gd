@@ -24,6 +24,19 @@ var grenades := MAX_GRENADES
 var aim_amount := 0.0
 var spread := 0.01
 var reloading := false
+## Guardada: as mãos somem e nada responde. Na base, só se atira no campo de treinamento.
+var holstered := false:
+	set(on):
+		if on == holstered:
+			return
+		holstered = on
+		if on:
+			stow()
+		else:
+			draw()
+## Balas disparadas e balas que acertaram alguém, para as estatísticas.
+var shots := 0
+var hits := 0
 var ammo: int:
 	get: return gun.ammo
 var reserve: int:
@@ -109,7 +122,7 @@ func draw() -> void:
 	_motion = Motion.new()
 	_last_look = Vector2(player.yaw, player.pitch)
 	_animate(0.0, 0.0)
-	show()
+	visible = not holstered
 
 
 ## Olhando pela luneta: a arma some e a interface desenha a mira.
@@ -152,7 +165,7 @@ func select(index: int) -> void:
 
 
 func _process(delta: float) -> void:
-	if not player.alive or player.seat or player.vehicle:
+	if not player.alive or player.seat or player.vehicle or holstered:
 		return
 	_cooldown = maxf(_cooldown - delta, 0.0)
 	_kick *= exp(-lerpf(21.0, 12.0, clampf(gun.kick / 3.2, 0, 1)) * delta)
@@ -329,7 +342,14 @@ func _fire_bullets() -> void:
 			var target: Object = hit.collider
 			var amount := gun.damage * gun.damage_share(from.distance_to(to))
 			var sound := "impact"
-			if target is Enemy:
+			if target is PracticeTarget:
+				var head: bool = target.is_head(to)
+				if head:
+					amount *= gun.head_mult
+					head_hurt[target] = head_hurt.get(target, 0.0) + amount
+				hurt[target] = hurt.get(target, 0.0) + amount
+				Fx.root.impact(to, hit.normal, Color(0.85, 0.8, 0.7), false)
+			elif target is Enemy:
 				var head: bool = target.is_head(to)
 				var plated: bool = target.is_plated(from, head)
 				if head:
@@ -355,9 +375,15 @@ func _fire_bullets() -> void:
 		if gun.flash:
 			Fx.root.tracer(gun.muzzle.global_position, to, Color(1.0, 0.85, 0.5))
 
+	shots += 1
+	if not hurt.is_empty():
+		hits += 1
 	for target: Object in hurt:
 		var amount: float = hurt[target]
-		if target is Enemy:
+		if target is PracticeTarget:
+			var head: bool = head_hurt.get(target, 0.0) >= amount * 0.5
+			_report(target.take_hit(amount, head), head)
+		elif target is Enemy:
 			var head: bool = head_hurt.get(target, 0.0) >= amount * 0.5
 			target.take_damage(amount, player.global_position, head)
 			_report(not target.is_alive(), head)

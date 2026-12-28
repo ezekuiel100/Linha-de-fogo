@@ -1,0 +1,394 @@
+class_name BasePanels
+extends Control
+## Telas da base: bancada de armas, mapa das missões, medalhas e fichas dos veículos.
+## Cada uma ocupa a tela inteira por cima do jogo parado; Esc ou "Fechar" volta para a base.
+
+signal closed
+signal weapon_changed(index: int)
+signal part_changed(index: int)
+signal mission_chosen(index: int, night: bool)
+
+const INK := Color(0.96, 0.93, 0.85)
+const AMBER := Color(0.95, 0.65, 0.2)
+const DIM := Color(0.68, 0.7, 0.7)
+const BACK := Color(0.055, 0.07, 0.078, 0.95)
+const NIGHT := Color("bde1ff")
+const GOOD := Color("57d98b")
+const BAD := Color("ef7a5c")
+const DARK_TEXT := Color(0.1, 0.07, 0.03)
+
+var _column: VBoxContainer
+var _weapon := 0
+
+
+func _init() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+
+
+static func bench(index: int) -> BasePanels:
+	var p := BasePanels.new()
+	p._weapon = index
+	p._side_panel(580)
+	p._column.add_theme_constant_override("separation", 7)
+	p._fill_bench()
+	return p
+
+
+static func card(info: Dictionary) -> BasePanels:
+	var p := BasePanels.new()
+	p._side_panel(560)
+	p._fill_card(info)
+	return p
+
+
+static func missions() -> BasePanels:
+	var p := BasePanels.new()
+	p._fill_map()
+	return p
+
+
+static func records() -> BasePanels:
+	var p := BasePanels.new()
+	p._fill_records()
+	return p
+
+
+# --- Peças da interface ------------------------------------------------------
+
+func _box(color: Color, margin := 28.0, radius := 0) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = color
+	s.set_content_margin_all(margin)
+	s.set_corner_radius_all(radius)
+	return s
+
+
+## Coluna à direita; o resto da tela mostra o objeto na câmera da base.
+func _side_panel(wide: float) -> void:
+	var panel := PanelContainer.new()
+	panel.anchor_left = 1.0
+	panel.anchor_right = 1.0
+	panel.anchor_bottom = 1.0
+	panel.offset_left = -wide
+	panel.add_theme_stylebox_override("panel", _box(BACK, 34))
+	add_child(panel)
+	_column = VBoxContainer.new()
+	_column.add_theme_constant_override("separation", 10)
+	panel.add_child(_column)
+
+
+func _label(parent: Control, text: String, font_size: int, color := INK, wrap := false) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_color", color)
+	if wrap:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(l)
+	return l
+
+
+func _gap(parent: Control, tall: float, grow := false) -> void:
+	var c := Control.new()
+	c.custom_minimum_size.y = tall
+	if grow:
+		c.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	parent.add_child(c)
+
+
+func _button(parent: Control, text: String, action: Callable, strong := false) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size.y = 50
+	b.add_theme_font_size_override("font_size", 20)
+	_plain_look(b)
+	if strong:
+		for state: String in ["normal", "hover", "pressed", "focus"]:
+			b.add_theme_stylebox_override(state, _box(AMBER.lightened(0.15) if state == "hover" else AMBER, 8, 3))
+		for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			b.add_theme_color_override(state, DARK_TEXT)
+	b.pressed.connect(action)
+	parent.add_child(b)
+	return b
+
+
+func _close_button(parent: Control) -> void:
+	_button(parent, "Fechar  [Esc]", closed.emit)
+
+
+## Fundo claro o bastante para o botão aparecer sobre o painel escuro.
+func _plain_look(b: Button) -> void:
+	for state: String in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(state, _box(Color(1, 1, 1, 0.17 if state == "hover" else 0.09), 6, 3))
+	var ring := _box(Color.TRANSPARENT, 6, 3)
+	ring.set_border_width_all(2)
+	ring.border_color = Color(INK, 0.7)
+	b.add_theme_stylebox_override("focus", ring)
+
+
+## Linha de opções em que uma fica marcada.
+func _choices(parent: Control, titles: Array, current: int, action: Callable, font_size := 17) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	parent.add_child(row)
+	var group := ButtonGroup.new()
+	for i in titles.size():
+		var b := Button.new()
+		b.text = titles[i]
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = i == current
+		b.custom_minimum_size.y = 40
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", font_size)
+		_plain_look(b)
+		for state: String in ["pressed", "hover_pressed"]:
+			b.add_theme_stylebox_override(state, _box(AMBER, 6, 3))
+			b.add_theme_color_override("font_%s_color" % state, DARK_TEXT)
+		b.pressed.connect(action.bind(i))
+		row.add_child(b)
+	return row
+
+
+## Barra com nome e valor. `was` marca o valor sem as peças.
+func _bar(parent: Control, title: String, text: String, value: float, color := INK, was := -1.0) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	parent.add_child(row)
+	var name_label := _label(row, title, 17, DIM)
+	name_label.custom_minimum_size.x = 150
+	var bar := Control.new()
+	bar.custom_minimum_size = Vector2(120, 22)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.draw.connect(func() -> void:
+		var area := Rect2(0, 7, bar.size.x, 9)
+		bar.draw_rect(area, Color(1, 1, 1, 0.1))
+		bar.draw_rect(Rect2(area.position, Vector2(area.size.x * value, area.size.y)), color)
+		if was >= 0.0:
+			bar.draw_rect(Rect2(area.size.x * was - 1.5, 3, 3, 17), Color(INK, 0.75)))
+	row.add_child(bar)
+	var number := _label(row, text, 18, color)
+	number.custom_minimum_size.x = 76
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+
+func _clear(box: Control) -> void:
+	for child in box.get_children():
+		box.remove_child(child)
+		child.queue_free()
+
+
+# --- Bancada -----------------------------------------------------------------
+
+func _fill_bench() -> void:
+	_clear(_column)
+	_label(_column, "BANCADA", 34, AMBER)
+	_label(_column, "As peças valem no treino e nas missões.", 17, DIM)
+	_choices(_column, Gun.PRIMARIES.map(func(g: Dictionary) -> String: return g.title), _weapon, func(i: int) -> void:
+		_weapon = i
+		weapon_changed.emit(i)
+		_fill_bench.call_deferred(), 14)
+	_gap(_column, 2)
+	var mods: Dictionary = Game.mods.get(_weapon, {})
+	for slot: String in GunMods.FITS[_weapon]:
+		var data: Dictionary = GunMods.SLOTS[slot]
+		var now := GunMods.chosen(mods, slot)
+		_label(_column, data.title.to_upper(), 15, AMBER)
+		_choices(_column, data.parts.map(func(part: Dictionary) -> String: return part.title), now, func(i: int) -> void:
+			Game.set_mod(_weapon, slot, i)
+			Sfx.play("swap", -4.0)
+			part_changed.emit(_weapon)
+			_fill_bench.call_deferred(), 15)
+		_label(_column, data.parts[now].about, 15, DIM, true)
+	_gap(_column, 0, true)
+	var fitted := Gun.primary(_weapon)
+	var stock := Gun._stock(_weapon)
+	var before := GunMods.bars(stock)
+	var after := GunMods.bars(fitted)
+	for i in after.size():
+		var color := INK
+		if not is_equal_approx(after[i].value, before[i].value):
+			# Nas duas primeiras barras, mais é melhor; nas outras, menos.
+			color = GOOD if (after[i].value > before[i].value) == (i < 2) else BAD
+		_bar(_column, after[i].title, after[i].text, after[i].value, color, before[i].value)
+	fitted.free()
+	stock.free()
+	_gap(_column, 4)
+	_close_button(_column)
+
+
+# --- Ficha do veículo --------------------------------------------------------
+
+func _fill_card(info: Dictionary) -> void:
+	var numbers := Hangar.numbers(info)
+	_label(_column, "FICHA TÉCNICA", 16, DIM)
+	_label(_column, info.name.to_upper(), 40, AMBER)
+	_label(_column, info.about, 19, INK, true)
+	_gap(_column, 8)
+	_bar(_column, "Velocidade", "%d km/h" % roundi(numbers.x), sqrt(numbers.x / Hangar.TOP_SPEED))
+	_bar(_column, "Resistência", str(int(numbers.y)), numbers.y / Hangar.TOP_HEALTH)
+	_gap(_column, 8)
+	_label(_column, "ARMAMENTO", 15, AMBER)
+	_label(_column, info.arms, 19, INK, true)
+	_label(_column, "ONDE USAR", 15, AMBER)
+	_label(_column, "Missão: " + info.where, 19)
+	_label(_column, "CONTROLES", 15, AMBER)
+	for line: String in Hangar.controls(info).split("\n"):
+		for part in line.split("      ", false):
+			_label(_column, part, 16, DIM)
+	_gap(_column, 0, true)
+	_close_button(_column)
+
+
+# --- Mapa das missões --------------------------------------------------------
+
+func _fill_map() -> void:
+	var back := PanelContainer.new()
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	back.add_theme_stylebox_override("panel", _box(BACK, 40))
+	add_child(back)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 34)
+	back.add_child(row)
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation", 14)
+	row.add_child(left)
+	_label(left, "SALA DE OPERAÇÕES", 34, AMBER)
+	var frame := AspectRatioContainer.new()
+	frame.ratio = OpsMap.SIZE.x / OpsMap.SIZE.y
+	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	frame.alignment_vertical = AspectRatioContainer.ALIGNMENT_BEGIN
+	left.add_child(frame)
+	var map := OpsMap.new()
+	frame.add_child(map)
+	_label(left, "Escolha um ponto do mapa. Verde: missão já cumprida.", 17, DIM)
+	_column = VBoxContainer.new()
+	_column.custom_minimum_size.x = 440
+	_column.add_theme_constant_override("separation", 12)
+	row.add_child(_column)
+	# Começa pela primeira missão que falta cumprir.
+	for i in MissionList.ALL.size():
+		if not Progress.cleared(i):
+			map.selected = i
+			break
+	map.picked.connect(func(i: int) -> void:
+		Sfx.play("beep", -14.0, 0.0)
+		_fill_order.call_deferred(i))
+	_fill_order(map.selected)
+
+
+func _fill_order(i: int) -> void:
+	_clear(_column)
+	var m := MissionList.ALL[i]
+	_label(_column, m.title, 30, AMBER, true)
+	_label(_column, m.feature, 18, DIM)
+	_label(_column, m.text, 19, INK, true)
+	_gap(_column, 4)
+	_label(_column, "MELHOR TEMPO", 15, AMBER)
+	var only_night: bool = m.get("night_only", false)
+	for night: bool in ([true] if only_night else [false, true]):
+		var line := HBoxContainer.new()
+		_column.add_child(line)
+		var title := _label(line, "Noite" if night else "Dia", 18, NIGHT if night else INK)
+		title.custom_minimum_size.x = 90
+		var best := Progress.best_time(i, night)
+		_label(line, "%d:%02d" % [int(best) / 60, int(best) % 60] if best > 0.0 else "ainda não cumprida", 18, GOOD if best > 0.0 else DIM)
+	if m.has("loadout"):
+		_label(_column, "ARMA PRINCIPAL", 15, AMBER)
+		_label(_column, "%s. Troque no arsenal ou nas instruções." % Gun.PRIMARIES[Game.primary].title, 18, INK, true)
+	_gap(_column, 0, true)
+	if not only_night:
+		_button(_column, "Partir de dia", mission_chosen.emit.bind(i, false), true)
+	_button(_column, "Partir à noite  ·  " + m.weather.title, mission_chosen.emit.bind(i, true), only_night)
+	_close_button(_column)
+
+
+# --- Medalhas e estatísticas -------------------------------------------------
+
+func _fill_records() -> void:
+	var back := PanelContainer.new()
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	back.add_theme_stylebox_override("panel", _box(BACK, 40))
+	add_child(back)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 40)
+	back.add_child(row)
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation", 16)
+	row.add_child(left)
+	_label(left, "MEDALHAS  ·  %d de %d" % [Progress.medals_won(), Progress.MEDALS.size()], 34, AMBER)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 14)
+	left.add_child(grid)
+	for medal in Progress.MEDALS:
+		grid.add_child(_medal(medal))
+
+	_column = VBoxContainer.new()
+	_column.custom_minimum_size.x = 400
+	_column.add_theme_constant_override("separation", 9)
+	row.add_child(_column)
+	_label(_column, "ESTATÍSTICAS", 34, AMBER)
+	var s := Progress.stats
+	var minutes := int(s.time) / 60
+	var played: int = s.won + s.lost
+	for line: Array in [
+			["Missões cumpridas", str(s.won)], ["Missões fracassadas", str(s.lost)],
+			["Aproveitamento", "%d%%" % roundi(100.0 * s.won / played) if played > 0 else "sem partidas"],
+			["Tempo em missão", "%d h %02d min" % [minutes / 60, minutes % 60] if minutes >= 60 else "%d min" % minutes],
+			["Inimigos abatidos", str(s.kills)], ["Tiros na cabeça", str(s.headshots)],
+			["Veículos e canhões", str(s.wrecks)],
+			["Precisão a pé", "%d%%" % roundi(Progress.accuracy() * 100.0) if s.shots > 0 else "sem tiros"],
+			["Recorde do treino", "%d pontos" % Progress.range_best]]:
+		var item := HBoxContainer.new()
+		_column.add_child(item)
+		_label(item, line[0], 19, DIM).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_label(item, line[1], 19)
+		var rule := ColorRect.new()
+		rule.color = Color(1, 1, 1, 0.08)
+		rule.custom_minimum_size.y = 1
+		_column.add_child(rule)
+	_gap(_column, 0, true)
+	_close_button(_column)
+
+
+func _medal(medal: Dictionary) -> Control:
+	var won := Progress.has_medal(medal)
+	var cell := PanelContainer.new()
+	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cell.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cell.add_theme_stylebox_override("panel", _box(Color(1, 1, 1, 0.09 if won else 0.035), 14, 4))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	cell.add_child(row)
+	var icon := Control.new()
+	icon.custom_minimum_size = Vector2(50, 96)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.draw.connect(func() -> void:
+		var ribbon: Color = medal.ribbon if won else Color("37434a")
+		icon.draw_colored_polygon([Vector2(9, 0), Vector2(41, 0), Vector2(41, 40), Vector2(25, 52), Vector2(9, 40)], ribbon)
+		icon.draw_rect(Rect2(21, 0, 8, 44), INK if won else Color("47545c"))
+		icon.draw_circle(Vector2(25, 70), 22, Color("8a6420") if won else Color("262f34"))
+		icon.draw_circle(Vector2(25, 70), 19, Color("e6b84a") if won else Color("303b41"))
+		var star := PackedVector2Array()
+		for i in 10:
+			star.append(Vector2(25, 70) + Vector2.from_angle(-PI / 2.0 + i * PI / 5.0) * (13.0 if i % 2 == 0 else 5.5))
+		icon.draw_colored_polygon(star, Color("8a6420") if won else Color("47545c")))
+	row.add_child(icon)
+	var text := VBoxContainer.new()
+	text.alignment = BoxContainer.ALIGNMENT_CENTER
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(text)
+	_label(text, medal.name, 20, INK if won else DIM, true)
+	_label(text, medal.text, 15, DIM, true)
+	var goal := Progress.goal(medal)
+	if won:
+		_label(text, "Conquistada", 15, GOOD)
+	elif goal > 1:
+		_label(text, "%d de %d" % [Progress.count(medal), goal], 15, AMBER)
+	return cell

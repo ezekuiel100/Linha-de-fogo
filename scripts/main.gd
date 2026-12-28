@@ -27,7 +27,7 @@ func _ready() -> void:
 	level.add_child(Fx.new())
 	level.add_child(Voices.new())
 	world = MissionList.make_world(Game.mission)
-	if MissionList.ALL[Game.mission].get("night_only", false):
+	if not Game.at_base() and MissionList.ALL[Game.mission].get("night_only", false):
 		Game.night = true
 	if Game.night:
 		world.weather = MissionList.ALL[Game.mission].weather
@@ -53,6 +53,8 @@ func _ready() -> void:
 	hud.mission_chosen.connect(_choose)
 	hud.primary_chosen.connect(_equip)
 	hud.loadout_pressed.connect(_to_briefing)
+	hud.base_pressed.connect(_to_base)
+	hud.map_pressed.connect(func() -> void: (mission as BaseMission).open_map())
 	player.died.connect(_finish.bind(false))
 	player.weapon.hit_enemy.connect(func(_killed: bool, head: bool) -> void:
 		if head:
@@ -93,6 +95,8 @@ func _ready() -> void:
 		Game.capture_mouse(false)
 		if Game.show_title:
 			hud.show_title()
+			if mission is BaseMission:
+				mission.title_view()
 		else:
 			hud.show_briefing(Game.mission)
 
@@ -165,8 +169,29 @@ func _pause() -> void:
 
 func _resume() -> void:
 	hud.hide_menu()
+	if mission is BaseMission:
+		mission.panel_closed()
 	get_tree().paused = false
 	Game.capture_mouse(true)
+
+
+## Tela da base: bancada, mapa, medalhas ou ficha. Fecha com Esc ou com o botão dela.
+func open_panel(panel: BasePanels) -> void:
+	panel.closed.connect(_resume)
+	get_tree().paused = true
+	Game.capture_mouse(false)
+	hud.open_panel(panel)
+
+
+func _to_base() -> void:
+	Game.show_title = false
+	Game.briefing_seen = true
+	if Game.at_base():
+		_resume()
+		return
+	Game.mission = Game.BASE
+	Game.night = false
+	_restart()
 
 
 func _to_title() -> void:
@@ -188,6 +213,7 @@ func _equip(index: int) -> void:
 
 func _choose(index: int, night := false) -> void:
 	Game.show_title = false
+	Game.briefing_seen = false
 	if index == Game.mission and night == Game.night:
 		hud.show_briefing(index)
 		return
@@ -223,4 +249,6 @@ func _finish(won: bool) -> void:
 	else:
 		stats += "     Abatidos: %d" % _kills
 		stats += "     Veículos e canhões: %d" % _wrecks if _wrecks > 0 else "     Tiros na cabeça: %d" % _headshots
-	hud.show_result(won, mission.victory_text() if won else info.lost, stats)
+	var medals := Progress.record_mission(Game.mission, Game.night, won, _time, {"kills": _kills, "headshots": _headshots,
+		"wrecks": _wrecks, "shots": player.weapon.shots, "hits": player.weapon.hits})
+	hud.show_result(won, mission.victory_text() if won else info.lost, stats, medals)

@@ -74,8 +74,14 @@ var held_grenade := Node3D.new()
 var slide := Node3D.new()
 
 
-## Arma principal pela posição em PRIMARIES.
+## Arma principal pela posição em PRIMARIES, com as peças escolhidas na bancada.
 static func primary(index: int) -> Gun:
+	var g := _stock(index)
+	GunMods.fit(g, index, Game.mods.get(index, {}))
+	return g
+
+
+static func _stock(index: int) -> Gun:
 	match index:
 		1: return shotgun()
 		2: return sniper()

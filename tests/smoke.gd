@@ -22,9 +22,11 @@ func _ready() -> void:
 		"stealth": _stealth_and_patrol, "combat": _combat_and_defeat, "kinds": _kinds, "kinds_views": _kinds_views, "voices": _voices,
 		"patrol": _patrol, "boat": _patrol, "tank": _tank, "plains": _plains, "chopper": _chopper, "missile": _missile,
 		"jungle": _jungle, "jungle_views": _jungle_views,
-		"jet": _jet, "jet_safety": _jet_safety, "dogfight": _dogfight, "sea": _sea, "sea_views": _sea_views, "fps": _fps, "restart": _restart}
+		"jet": _jet, "jet_safety": _jet_safety, "dogfight": _dogfight, "sea": _sea, "sea_views": _sea_views, "fps": _fps, "restart": _restart,
+		"base": _base, "base_views": _base_views}
 	var missions := {"patrol": 1, "boat": 2, "tank": 1, "plains": 1, "chopper": 2, "missile": 2, "jungle": 2, "jungle_views": 2,
-		"jet": 3, "jet_safety": 3, "dogfight": 3, "sea": 3, "sea_views": 3, "shadow": 4}
+		"jet": 3, "jet_safety": 3, "dogfight": 3, "sea": 3, "sea_views": 3, "shadow": 4,
+		"base": Game.BASE, "base_views": Game.BASE}
 	check("parte existe", part == "" or parts.has(part), part)
 	for key: String in parts:
 		if part == "" or part == key:
@@ -2325,6 +2327,27 @@ func _restart() -> void:
 	while not tree.current_scene.ready_to_play:
 		await tree.process_frame
 	check("trocar de arma volta às instruções da mesma missão", Game.mission == 0 and not Game.show_title and not Game.briefing_seen)
+	# Da missão à base, da tela inicial ao convés, e da base a uma missão só noturna e de volta.
+	for turn in 2:
+		tree.current_scene._to_base()
+		await wait(0.5)
+		while not tree.current_scene.ready_to_play:
+			await tree.process_frame
+		var base := tree.current_scene
+		check("volta à base de dia", Game.at_base() and not Game.night and base.mission is BaseMission and not tree.paused)
+		tree.paused = true
+		base.hud.show_title()
+		base.mission.title_view()
+		check("tela inicial mostra o navio", not base.player.camera.is_current())
+		base.hud._box.find_children("*", "Button", false, false)[0].pressed.emit()
+		check("entra no porta-aviões", not tree.paused and base.player.camera.is_current() and not base.hud._menu.visible)
+		if turn == 0:
+			base.mission.open_map()
+			base.hud.panel.mission_chosen.emit(4, true)
+			await wait(0.5)
+			while not tree.current_scene.ready_to_play:
+				await tree.process_frame
+			check("parte da base para a Operação Sombra", Game.mission == 4 and Game.night and tree.current_scene.world is ShadowWorld)
 	# Escolher outra missão no menu troca o mapa; voltar traz o deserto.
 	var worlds := [DesertWorld, PlainsWorld, JungleWorld, SeaWorld, ShadowWorld]
 	for index: int in [4, 3, 2, 1, 0]:
@@ -2496,3 +2519,345 @@ func _patrol() -> void:
 		check("esteira", tank.broken_track > 0)
 		await wait(11)
 		check("reparo", tank.broken_track == 0 and tank.health == tank.max_health)
+
+
+# --- Base ----------------------------------------------------------------------
+
+## Anda até o ponto pelas próprias teclas, para provar que o caminho existe.
+func walk_to(target: Vector3, limit := 12.0) -> bool:
+	var t := 0.0
+	press("move_forward")
+	while t < limit:
+		var to := target - player.global_position
+		if Vector2(to.x, to.z).length() < 0.6:
+			break
+		player.yaw = atan2(-to.x, -to.z)
+		player.pitch = 0.0
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+	release("move_forward")
+	return t < limit and absf(target.y - player.global_position.y) < 1.2
+
+
+func _base() -> void:
+	var m: BaseMission = main.mission
+	var w: BaseWorld = main.world
+	var hud: Hud = main.hud
+	check("começa no convés, desarmado", m.place == "Convés" and player.weapon.holstered and not player.weapon.visible)
+	await tap("fire")
+	check("não atira fora do treino", player.weapon.ammo == 30 and player.weapon.shots == 0)
+
+	# Do convés às salas, a pé, pela escada
+	place(Vector3(11.4, 17.1, 5.0), Vector3(11.4, 18, 20))
+	for step: Array in [[Vector3(11.4, 17, 9.8), "porta da escada"], [Vector3(11.4, 11.5, 19.6), "patamar"], [Vector3(9.2, 11.5, 19.6), "volta do patamar"],
+			[Vector3(9.2, 6, 9.4), "pé da escada"], [Vector3(6.2, 6, 9.4), "saída da escada"], [Vector3(4.5, 6, 12.5), "saguão"], [Vector3(0, 6, 12.5), "corredor"],
+			[Vector3(0, 6, 17), "frente do arsenal"], [Vector3(-5, 6, 17), "arsenal"]]:
+		check("a pé: " + step[1], await walk_to(step[0]), str(player.global_position.round()))
+	check("reconhece o arsenal", m.place == "Arsenal" and "Arsenal" in Progress.visited)
+
+	# Armas da parede e bancada
+	var spot := w.interior.gun_spots[2]
+	place(Vector3(spot.x, 6.05, 19.9), spot)
+	await wait(0.3)
+	check("oferece a arma da parede", player.prompt.contains("Precisão"), player.prompt)
+	await tap("interact")
+	await wait(0.2)
+	check("equipa a arma da parede", Game.primary == 2 and player.weapon.gun.scoped and player.weapon.holstered and not player.weapon.visible)
+	place(Vector3(-12.2, 6.05, 13.2), w.interior.bench)
+	await wait(0.3)
+	check("oferece a bancada", player.prompt.contains("personalizar"), player.prompt)
+	await tap("interact")
+	check("bancada abre com o jogo parado", get_tree().paused and hud.panel is BasePanels)
+	main._resume()
+	check("bancada fecha", not get_tree().paused and hud.panel == null and player.camera.is_current())
+	await wait(0.2)
+	for i in Gun.PRIMARIES.size():
+		var stock := Gun._stock(i)
+		for slot: String in GunMods.FITS[i]:
+			for part in range(1, GunMods.SLOTS[slot].parts.size()):
+				var g := Gun._stock(i)
+				GunMods.fit(g, i, {slot: part})
+				var changed := g.noise != stock.noise or g.kick != stock.kick or g.mag_size != stock.mag_size or g.aim_fov != stock.aim_fov
+				check("peça %s/%d em %s" % [slot, part, g.title], changed == (slot != "pintura"))
+				g.free()
+		stock.free()
+	m.open_bench()
+	m._show_on_bench(0)
+	hud.panel.part_changed.emit(0)
+	Game.set_mod(0, "carregador", 1)
+	Game.set_mod(0, "cano", 1)
+	main._equip(0)
+	hud.panel.part_changed.emit(0)
+	for i in Gun.PRIMARIES.size():
+		for part in [1, 2]:
+			for slot: String in GunMods.FITS[i]:
+				Game.set_mod(i, slot, mini(part, GunMods.SLOTS[slot].parts.size() - 1))
+			var bench := BasePanels.bench(i)
+			hud.add_child(bench)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var tall: float = bench._column.get_combined_minimum_size().y + 68.0
+			check("bancada cabe na tela: arma %d, peças %d" % [i, part], tall <= 900.0, str(tall))
+			bench.queue_free()
+	Game.mods = {0: {"carregador": 1, "cano": 1}}
+	main._equip(0)
+	check("peças valem na arma equipada", player.weapon.ammo == 40 and not player.weapon.gun.flash, str(player.weapon.ammo))
+	main._resume()
+
+	# Do arsenal ao treino por dentro
+	place(Vector3(-8, 6.05, 11), Vector3(-8, 7.6, 0))
+	check("a pé: treino", await walk_to(Vector3(-8, 6, 6)))
+	await wait(0.2)
+	check("arma liberada no treino", m.place == "Campo de treinamento" and not player.weapon.holstered and player.weapon.visible)
+	var t := m.training
+	for target in t.targets:
+		target.reach = 0.0
+	var near := t.targets[0]
+	place(Vector3(near.global_position.x, 6.05, 5.2), near.global_position + Vector3(0, 1.0, 0))
+	await wait(0.3)
+	press("aim")
+	await wait(0.6)
+	press("fire")
+	await wait(0.6)
+	release("fire")
+	check("rajada derruba o alvo", not near.is_up())
+	await wait(1.6)
+	check("alvo volta a ficar de pé", near.is_up() and near.health == PracticeTarget.HEALTH)
+	aim_at(near.global_position + Vector3(0, 1.6, 0))
+	await wait(0.15)
+	await tap("fire")
+	await wait(0.1)
+	check("um tiro na cabeça derruba", not near.is_up())
+	release("aim")
+	await wait(0.4)
+	player.weapon.guns[0].ammo = 1
+	await wait(0.1)
+	check("reserva não acaba", player.weapon.reserve == player.weapon.gun.max_reserve)
+	Blast.at(t.targets[2].global_position + Vector3(0, 0.3, 1), 7.0, 165.0)
+	check("explosão derruba o alvo e não fere na base", not t.targets[2].is_up())
+	player.take_damage(50.0, Vector3.ZERO)
+	check("ninguém se machuca", player.health == 100.0)
+
+	# Desafio
+	place(w.interior.range_console + Vector3(0, 0.05, 1.2), w.interior.range_console + Vector3(0, 1, 0))
+	await wait(0.3)
+	check("oferece o desafio", player.prompt.contains("começar o desafio"), player.prompt)
+	await tap("interact")
+	check("desafio em contagem", t.running())
+	await wait(TrainingRange.COUNTDOWN + 0.3)
+	check("desafio valendo", t.left > 0.0)
+	t.targets[0].stand()
+	t.targets[0].take_hit(200.0, true)
+	t.targets[6].stand()
+	t.targets[6].take_hit(200.0, false)
+	check("pontos por distância e cabeça", t.score == 70, str(t.score))
+	t.left = 0.05
+	await wait(0.3)
+	check("recorde gravado", not t.running() and Progress.range_best == 70)
+	t.start()
+	place(Vector3(0, 6.05, 12), Vector3(0, 7, 20))
+	await wait(0.3)
+	check("sair cancela o desafio e guarda a arma", not t.running() and player.weapon.holstered)
+
+	# Salas
+	check("a pé: operações", await walk_to(Vector3(0, 6, 27.9)) and await walk_to(Vector3(-4.4, 6, 27.9)))
+	await wait(0.2)
+	check("oferece o mapa", player.prompt.contains("mapa"), player.prompt)
+	await tap("interact")
+	check("mapa aberto", hud.panel != null and get_tree().paused)
+	var map: OpsMap = hud.panel.find_children("*", "Control", true, false).filter(func(c: Control) -> bool: return c is OpsMap)[0]
+	check("um ponto por missão", map._pins.size() == MissionList.ALL.size())
+	for i in MissionList.ALL.size():
+		map._pins[i].pressed.emit()
+		await get_tree().process_frame
+		var title: Label = hud.panel._column.get_child(0)
+		check("mapa mostra " + MissionList.ALL[i].title, title.text == MissionList.ALL[i].title)
+	main._resume()
+	check("a pé: alojamento", await walk_to(Vector3(0, 6, 27.9)) and await walk_to(Vector3(4, 6, 27.9)))
+	place(Vector3(7, 6.05, 23.6), w.interior.cabinet)
+	await wait(0.3)
+	check("oferece as medalhas", player.prompt.contains("medalhas"), player.prompt)
+	await tap("interact")
+	check("medalhas abertas", hud.panel != null)
+	main._resume()
+
+	# Hangar e elevador
+	place(Vector3(0, 6.05, 31), Vector3(0, 7, 60))
+	check("a pé: hangar", await walk_to(Vector3(0, 6, 40)))
+	check("um exemplar de cada veículo", w.interior.hangar.exhibits.size() == 9)
+	check("veículos do hangar não são alvos", get_tree().get_nodes_in_group("armor").size() == 1)
+	for item in w.interior.hangar.exhibits:
+		place(Vector3(item.pos.x * 0.4, 6.05, item.pos.z), item.pos)
+		await wait(0.12)
+		check("ficha: " + item.info.name, player.prompt.contains(item.info.name), player.prompt)
+		m.open_card(item)
+		await get_tree().process_frame
+		main._resume()
+	check("todos os lugares visitados", BaseMission.PLACES.all(func(p: String) -> bool: return p in Progress.visited), str(Progress.visited))
+	var lift := w.lift
+	place(Vector3(1.0, 6.05, 90), Vector3(2, 7, 90))
+	await wait(0.3)
+	check("chama o elevador", player.prompt.contains("chamar"), player.prompt)
+	await tap("interact")
+	await wait(9.0)
+	check("elevador desceu", not lift.moving() and lift.is_down(), str(lift.position.y))
+	check("sobe na plataforma a pé", await walk_to(Vector3(1.0, 6, 87)) and await walk_to(Vector3(4.2, 6, 87)) and await walk_to(Vector3(3.6, 6, 90)))
+	check("usa o elevador da plataforma", player.prompt.contains("usar"), player.prompt)
+	await tap("interact")
+	await wait(9.0)
+	check("sobe com o jogador", not lift.moving() and absf(player.global_position.y - Carrier.DECK) < 0.2, str(player.global_position))
+	check("a pé: volta ao convés", await walk_to(Vector3(4.2, 17, 87)) and await walk_to(Vector3(1.0, 17, 87)))
+	place(Vector3(8, 6.05, 90), Vector3(8, 7, 70))
+	lift.toggle()
+	await wait(9.0)
+	check("elevador não esmaga quem está embaixo", lift.position.y > player.global_position.y + 1.7, str(lift.position.y))
+
+	# Convés
+	place(Vector3(0.6, 17.05, 33), Vector3(-6, 18, -8))
+	for j in w.traffic.jets:
+		j._leave()
+		j.timer = 999.0
+	var jet := w.traffic.jets[0]
+	jet.position = DeckJet._catapult()
+	jet.rotation = Vector3.ZERO
+	jet.phase = DeckJet.Phase.READY
+	jet.timer = 0.2
+	jet.visible = true
+	await wait(0.6)
+	check("caça decola", jet.phase == DeckJet.Phase.LAUNCH)
+	await wait(4.0)
+	check("caça sobe", jet.phase == DeckJet.Phase.CLIMB and jet.position.y > 25.0, str(jet.position))
+	jet._begin_approach()
+	await wait(14.6)
+	check("caça pousa", jet.phase in [DeckJet.Phase.ROLL, DeckJet.Phase.TAXI], str(jet.position))
+	await wait(17.0)
+	check("caça taxia até a catapulta", jet.phase == DeckJet.Phase.READY and jet.position.distance_to(DeckJet._catapult()) < 0.2, str(jet.position))
+	place(Vector3(-6, 17.05, -40), Vector3(-6, 18, -60))
+	jet.timer = 0.1
+	await wait(1.0)
+	check("não decola com alguém na frente", jet.phase == DeckJet.Phase.READY)
+	place(Vector3(-9, 17.05, 60), Vector3(-9, 18, 90))
+	jet._begin_approach()
+	await wait(13.0)
+	check("arremete com alguém na pista", jet.phase == DeckJet.Phase.GO_AROUND and jet.position.y > 24.0, str(jet.position))
+	place(Vector3(0.6, 17.05, -36), BaseCarrier.HELIPAD)
+	if w.traffic.helicopter == null:
+		w.traffic._heli_t = 0.0
+	await wait(0.2)
+	check("helicóptero a caminho", w.traffic.helicopter != null)
+	w.traffic.helicopter._approach(1.0)
+
+	# Partir para uma missão e voltar
+	Progress.record_mission(0, true, true, 312.0, {"kills": 9, "headshots": 3, "wrecks": 1, "shots": 80, "hits": 40})
+	check("medalhas e números", Progress.medals_won() == 2 and Progress.best_time(0, true) == 312.0 and Progress.stats.kills == 9, str(Progress._earned()))
+	for i in MissionList.ALL.size():
+		Progress.record_mission(i, true, true, 300.0, {})
+	check("medalhas de todas as missões", Progress.medals_won() == 8, str(Progress._earned()))
+	w.interior.refresh_records()
+	hud.show_title()
+	check("tela inicial tem a entrada da base", hud._box.find_children("*", "Button", false, false)[0].text.contains("PORTA-AVIÕES"))
+	Game.mods = {}
+
+
+func _base_views() -> void:
+	var m: BaseMission = main.mission
+	var w: BaseWorld = main.world
+	Progress.record_mission(0, false, true, 312.0, {"kills": 61, "headshots": 27, "wrecks": 12, "shots": 480, "hits": 171})
+	Progress.record_mission(2, true, true, 545.0, {"kills": 12, "headshots": 0, "wrecks": 9, "shots": 0, "hits": 0})
+	w.interior.refresh_records()
+	main.hud.banner("")
+	var only := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--view="):
+			only = arg.trim_prefix("--view=")
+	var views := {
+		"conves": [Vector3(0.6, 17, 33), Vector3(3, 19, 0)],
+		"conves_proa": [Vector3(3.5, 17, -30), Vector3(4, 19, -70)],
+		"conves_popa": [Vector3(2, 17, 100), Vector3(4, 20, 40)],
+		"casinha": [Vector3(6, 17, 2), Vector3(11.4, 18.4, 10)],
+		"catapulta": [Vector3(1.0, 17, -2), Vector3(-9, 18.2, -12)],
+		"escada": [Vector3(11.4, 17, 9.4), Vector3(11, 12, 20)],
+		"escada_baixo": [Vector3(6, 6, 9.2), Vector3(9.6, 9, 14)],
+		"corredor": [Vector3(0, 6, 9), Vector3(0, 7.6, 30)],
+		"arsenal": [Vector3(-4, 6, 10.5), Vector3(-9.5, 7.6, 21)],
+		"arsenal_bancada": [Vector3(-7.5, 6, 11), Vector3(-14, 7.2, 14.4)],
+		"operacoes": [Vector3(-3, 6, 24.5), Vector3(-10, 6.9, 29)],
+		"mesa": [Vector3(-8.3, 6, 25.6), Vector3(-8.3, 6.6, 28.6)],
+		"alojamento": [Vector3(3, 6, 32.5), Vector3(9, 7.4, 22)],
+		"alojamento_mural": [Vector3(8, 6, 23), Vector3(7.5, 7.5, 34)],
+		"treino": [Vector3(0, 6, 7.4), Vector3(0, 7.8, -20)],
+		"hangar": [Vector3(0, 6, 35.5), Vector3(0, 8, 70)],
+		"hangar_popa": [Vector3(0, 6, 98), Vector3(-1, 8, 60)],
+	}
+	for key: String in views:
+		if only not in ["", "salas", key]:
+			continue
+		place(views[key][0] + Vector3(0, 0.05, 0), views[key][1])
+		main.hud._banner.modulate.a = 0.0
+		await wait(1.3)
+		await shot("base_" + key)
+	if only in ["", "movimento"]:
+		place(Vector3(-1.0, 17.05, 70), Vector3(-9, 19, 92))
+		w.traffic.jets[1]._begin_approach()
+		await wait(12.4)
+		await shot("base_pouso")
+		place(Vector3(2, 17.05, -44), BaseCarrier.HELIPAD + Vector3(2, 1.5, 0))
+		if w.traffic.helicopter == null:
+			w.traffic._heli_t = 0.0
+		while w.traffic.helicopter == null or not w.traffic.helicopter._waiting:
+			await wait(0.1)
+		await wait(3.6)
+		await shot("base_tropa_desce")
+		await wait(3.0)
+		await shot("base_tropa_embarca")
+		place(Vector3(1.0, 6.05, 82), Vector3(8, 13, 91))
+		w.lift.toggle()
+		await wait(4.5)
+		await shot("base_elevador")
+	if only == "fps":
+		for spot: Array in [["conves", Vector3(0.6, 17.05, 33), Vector3(3, 19, 0)], ["popa", Vector3(2, 17.05, 100), Vector3(4, 20, 40)],
+				["escada", Vector3(6, 17.05, 2), Vector3(11.4, 18.4, 10)], ["hangar", Vector3(0, 6.05, 35.5), Vector3(0, 8, 70)], ["treino", Vector3(0, 6.05, 7.4), Vector3(0, 7.8, -20)]]:
+			place(spot[1], spot[2])
+			await wait(1.0)
+			var from := Time.get_ticks_usec()
+			for i in 120:
+				await get_tree().process_frame
+			print("fps base ", spot[0], ": %.2f ms por quadro" % ((Time.get_ticks_usec() - from) / 120000.0))
+	if only not in ["", "telas"]:
+		return
+	place(Vector3(0, 6.05, 7.4), Vector3(3.5, 7.4, -6))
+	await wait(0.5)
+	press("aim")
+	await wait(0.5)
+	aim_at(m.training.targets[1].global_position + Vector3(0, 1, 0))
+	press("fire")
+	await wait(0.25)
+	await shot("base_treino_tiro")
+	release("fire")
+	release("aim")
+	for open: Array in [["bancada", m.open_bench], ["mapa", m.open_map], ["medalhas", m.open_records]]:
+		open[1].call()
+		await get_tree().create_timer(0.4, true).timeout
+		await shot("base_tela_" + open[0])
+		main._resume()
+	Game.set_mod(0, "cano", 1)
+	Game.set_mod(0, "mira", 1)
+	Game.set_mod(0, "carregador", 1)
+	Game.set_mod(0, "pintura", 1)
+	m._show_on_bench(0)
+	m.open_bench()
+	await get_tree().create_timer(0.4, true).timeout
+	await shot("base_tela_bancada_pecas")
+	main._resume()
+	for i in m.interior.hangar.exhibits.size():
+		m.open_card(m.interior.hangar.exhibits[i])
+		await get_tree().create_timer(0.3, true).timeout
+		await shot("base_ficha_%d" % i)
+		main._resume()
+	main._pause()
+	await get_tree().create_timer(0.3, true).timeout
+	await shot("base_pausa")
+	main.hud.show_title()
+	await get_tree().create_timer(0.3, true).timeout
+	await shot("base_inicio")
+	Game.mods = {}

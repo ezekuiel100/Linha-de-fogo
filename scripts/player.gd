@@ -32,6 +32,8 @@ var sprinting := false
 var prompt := ""
 ## Quanto já segurou a tecla de uso, de 0 a 1.
 var use_progress := 0.0
+## Na base ninguém se machuca, nem com a própria granada.
+var safe := false
 var interactables: Array[Interactable] = []
 ## Preenchido a bordo do helicóptero: a câmera acompanha este ponto.
 var seat: Node3D
@@ -166,7 +168,7 @@ func _physics_process(delta: float) -> void:
 
 func take_damage(amount: float, from: Vector3, blast := false) -> void:
 	# Dentro de um veículo, quem leva o dano é ele, que só repassa o fatal.
-	if not alive or seat or (vehicle and vehicle.alive):
+	if not alive or safe or seat or (vehicle and vehicle.alive):
 		return
 	# O intervalo mínimo impede que várias balas juntas matem num instante.
 	if _since_hit < HIT_GAP and not blast:

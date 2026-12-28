@@ -67,6 +67,7 @@ const ALL: Array[Dictionary] = [
 
 static func make_world(index: int) -> World:
 	match index:
+		Game.BASE: return BaseWorld.new()
 		0: return DesertWorld.new()
 		1: return PlainsWorld.new()
 		2: return JungleWorld.new()
@@ -76,6 +77,7 @@ static func make_world(index: int) -> World:
 
 static func make_mission(index: int) -> Mission:
 	match index:
+		Game.BASE: return BaseMission.new()
 		0: return DesertMission.new()
 		1: return PlainsMission.new()
 		2: return JungleMission.new()

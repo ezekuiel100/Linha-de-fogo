@@ -16,6 +16,9 @@ const WHITE := Color(0.88, 0.87, 0.82)
 const YELLOW := Color(0.85, 0.62, 0.2)
 const GUNS: Array[Vector3] = [Vector3(27.5, DECK + 1.6, -16), Vector3(-28.5, DECK + 1.6, 72)]
 
+## Anteparo contra o jato da catapulta.
+var barrier := Node3D.new()
+
 var _dish: Node3D
 var _smokes := 0
 var _burst := 0.0
@@ -120,18 +123,13 @@ func _build() -> void:
 
 	# Convés: a placa principal afina na proa; as laterais ficam em balanço.
 	var top := DECK - 0.8
-	Kit.slab(model, PackedVector2Array([Vector2(-12, -130), Vector2(12, -130), Vector2(20, -105), Vector2(20, 122), Vector2(-20, 122), Vector2(-20, -105)]), 1.6, Vector3(0, top, 0), TAR)
+	_build_main_deck(top)
 	Kit.slab(model, PackedVector2Array([Vector2(-20, -58), Vector2(-20, 104), Vector2(-31, 82), Vector2(-31, -30)]), 1.6, Vector3(0, top, 0), TAR)
 	Kit.slab(model, PackedVector2Array([Vector2(20, -34), Vector2(31, -22), Vector2(31, 62), Vector2(20, 74)]), 1.6, Vector3(0, top, 0), TAR)
 	Kit.slab(model, PackedVector2Array([Vector2(-18, -45), Vector2(-18, 92), Vector2(-29, 74), Vector2(-29, -26)]), 3.0, Vector3(0, top - 2.2, 0), HULL.darkened(0.12))
 	Kit.slab(model, PackedVector2Array([Vector2(18, -26), Vector2(29, -18), Vector2(29, 56), Vector2(18, 66)]), 3.0, Vector3(0, top - 2.2, 0), HULL.darkened(0.12))
-	for p in PLATES:
-		var s := BoxShape3D.new()
-		s.size = Vector3(p.size.x, 1.6, p.size.y)
-		Kit.collider(self, s, Vector3(p.get_center().x, top, p.get_center().y))
-	var hull := BoxShape3D.new()
-	hull.size = Vector3(35, 20, 215)
-	Kit.collider(self, hull, Vector3(0, 6, 8))
+	for i in range(1, PLATES.size()):
+		_block_plate(PLATES[i])
 	_build_markings()
 	_build_tower()
 	_build_parked()
@@ -139,6 +137,17 @@ func _build() -> void:
 		Kit.cylinder(model, 0.8, 1.1, 1.0, g - Vector3(0, 1.1, 0), HULL)
 		Kit.cylinder(model, 0.6, 0.6, 1.3, g, WHITE, Vector3.ZERO, 9)
 		Kit.cylinder(model, 0.1, 0.12, 2.0, g + Vector3(0, 0.1, -1.0), Color(0.15, 0.15, 0.16), Vector3(-PI / 2.0, 0, 0))
+
+
+## Placa principal e o casco embaixo dela. A base troca isto por um convés com aberturas.
+func _build_main_deck(top: float) -> void:
+	Kit.slab(model, PackedVector2Array([Vector2(-12, -130), Vector2(12, -130), Vector2(20, -105), Vector2(20, 122), Vector2(-20, 122), Vector2(-20, -105)]), 1.6, Vector3(0, top, 0), TAR)
+	_block_plate(PLATES[0])
+	_block(Vector3(35, 20, 215), Vector3(0, 6, 8))
+
+
+func _block_plate(p: Rect2) -> void:
+	_block(Vector3(p.size.x, 1.6, p.size.y), Vector3(p.get_center().x, DECK - 0.8, p.get_center().y))
 
 
 func _paint_line(size: Vector2, x: float, z: float, color := WHITE) -> void:
@@ -160,9 +169,9 @@ func _build_markings() -> void:
 		_paint_line(Vector2(0.7, 116.0), x, -70.0, Color(0.16, 0.17, 0.18))
 		for side: float in [-1.0, 1.0]:
 			_paint_line(Vector2(0.18, 116.0), x + side * 0.7, -70.0, YELLOW)
-	# Barreira contra o jato
+	model.add_child(barrier)
 	for i in 3:
-		Kit.box(model, Vector3(2.6, 2.0, 0.15), Vector3(CATAPULT.x + (i - 1) * 2.7, DECK + 0.8, CATAPULT.y + 13.0), HULL.darkened(0.2), Vector3(-0.6, 0, 0))
+		Kit.box(barrier, Vector3(2.6, 2.0, 0.15), Vector3(CATAPULT.x + (i - 1) * 2.7, DECK + 0.8, CATAPULT.y + 13.0), HULL.darkened(0.2), Vector3(-0.6, 0, 0))
 	var name_tag := Label3D.new()
 	name_tag.text = "07"
 	name_tag.font_size = 200

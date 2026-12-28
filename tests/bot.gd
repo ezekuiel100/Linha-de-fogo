@@ -34,6 +34,7 @@ func _ready() -> void:
 			aim_error = float(arg.trim_prefix("--erro="))
 		elif arg.begins_with("--arma="):
 			Game.primary = int(arg.trim_prefix("--arma="))
+	Game.mission = 0
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	while not main.ready_to_play:

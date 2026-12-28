@@ -4,6 +4,8 @@ extends Node
 signal show_fps_changed(on: bool)
 
 const CONFIG_PATH := "user://config.cfg"
+## Valor de `mission` quando o jogador está no porta-aviões, e não em uma missão.
+const BASE := -1
 
 const LAYER_WORLD := 1
 const LAYER_PLAYER := 2
@@ -23,8 +25,8 @@ var sensitivity := 1.0
 var show_fps := false
 ## Legendas dos inimigos e do rádio aliado.
 var captions := true
-## Missão escolhida, como posição em MissionList.ALL.
-var mission := 0
+## Missão escolhida, como posição em MissionList.ALL, ou BASE.
+var mission := BASE
 ## O período acompanha a missão até a próxima escolha no menu.
 var night := false
 ## Mostra a lista de missões; falso quando uma já foi escolhida.
@@ -32,6 +34,8 @@ var show_title := true
 var briefing_seen := false
 ## Arma principal escolhida, como posição em Gun.PRIMARIES.
 var primary := 0
+## Peças montadas em cada arma: ver gun_mods.gd.
+var mods := {}
 ## Ligado pelos testes automáticos: não prende o mouse nem mostra o menu inicial.
 var testing := false
 
@@ -76,6 +80,7 @@ func _ready() -> void:
 		if not testing:
 			captions = bool(cfg.get_value("audio", "legendas", true))
 			primary = int(cfg.get_value("equipamento", "arma", 0))
+			mods = cfg.get_value("equipamento", "pecas", {})
 
 
 func _input(event: InputEvent) -> void:
@@ -106,6 +111,18 @@ func set_primary(index: int) -> void:
 		save_config()
 
 
+func at_base() -> bool:
+	return mission == BASE
+
+
+## Monta uma peça na arma `index`; vale também para as missões.
+func set_mod(index: int, slot: String, part: int) -> void:
+	var fitted: Dictionary = mods.get_or_add(index, {})
+	fitted[slot] = part
+	if not testing:
+		save_config()
+
+
 func save_config() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(CONFIG_PATH)
@@ -114,6 +131,7 @@ func save_config() -> void:
 	if not testing:
 		cfg.set_value("audio", "legendas", captions)
 		cfg.set_value("equipamento", "arma", primary)
+		cfg.set_value("equipamento", "pecas", mods)
 	cfg.save(CONFIG_PATH)
 
 

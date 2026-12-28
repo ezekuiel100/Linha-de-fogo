@@ -2,7 +2,7 @@
 
 Jogo de guerra em primeira pessoa para PC, com visual low poly e missões curtas em cenários diferentes. O nome é provisório.
 
-**Situação atual** — Há cinco missões jogáveis. Deserto, Planície, Selva e Mar têm versões diurnas e noturnas. Operação Sombra acontece apenas à noite. As etapas 1, 2 e 3 ainda aguardam a avaliação de quem joga.
+**Situação atual** — O porta-aviões é uma base por onde se anda, e há cinco missões jogáveis. Deserto, Planície, Selva e Mar têm versões diurnas e noturnas. Operação Sombra acontece apenas à noite. As etapas 1, 2 e 3 ainda aguardam a avaliação de quem joga.
 
 ## Como jogar
 
@@ -34,6 +34,33 @@ Em uma cópia nova do repositório, abra `project.godot` no editor uma vez e esp
 | F4 | Ataquem o alvo na mira! |
 | F5 | Alternar silêncio do rádio e suspensão dos disparos aliados |
 | F11 | Alternar tela cheia |
+
+### A base
+
+O jogo abre no porta-aviões. Em **Entrar no porta-aviões** você anda livremente por ele, ou escolha uma missão direto na tela inicial. A casinha ao lado da torre leva às salas, um andar abaixo. Use **E** para interagir. As placas indicam cada sala, e os marcadores somem quando você já a visitou.
+
+| Lugar | O que fazer |
+|---|---|
+| Convés | Ver a tripulação trabalhando, os caças pousando e decolando e os helicópteros que trazem e levam soldados |
+| Arsenal | Pegar uma arma da parede ou personalizá-la na bancada |
+| Campo de treinamento | Atirar em alvos parados e móveis, com munição que não acaba |
+| Sala de operações | Escolher a missão e o período em um mapa, com o melhor tempo de cada uma |
+| Alojamento | Ver as 12 medalhas e as estatísticas |
+| Hangar | Conhecer nove veículos e abrir a ficha de cada um. O elevador do fundo leva de volta ao convés |
+
+A arma só sai do coldre no campo de treinamento. Lá, o console ao lado das cabines começa um desafio de 45 segundos: quanto mais longe o alvo, mais pontos, e a cabeça vale o dobro. O recorde fica gravado.
+
+Durante uma missão, use **Esc → Voltar à base**. O **Mapa das missões** também abre pelo Esc na base.
+
+**Peças da bancada.** Cada arma guarda a própria montagem, que vale no treino e nas missões. Toda peça tem um custo, menos a pintura.
+
+| Peça | Efeito | Custo | Armas |
+|---|---|---|---|
+| Silenciador | Ouvido a um terço da distância, sem clarão | 15% menos dano | Todas, menos o lança-foguete |
+| Compensador | Um terço menos recuo | Mais barulho, e a mira sobe mais devagar | Todas, menos o lança-foguete |
+| Mira ampliada | Aproxima mais o alvo | A mira sobe mais devagar | Fuzil e metralhadora |
+| Carregador estendido | Um terço a mais de munição na arma | Recarga e passo mais lentos | Todas, menos o lança-foguete |
+| Pintura | Areia, Selva, Noite ou Neve | Nenhum | Todas |
 
 ### Esquadrão aliado
 
@@ -271,8 +298,12 @@ Regra: só avançamos quando a etapa atual estiver divertida.
 
 - [x] Modelo do porta-aviões, com convés por onde andar (feito junto com o caça)
 - [x] Escolha da arma principal nas instruções da missão
-- [ ] Base com briefing e escolha de equipamento
-- [ ] Área de treino de tiro e veículos
+- [x] Base por onde se anda, com arsenal, hangar, sala de operações e alojamento
+- [x] Personalização das armas, medalhas e estatísticas
+- [x] Treino de tiro com alvos móveis e desafio
+- [x] Convés com tripulação, caças e helicópteros em atividade
+- [ ] Treino de veículos
+- [ ] Jogar e ajustar a base, as peças das armas e as metas das medalhas
 
 ### 5. Demais missões
 
@@ -300,6 +331,13 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/main.gd` | Monta a partida, cuida dos menus e do resultado |
 | `scripts/mission_list.gd` | Lista de missões e textos dos menus |
 | `scripts/mission.gd` | Base das missões |
+| `scripts/base_mission.gd` e `base_world.gd` | A vida na base: o que se usa em cada sala, e o mar em volta |
+| `scripts/base_carrier.gd`, `base_interior.gd`, `hangar.gd` e `deck_lift.gd` | Convés com aberturas, salas, veículos em exposição e elevador |
+| `scripts/deck_traffic.gd`, `deck_jet.gd` e `crew.gd` | Movimento do convés: helicópteros, caças e tripulação |
+| `scripts/training_range.gd` e `practice_target.gd` | Desafio do treino e alvos |
+| `scripts/base_panels.gd` e `ops_map.gd` | Bancada, fichas, medalhas e mapa das missões |
+| `scripts/gun_mods.gd` | Peças das armas e o efeito de cada uma |
+| `scripts/progress.gd` | Medalhas, estatísticas, melhores tempos e recorde |
 | `scripts/desert_mission.gd`, `plains_mission.gd`, `jungle_mission.gd`, `sea_mission.gd` e `shadow_mission.gd` | Objetivos de cada missão |
 | `scripts/night.gd` | Perfis noturnos, luzes locais, balizas e partículas |
 | `scripts/night_sky.gdshader`, `weather.gdshader` e `night_vision.gdshader` | Céu, chuva e areia, e filtro de visão noturna |
@@ -352,6 +390,8 @@ Na selva, o dano das balas antiaéreas (`shell_damage`) está em `scripts/flak.g
 
 No mar, o tamanho das ondas (`WAVES`) e a vida e o dano dos aviões e do navio estão em `scripts/sea_mission.gd`. A vida do porta-aviões está em `scripts/carrier.gd`, e a pontaria dos pilotos (`error_rate`), em `scripts/jet_ai.gd`.
 
+Na base, o efeito das peças está em `scripts/gun_mods.gd`, as metas das medalhas em `MEDALS`, no início de `scripts/progress.gd`, e a duração do desafio (`TIME`) em `scripts/training_range.gd`. A base é a missão de índice -1 (`Game.BASE`) e não aparece em `MissionList.ALL`. O histórico fica em `user://progresso.cfg`: apague o arquivo para zerar medalhas e recordes. Ao criar uma missão, acrescente o lugar dela em `PLACES`, em `scripts/ops_map.gd`.
+
 ### Ajustes da noite
 
 `Game.night` guarda o período da partida sem alterar os índices das missões ou o arquivo de preferências. Cada entrada de `MissionList.ALL` aponta para um perfil em `scripts/night.gd`. Ajuste `density` para a névoa e `sight` para o alcance visual da infantaria contra o jogador a pé, inclusive para os reforços.
@@ -369,6 +409,8 @@ GODOT=/caminho/do/Godot_console.exe tests/run.sh
 Os testes rodam sem abrir janela e gravam os registros em `tests/out`.
 
 A suíte inclui as missões, o esquadrão e os veículos nos dois períodos. Use `--part=squad` para testar as ordens, os áudios, a cura e o combate no Deserto e na Planície. Para repetir só a missão da selva à noite, use `godot --headless --fixed-fps 60 --path . res://tests/smoke.tscn -- --test --part=jungle --night`.
+
+Use `--part=base` para percorrer as salas a pé e conferir a bancada, o treino, o mapa, as fichas, o elevador e o convés. Com vídeo, `--part=base_views` fotografa cada lugar e cada tela, e `--view=` limita a um grupo (`salas`, `movimento` ou `telas`) ou a uma sala, como `--view=hangar`.
 
 Use `--part=shadow` para conferir o visor, a cópia dos dados e a extração com e sem alarme. O campo `night_only` em `MissionList.ALL` ativa a noite mesmo sem a opção `--night`.
 

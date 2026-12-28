@@ -10,6 +10,8 @@ signal mission_chosen(index: int, night: bool)
 signal night_vision_changed(on: bool)
 signal primary_chosen(index: int)
 signal loadout_pressed
+signal base_pressed
+signal map_pressed
 
 const INK := Color(0.96, 0.93, 0.85)
 const ACCENT := Color(0.95, 0.65, 0.2)
@@ -25,6 +27,8 @@ var markers: Array[Dictionary] = []
 ## O que a missão manda proteger: a vida aparece no alto da tela.
 var ward: Armor
 var ward_name := ""
+## Tela da base aberta por cima do jogo parado.
+var panel: Control
 
 var _marker_labels: Array[Rect2] = []
 var _visor: ColorRect
@@ -115,9 +119,28 @@ func banner(text: String) -> void:
 	_banner_tween.tween_property(_banner, "modulate:a", 0.0, 0.6)
 
 
+## No campo de treinamento, o aviso desce para não cobrir o placar.
+func lower_banner(on: bool) -> void:
+	_banner.position.y = _canvas.size.y * 0.3 if on else 130.0
+
+
 func hide_menu() -> void:
 	_canvas.visible = true
 	_menu.visible = false
+	_drop_panel()
+
+
+func open_panel(p: Control) -> void:
+	hide_menu()
+	panel = p
+	add_child(p)
+	_canvas.visible = false
+
+
+func _drop_panel() -> void:
+	if panel:
+		panel.queue_free()
+		panel = null
 
 
 func toggle_night_vision() -> void:
@@ -131,7 +154,8 @@ func night_vision_on() -> bool:
 
 
 func show_title() -> void:
-	_open("LINHA DE FOGO", "Escolha a missão e o período")
+	_open("LINHA DE FOGO", "Conheça a base ou vá direto para uma missão")
+	_button("ENTRAR NO PORTA-AVIÕES", base_pressed.emit)
 	for i in MissionList.ALL.size():
 		var m := MissionList.ALL[i]
 		var row := HBoxContainer.new()
@@ -185,21 +209,41 @@ func show_briefing(index: int) -> void:
 	_button("Voltar", show_title)
 
 
+## Pausa na base, com atalho para as missões.
+func _show_base_pause() -> void:
+	_open("PAUSADO", "Porta-aviões")
+	_text(MissionList.ON_FOOT, 18, INK.darkened(0.2))
+	_text("A arma só sai do coldre no campo de treinamento.", 18, ACCENT)
+	_button("Continuar", resume_pressed.emit)
+	_button("Mapa das missões", map_pressed.emit)
+	_button("Tela inicial", title_pressed.emit)
+	_sensitivity()
+	_options()
+	_button("Sair do jogo", get_tree().quit)
+
+
 func show_pause() -> void:
+	if Game.at_base():
+		_show_base_pause()
+		return
 	var m := MissionList.ALL[Game.mission]
 	_open("PAUSADO", m.title + "  ·  " + _period(m))
 	_controls(m)
 	_button("Continuar", resume_pressed.emit)
 	_button("Reiniciar missão", restart_pressed.emit)
+	_button("Voltar à base", base_pressed.emit)
 	_button("Escolher outra missão", title_pressed.emit)
 	_sensitivity()
 	_options()
 	_button("Sair do jogo", get_tree().quit)
 
 
-func show_result(won: bool, summary: String, stats: String) -> void:
+func show_result(won: bool, summary: String, stats: String, medals: Array[String] = []) -> void:
 	_open("MISSÃO CUMPRIDA" if won else ("MISSÃO FRACASSADA" if player.alive else "VOCÊ FOI ABATIDO"), summary)
 	_text(stats, 22)
+	if not medals.is_empty():
+		_text("%s: %s" % ["Medalha conquistada" if medals.size() == 1 else "Medalhas conquistadas", ", ".join(medals)], 22, ACCENT)
+	_button("Voltar à base", base_pressed.emit)
 	_button("Jogar de novo" if won else "Tentar de novo", restart_pressed.emit)
 	if MissionList.ALL[Game.mission].has("loadout"):
 		_button("Trocar de arma", loadout_pressed.emit)
@@ -219,13 +263,13 @@ func _process(delta: float) -> void:
 			h.t -= delta
 		_hits_from = _hits_from.filter(func(h: Dictionary) -> bool: return h.t > 0.0)
 	var w := player.weapon
-	_ammo.visible = player.seat == null and player.vehicle == null
+	_ammo.visible = player.seat == null and player.vehicle == null and not w.holstered
 	_reserve.visible = _ammo.visible
 	_ammo.text = str(w.ammo)
 	_ammo.modulate = DANGER if w.ammo <= w.gun.mag_size / 5 else Color.WHITE
 	_reserve.text = "/ %d" % w.reserve
 	_prompt.text = player.prompt
-	if not player.vehicle and not player.seat and not w.reloading and w.ammo == 0 and w.reserve == 0:
+	if _ammo.visible and not w.reloading and w.ammo == 0 and w.reserve == 0:
 		_prompt.text = "Sem munição: procure uma caixa verde"
 	_canvas.queue_redraw()
 
@@ -286,6 +330,9 @@ func _draw_hud() -> void:
 				_draw_tank_sight(player.vehicle)
 			elif player.vehicle is PatrolVehicle:
 				_patrol_sight(player.vehicle)
+	elif w.holstered:
+		_canvas.draw_circle(c, 3.5, Color(0, 0, 0, 0.45))
+		_canvas.draw_circle(c, 2.2, INK)
 	# Mira
 	elif w.aim_amount < 0.6 and player.alive and not player.sprinting:
 		var px_per_rad := size.y / (2.0 * tan(deg_to_rad(player.camera.fov / 2.0)))
@@ -300,12 +347,14 @@ func _draw_hud() -> void:
 
 	# Vida
 	var bar := Rect2(38, size.y - 62, 260, 14)
-	_canvas.draw_rect(bar.grow(3), Color(0, 0, 0, 0.45))
+	if not player.safe:
+		_canvas.draw_rect(bar.grow(3), Color(0, 0, 0, 0.45))
 	var ratio := player.health / Player.MAX_HEALTH
 	if player.vehicle:
 		ratio = player.vehicle.health / player.vehicle.max_health
-	_canvas.draw_rect(Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)), DANGER if ratio < 0.35 else INK)
-	_string(bar.position - Vector2(0, 12), player.vehicle.hull_name if player.vehicle else "VIDA", 16)
+	if not player.safe:
+		_canvas.draw_rect(Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)), DANGER if ratio < 0.35 else INK)
+		_string(bar.position - Vector2(0, 12), player.vehicle.hull_name if player.vehicle else "VIDA", 16)
 
 	if player.vehicle:
 		var fault := ""
@@ -322,7 +371,7 @@ func _draw_hud() -> void:
 		_draw_tank_panel(player.vehicle)
 	elif player.vehicle is PatrolVehicle:
 		_string(bar.position + Vector2(0, 38), player.vehicle.status(), 16)
-	else:
+	elif not w.holstered:
 		_draw_infantry_panel(w)
 
 	if ward:
@@ -341,6 +390,9 @@ func _draw_hud() -> void:
 	_string(Vector2(38, 48), _goal_title, 16, ACCENT)
 	for i in _goals.size():
 		var y := 80.0 + i * 32.0
+		if _goals[i].get("plain", false):
+			_string(Vector2(38, y), _goals[i].text, 21)
+			continue
 		var done: bool = _goals[i].done
 		var check := Rect2(38, y - 15, 16, 16)
 		_canvas.draw_rect(check, Color(0, 0, 0, 0.45))
@@ -718,6 +770,7 @@ func _label(font_size: int, anchor: Vector2, offset: Vector2, align: HorizontalA
 
 
 func _open(title: String, subtitle: String) -> void:
+	_drop_panel()
 	for child in _box.get_children():
 		child.queue_free()
 	_text(title, 58, ACCENT)
