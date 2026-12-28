@@ -180,11 +180,12 @@ func star_checks(won: bool) -> Array[bool]:
 	return [won, won and _time <= rules.par, won and feat]
 
 
-## Andamento da partida para o menu de pausa.
-func progress_lines() -> String:
+## Andamento da partida para o menu de pausa, em pares [nome, valor].
+func progress_lines() -> Array:
 	var m := Game.mission
-	return "Tempo: %s     Segredos: %d de %d     Dossiês: %d de %d" % [Career.clock(_time),
-		mission.secrets.size(), Secrets.ALL[m].secrets.size(), Progress.dossiers_in(m), Secrets.ALL[m].dossiers.size()]
+	return [["Tempo", Career.clock(_time)],
+		["Segredos", "%d de %d" % [mission.secrets.size(), Secrets.ALL[m].secrets.size()]],
+		["Dossiês", "%d de %d" % [Progress.dossiers_in(m), Secrets.ALL[m].dossiers.size()]]]
 
 
 func _place_dossiers() -> void:

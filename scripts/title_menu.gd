@@ -1,5 +1,5 @@
 class_name TitleMenu
-extends Control
+extends MenuScreen
 ## Tela inicial: o menu à esquerda, a carreira no canto e um cartão para cada missão embaixo.
 ## O cenário aparece no resto da tela; só escurece onde há texto.
 
@@ -9,29 +9,14 @@ signal store_pressed
 signal records_pressed
 signal options_pressed
 
-const INK := Hud.INK
-const ACCENT := Hud.ACCENT
-const DIM := Color(0.78, 0.75, 0.68)
-const DARK := Color(0.1, 0.07, 0.03)
-const MOON := Color("bde1ff")
-const PANEL := Color(0.055, 0.07, 0.08, 0.86)
-const SHADE := Color(0.04, 0.055, 0.065)
-const MARGIN := 56.0
 const CARD_HEIGHT := 262.0
 
 ## Botão laranja, que leva à próxima missão da campanha.
 var campaign: Button
 var base: Button
-## Coluna do menu e fileira de cartões, que não podem se encostar.
-var column: VBoxContainer
 var cards: HBoxContainer
 ## Botões de cada missão, na ordem de MissionList.ALL: {false: dia, true: noite}.
 var starts: Array[Dictionary] = []
-
-
-func _init() -> void:
-	set_anchors_preset(PRESET_FULL_RECT)
-	mouse_filter = MOUSE_FILTER_IGNORE
 
 
 func _ready() -> void:
@@ -54,34 +39,8 @@ func _ready() -> void:
 	campaign.grab_focus(true)
 
 
-## Faixa escura que some aos poucos, do ponto `from` ao ponto `to` dela.
-func _shade(top_left: Vector2, bottom_right: Vector2, from: Vector2, to: Vector2, strength: float) -> void:
-	var gradient := Gradient.new()
-	gradient.set_color(0, Color(SHADE, strength))
-	gradient.set_color(1, Color(SHADE, 0.0))
-	# Sem este ponto, o fim da faixa vira uma linha visível no céu.
-	gradient.add_point(0.6, Color(SHADE, strength * 0.25))
-	var texture := GradientTexture2D.new()
-	texture.gradient = gradient
-	texture.fill_from = from
-	texture.fill_to = to
-	var rect := TextureRect.new()
-	rect.texture = texture
-	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	rect.anchor_left = top_left.x
-	rect.anchor_top = top_left.y
-	rect.anchor_right = bottom_right.x
-	rect.anchor_bottom = bottom_right.y
-	rect.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(rect)
-
-
 func _build_column(next: int) -> void:
-	column = VBoxContainer.new()
-	column.position = Vector2(MARGIN, 44)
-	column.custom_minimum_size.x = 430
-	column.add_theme_constant_override("separation", 4)
-	add_child(column)
+	_add_column(430)
 	var title := _label(column, "LINHA\nDE FOGO", 76, ACCENT)
 	title.add_theme_constant_override("line_spacing", -26)
 
@@ -98,37 +57,9 @@ func _build_column(next: int) -> void:
 
 
 func _build_career() -> void:
-	var panel := PanelContainer.new()
-	var back := _box(PANEL)
-	back.set_content_margin_all(16)
-	panel.add_theme_stylebox_override("panel", back)
-	panel.set_anchors_preset(PRESET_TOP_RIGHT)
-	panel.offset_left = -MARGIN - 370.0
-	panel.offset_right = -MARGIN
-	# Abaixo do contador de FPS e do aviso de progresso salvo.
-	panel.offset_top = 72
-	add_child(panel)
-	var lines := VBoxContainer.new()
-	lines.add_theme_constant_override("separation", 6)
-	panel.add_child(lines)
-
-	var at := Progress.rank()
-	var top := at == Career.RANKS.size() - 1
+	var lines := _add_side(370)
+	_rank(lines)
 	var row := _row(lines)
-	_fill(_label(row, Progress.rank_title(), 22, INK))
-	_label(row, "%s XP" % Career.number(Progress.xp), 20, INK)
-	var bar := ProgressBar.new()
-	bar.max_value = 1.0
-	bar.step = 0.0
-	bar.value = 1.0 if top else Career.rank_share(Progress.xp)
-	bar.show_percentage = false
-	bar.custom_minimum_size.y = 6
-	bar.add_theme_stylebox_override("background", _box(Color(1, 1, 1, 0.16)))
-	bar.add_theme_stylebox_override("fill", _box(ACCENT))
-	lines.add_child(bar)
-	if not top:
-		_label(lines, "Faltam %s XP para %s" % [Career.number(Career.RANKS[at + 1].xp - Progress.xp), Career.RANKS[at + 1].title], 16, DIM)
-	row = _row(lines)
 	_fill(_label(row, Career.cash(Progress.cash), 20, INK))
 	row.add_child(StarRow.new(1, 1))
 	_label(row, "%d de %d" % [Progress.star_count(), Secrets.star_total()], 20, INK)
@@ -198,57 +129,3 @@ func _card(index: int, next: bool) -> void:
 		buttons[night] = b
 	starts.append(buttons)
 	_label(lines, "À noite: " + m.weather.title.to_lower(), 15, DIM)
-
-
-func _row(parent: Control) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	row.mouse_filter = MOUSE_FILTER_IGNORE
-	parent.add_child(row)
-	return row
-
-
-func _fill(l: Label) -> void:
-	l.size_flags_horizontal = SIZE_EXPAND_FILL
-
-
-func _label(parent: Control, text: String, font_size: int, color: Color) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_color_override("font_color", color)
-	parent.add_child(l)
-	return l
-
-
-func _box(color: Color) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = color
-	box.set_corner_radius_all(4)
-	return box
-
-
-## Clareia sob o mouse e ganha contorno quando escolhido pelo teclado.
-func _button(parent: Control, text: String, font_size: int, color: Color, ink: Color, action: Callable) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.custom_minimum_size.y = 44
-	b.add_theme_font_size_override("font_size", font_size)
-	for state: String in ["", "_hover", "_pressed", "_hover_pressed", "_focus"]:
-		b.add_theme_color_override("font%s_color" % state, ink)
-	var solid := color.a == 1.0
-	var tints := {"normal": color, "hover": color.lightened(0.25) if solid else Color(1, 1, 1, color.a + 0.16),
-		"pressed": color.darkened(0.15) if solid else Color(1, 1, 1, color.a + 0.06)}
-	for state: String in tints:
-		var back := _box(tints[state])
-		back.content_margin_left = 16
-		back.content_margin_right = 16
-		b.add_theme_stylebox_override(state, back)
-	var ring := _box(Color.WHITE)
-	ring.draw_center = false
-	ring.set_border_width_all(2)
-	ring.border_color = Color.WHITE
-	b.add_theme_stylebox_override("focus", ring)
-	b.pressed.connect(action)
-	parent.add_child(b)
-	return b

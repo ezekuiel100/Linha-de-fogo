@@ -126,6 +126,36 @@ func _close_button(parent: Control) -> void:
 	_button(parent, "Fechar  [Esc]", closed.emit)
 
 
+## Título da tela cheia, com a patente e o dinheiro à direita.
+func _header(page: Control, title: String) -> void:
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 30)
+	page.add_child(top)
+	_label(top, title, 38, AMBER).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label(top, Progress.rank_title(), 24)
+	_label(top, Career.cash(Progress.cash), 30, GOOD)
+
+
+## Rodapé da tela cheia: uma explicação à esquerda e o botão de fechar à direita.
+func _footer(page: Control, text: String) -> void:
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 30)
+	page.add_child(foot)
+	_label(foot, text, 17, DIM, true).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_close_button(foot)
+	foot.get_child(-1).custom_minimum_size.x = 300
+
+
+## Foto da missão, a mesma do cartão da tela inicial.
+func _photo(parent: Control, mission: int, tall: float) -> void:
+	var picture := TextureRect.new()
+	picture.texture = load("res://images/missions/%d.jpg" % mission)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	picture.custom_minimum_size.y = tall
+	parent.add_child(picture)
+
+
 ## Fundo claro o bastante para o botão aparecer sobre o painel escuro.
 func _plain_look(b: Button) -> void:
 	for state: String in ["normal", "hover", "pressed"]:
@@ -303,12 +333,7 @@ func _fill_store() -> void:
 	var page := VBoxContainer.new()
 	page.add_theme_constant_override("separation", 14)
 	back.add_child(page)
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 30)
-	page.add_child(top)
-	_label(top, "EQUIPAMENTOS", 34, AMBER).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_label(top, Progress.rank_title(), 24)
-	_label(top, Career.cash(Progress.cash), 30, GOOD)
+	_header(page, "EQUIPAMENTOS")
 	var row := HBoxContainer.new()
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	row.add_theme_constant_override("separation", 40)
@@ -318,18 +343,21 @@ func _fill_store() -> void:
 		var info := Gun.PRIMARIES[i]
 		var cell := _store_item(guns, info.title, info.about)
 		if Progress.owns_gun(i):
-			_label(cell, "Sua", 18, GOOD)
+			_owned(cell, "Sua")
 		else:
 			_offer(cell, "", Career.gun_id(i), Career.GUNS[i].price, Career.GUNS[i].rank, _fill_store.call_deferred)
 	var gear := _store_column(row, "EQUIPAMENTO PERMANENTE")
 	for item in Career.GEAR:
 		var cell := _store_item(gear, item.title, item.about)
 		if Progress.has_gear(item.id):
-			_label(cell, "Em uso", 18, GOOD)
+			_owned(cell, "Em uso")
 		else:
 			_offer(cell, "", item.id, item.price, item.rank, _fill_store.call_deferred)
-	_label(page, "O dinheiro vem das missões, dos dossiês, das medalhas e das promoções. As peças de cada arma ficam na bancada do arsenal.", 17, DIM, true)
-	_close_button(page)
+	_footer(page, "O dinheiro vem das missões, dos dossiês, das medalhas e das promoções. As peças de cada arma ficam na bancada do arsenal.")
+
+
+func _owned(cell: Control, text: String) -> void:
+	_label(cell, "✓  " + text, 18, GOOD).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
 func _store_column(row: Control, title: String) -> VBoxContainer:
@@ -401,7 +429,8 @@ func _fill_map() -> void:
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.add_theme_constant_override("separation", 14)
 	row.add_child(left)
-	_label(left, "SALA DE OPERAÇÕES", 34, AMBER)
+	_label(left, "SALA DE OPERAÇÕES", 38, AMBER)
+	_label(left, "Escolha um ponto do mapa. Verde: missão já cumprida.", 17, DIM)
 	var frame := AspectRatioContainer.new()
 	frame.ratio = OpsMap.SIZE.x / OpsMap.SIZE.y
 	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -409,7 +438,6 @@ func _fill_map() -> void:
 	left.add_child(frame)
 	var map := OpsMap.new()
 	frame.add_child(map)
-	_label(left, "Escolha um ponto do mapa. Verde: missão já cumprida.", 17, DIM)
 	_column = VBoxContainer.new()
 	_column.custom_minimum_size.x = 440
 	_column.add_theme_constant_override("separation", 12)
@@ -477,6 +505,7 @@ func _fill_records(tab := 0) -> void:
 	var page := VBoxContainer.new()
 	page.add_theme_constant_override("separation", 14)
 	back.add_child(page)
+	_header(page, "CARREIRA")
 	_choices(page, TABS, tab, func(i: int) -> void: _fill_records.call_deferred(i), 20)
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -489,7 +518,9 @@ func _fill_records(tab := 0) -> void:
 			_fill_medals(body)
 		2:
 			_fill_archive(body)
-	_close_button(page)
+	_footer(page, ["Repetir uma missão sempre rende, e as dificuldades altas rendem mais.",
+		"Cada medalha rende %s." % Career.cash(Career.MEDAL_CASH),
+		"Os dossiês valem na hora, mesmo que a missão fracasse depois."][tab])
 
 
 func _fill_career(body: Control) -> void:
@@ -506,7 +537,7 @@ func _fill_career(body: Control) -> void:
 		var share := 1.0 if i < at else (Career.rank_share(Progress.xp) if i == at else 0.0)
 		_bar(left, Career.RANKS[i].title, Career.number(Career.RANKS[i].xp), share, AMBER if i == at else (GOOD if i < at else DIM))
 	_gap(left, 4)
-	_label(left, "A barra da patente atual mostra o caminho até a próxima. Repetir uma missão sempre rende, e as dificuldades altas rendem mais.", 16, DIM, true)
+	_label(left, "A barra da patente atual mostra o caminho até a próxima.", 16, DIM, true)
 
 	_column = VBoxContainer.new()
 	_column.custom_minimum_size.x = 480
@@ -539,9 +570,9 @@ func _fill_medals(body: Control) -> void:
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.add_theme_constant_override("separation", 12)
 	body.add_child(left)
-	_label(left, "%d de %d medalhas  ·  cada uma rende %s" % [Progress.medals_won(), Progress.MEDALS.size(), Career.cash(Career.MEDAL_CASH)], 20, AMBER)
+	_label(left, "%d de %d medalhas" % [Progress.medals_won(), Progress.MEDALS.size()], 20, AMBER)
 	var grid := GridContainer.new()
-	grid.columns = 4
+	grid.columns = 5
 	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 10)
@@ -559,6 +590,7 @@ func _fill_archive(body: Control) -> void:
 		column.custom_minimum_size.x = 270
 		column.add_theme_constant_override("separation", 5)
 		body.add_child(column)
+		_photo(column, m, 104)
 		_label(column, MissionList.ALL[m].title, 21, AMBER)
 		for i: int in Secrets.ALL[m].secrets.size():
 			var item: Dictionary = Secrets.ALL[m].secrets[i]

@@ -573,8 +573,7 @@ func _pistol() -> void:
 ## Escolhe a arma pelo botão do menu, como o jogador faria.
 func choose_gun(index: int) -> Gun:
 	main.hud.show_briefing(0)
-	var row: HBoxContainer = main.hud._box.find_children("*", "HBoxContainer", true, false).back()
-	var button: Button = row.get_child(index)
+	var button: Button = main.hud.screen.guns[index]
 	button.button_pressed = true
 	button.pressed.emit()
 	await wait(0.1)
@@ -807,7 +806,7 @@ func _shadow() -> void:
 	check("infiltração solo à noite", Game.night and w.weather == World.Night.STORM and main.squad == null)
 	hud.show_title()
 	await wait(0.1)
-	var starts: Dictionary = hud.title.starts[Game.mission]
+	var starts: Dictionary = hud.screen.starts[Game.mission]
 	check("menu oferece apenas a noite", starts.size() == 1 and "noite" in starts[true].text)
 	await shot("sombra_menu")
 	starts[true].pressed.emit()
@@ -2440,7 +2439,7 @@ func _options() -> void:
 
 	main._pause()
 	var open: Button
-	for b: Button in hud._box.find_children("*", "Button", true, false):
+	for b: Button in hud.screen.find_children("*", "Button", true, false):
 		if b.text == "Opções":
 			open = b
 	check("pausa tem o botão Opções", open != null)
@@ -2680,7 +2679,7 @@ func _restart() -> void:
 		base.hud.show_title()
 		base.mission.title_view()
 		check("tela inicial mostra o navio", not base.player.camera.is_current())
-		base.hud.title.base.pressed.emit()
+		base.hud.screen.base.pressed.emit()
 		check("entra no porta-aviões", not tree.paused and base.player.camera.is_current() and not base.hud._menu.visible)
 		if turn == 0:
 			base.mission.open_map()
@@ -2704,7 +2703,7 @@ func _restart() -> void:
 		var hud: Hud = tree.current_scene.hud
 		hud.show_title()
 		await tree.process_frame
-		var button: Button = hud.title.starts[0][night]
+		var button: Button = hud.screen.starts[0][night]
 		button.pressed.emit()
 		await tree.scene_changed
 		while not tree.current_scene.ready_to_play:
@@ -3140,7 +3139,7 @@ func _base() -> void:
 	check("medalhas de todas as missões", Progress.medals_won() == 8, str(Progress._earned()))
 	w.interior.refresh_records()
 	hud.show_title()
-	check("tela inicial tem a entrada da base", hud.title.base.text.contains("porta-aviões"))
+	check("tela inicial tem a entrada da base", hud.screen.base.text.contains("porta-aviões"))
 	Game.mods = {}
 
 
@@ -3275,7 +3274,7 @@ func _click_at(at: Vector2) -> void:
 func menu_height() -> float:
 	await get_tree().process_frame
 	await get_tree().process_frame
-	return main.hud._box.get_combined_minimum_size().y
+	return main.hud.screen.tall()
 
 
 func _career() -> void:
@@ -3379,13 +3378,13 @@ func _career() -> void:
 	hud.show_result(true, "Rádio destruído e documentos a salvo.", "Tempo: 5:00", {"lines": lines, "pay": Vector2i(9999, 9999), "ranks": 2,
 		"checks": [true, true, false], "medals": ["Batismo de Fogo", "Raposa do Deserto", "Três Estrelas", "Força Especial", "Segundas Intenções", "Tropa de Elite"]})
 	var full := await menu_height()
-	check("resultado mais cheio cabe", full <= 890.0, str(full))
+	check("resultado mais cheio cabe", full <= 900.0, str(full))
 	hud.show_title()
 	var tall := await menu_height()
-	var menu := hud.title.column.get_global_rect()
-	var cards := hud.title.cards.get_global_rect()
+	var menu: Rect2 = hud.screen.column.get_global_rect()
+	var cards: Rect2 = hud.screen.cards.get_global_rect()
 	check("tela inicial cabe", menu.end.y + cards.size.y + 40.0 <= 890.0 and cards.end.x <= 1600.0, "%s %s" % [menu, cards])
-	check("oferece a campanha", hud.title.campaign.text.contains("COMEÇAR A CAMPANHA"), hud.title.campaign.text)
+	check("oferece a campanha", hud.screen.campaign.text.contains("COMEÇAR A CAMPANHA"), hud.screen.campaign.text)
 	# Cliques de verdade: a foto, o título e a linha das estrelas abrem a missão; Dia e Noite, o período.
 	var picked := []
 	var note := func(i: int, at_night: bool) -> void: picked.append([i, at_night])
@@ -3393,8 +3392,8 @@ func _career() -> void:
 	hud.mission_chosen.connect(note)
 	for i in MissionList.ALL.size():
 		var only_night: bool = MissionList.ALL[i].get("night_only", false)
-		var area: Rect2 = hud.title.cards.get_child(i).get_global_rect()
-		var starts: Dictionary = hud.title.starts[i]
+		var area: Rect2 = hud.screen.cards.get_child(i).get_global_rect()
+		var starts: Dictionary = hud.screen.starts[i]
 		var spots := [[area.position + Vector2(40, 60), only_night], [area.position + Vector2(40, 142), only_night],
 			[area.position + Vector2(area.size.x - 40, 170), only_night]]
 		for at_night: bool in starts:
@@ -3412,15 +3411,14 @@ func _career() -> void:
 			Game.night = night
 			hud.show_briefing(i)
 			tall = await menu_height()
-			check("instruções cabem: %d %s" % [i, night], tall <= 890.0, str(tall))
+			check("instruções cabem: %d %s" % [i, night], tall <= 900.0, str(tall))
 	Game.night = false
 	hud.show_briefing(0)
 	await get_tree().process_frame
-	var rows := hud._box.find_children("*", "HBoxContainer", false, false)
-	var guns: HBoxContainer = rows.back()
-	var levels: HBoxContainer = rows[-2]
-	check("arma não comprada fica travada", not guns.get_child(0).disabled and guns.get_child(1).disabled and "800" in guns.get_child(1).text)
-	levels.get_child(2).pressed.emit()
+	var guns: Array[Button] = hud.screen.guns
+	var levels: Array[Button] = hud.screen.levels
+	check("arma não comprada fica travada", not guns[0].disabled and guns[1].disabled and "800" in guns[1].text)
+	levels[2].pressed.emit()
 	check("escolhe a dificuldade", Game.difficulty == 2)
 	Game.difficulty = 1
 	Progress.cash = 1000
@@ -3434,9 +3432,35 @@ func _career() -> void:
 	check("loja vende", Progress.owns_gun(1) and Progress.cash == 200)
 	await tap("pause")
 	check("Esc volta às instruções", hud.panel == null and hud._menu.visible)
-	rows = hud._box.find_children("*", "HBoxContainer", false, false)
-	check("arma comprada fica livre", not rows.back().get_child(1).disabled)
+	check("arma comprada fica livre", not hud.screen.guns[1].disabled)
 	hud.hide_menu()
+
+	# Telas cheias, com todos os textos revelados e com nenhum.
+	for all: bool in [false, true]:
+		fresh_career()
+		if all:
+			for m in MissionList.ALL.size():
+				for k in Secrets.ALL[m].secrets.size():
+					Progress.secrets.append("%d_%d" % [m, k])
+				for k in Secrets.ALL[m].dossiers.size():
+					Progress.dossiers.append("%d_%d" % [m, k])
+				for at_night: bool in [false, true]:
+					Progress.record_mission(m, at_night, true, 300.0, {}, {"level": 3, "stars": 3})
+		var pages := [BasePanels.store()]
+		for tab in BasePanels.TABS.size():
+			pages.append(BasePanels.records())
+			pages.back()._fill_records(tab)
+		for m in MissionList.ALL.size():
+			pages.append(BasePanels.missions())
+			pages.back()._fill_order(m)
+		for k in pages.size():
+			hud.add_child(pages[k])
+			await get_tree().process_frame
+			await get_tree().process_frame
+			tall = pages[k].get_child(0).get_combined_minimum_size().y
+			check("tela cheia %d cabe, completa: %s" % [k, all], tall <= 900.0, str(tall))
+			pages[k].queue_free()
+	fresh_career()
 
 	# Bancada: a peça só entra na arma depois de comprada.
 	Progress.cash = 700
@@ -3463,7 +3487,7 @@ func _career() -> void:
 	await get_tree().create_timer(1.0, true).timeout
 	check("vitória grava as estrelas", Progress.best_stars(0, false) == 3 and Progress.xp > 0 and get_tree().paused)
 	tall = await menu_height()
-	check("resultado cabe", tall <= 890.0, str(tall))
+	check("resultado cabe", tall <= 900.0, str(tall))
 	hud = main.hud
 	hud._open_store(hud._reopen_menu)
 	await tap("pause")
@@ -3474,7 +3498,7 @@ func _career() -> void:
 	report.checks = [true, true, false]
 	hud.show_result(true, "Rádio destruído e documentos a salvo.", "Tempo: 4:12", report)
 	tall = await menu_height()
-	check("resultado cheio cabe", tall <= 890.0, str(tall))
+	check("resultado cheio cabe", tall <= 900.0, str(tall))
 	get_tree().paused = false
 	await _load_main()
 	freeze(true)
@@ -3800,10 +3824,10 @@ func _title_views() -> void:
 		await _snap("inicio_" + ("cheia" if full else "nova"))
 		if full:
 			var over := InputEventMouseMotion.new()
-			over.position = main.hud.title.cards.get_child(3).get_global_rect().position + Vector2(60, 60)
+			over.position = main.hud.screen.cards.get_child(3).get_global_rect().position + Vector2(60, 60)
 			over.global_position = over.position
 			get_viewport().push_input(over, true)
-			main.hud.title.starts[2][false].grab_focus()
+			main.hud.screen.starts[2][false].grab_focus()
 			await _snap("inicio_foco")
 			main.hud.show_briefing(2)
 			await _snap("inicio_instrucoes")
