@@ -3,6 +3,7 @@ extends RefCounted
 
 enum Route { HELI, FERRY, RUNWAY, PORT }
 enum KitChoice { AMMO, GRENADES, NONE }
+const Roster := preload("res://scripts/roster.gd")
 const STATIONS := ["Heliponto", "Garagem", "Pista de voo", "Porto"]
 const ROUTES := [Route.HELI, Route.FERRY, Route.HELI, Route.PORT, Route.RUNWAY]
 const VEHICLES := [PatrolVehicle.Kind.TRUCK, PatrolVehicle.Kind.JEEP, PatrolVehicle.Kind.APC]
@@ -20,7 +21,15 @@ var route: Route
 var pilot := false
 var vehicle := PatrolVehicle.Kind.TRUCK
 var drive := false
-var roles: Array[int] = []
+## Uma vaga por função. Os modelos do transporte só precisam das funções ocupadas.
+var soldiers: Array[String] = []
+var roles: Array[int]:
+	get:
+		var active: Array[int] = []
+		for role in soldiers.size():
+			if not soldiers[role].is_empty():
+				active.append(role)
+		return active
 var weapon := 0
 var difficulty := 1
 var kit := KitChoice.AMMO
@@ -31,11 +40,19 @@ func _init(mission: int, at_night: bool) -> void:
 	night = at_night
 	route = ROUTES[index]
 	if index in [0, 1]:
-		roles.assign([0, 1, 2])
+		for pair: Array in Roster.BY_ROLE:
+			soldiers.append(pair[0])
 	if index == 3:
 		kit = KitChoice.NONE
 	weapon = Game.primary
 	difficulty = Game.difficulty
+
+
+func team_names() -> String:
+	var names := PackedStringArray()
+	for role in roles:
+		names.append(Roster.surname(soldiers[role]))
+	return ", ".join(names)
 
 
 func station() -> String:
@@ -64,7 +81,7 @@ func copy() -> RefCounted:
 	draft.pilot = pilot
 	draft.vehicle = vehicle
 	draft.drive = drive
-	draft.roles.assign(roles)
+	draft.soldiers.assign(soldiers)
 	draft.weapon = weapon
 	draft.difficulty = difficulty
 	draft.kit = kit

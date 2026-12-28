@@ -65,7 +65,7 @@ func _begin() -> void:
 	_add(BaseInterior.SHELVES + Vector3(0, 1.3, 0.6), 2.0, "comprar equipamento", 0.0, func() -> void: main.open_panel(BasePanels.store()))
 	# Pelos quatro lados da mesa
 	_add(interior.map_table + Vector3(0, 1.3, 0), 4.8, "abrir o mapa das missões", 0.0, open_map).needs_sight = false
-	_add(interior.cabinet + Vector3(0, -0.4, 0.6), 3.0, "ver carreira, medalhas e dossiês", 0.0, open_records)
+	_add(interior.cabinet + Vector3(0, -0.4, 0.6), 3.0, "ver carreira, esquadrão, medalhas e dossiês", 0.0, open_records)
 	for item in interior.hangar.exhibits:
 		_add(item.pos, 3.0, "ver a ficha: " + item.info.name, 0.0, open_card.bind(item)).needs_sight = false
 	_challenge = _add(interior.range_console + Vector3(0, 1.2, 0.3), 1.8, "", 0.0, _toggle_challenge)
@@ -81,7 +81,7 @@ func _setup_island() -> void:
 	_add(origin + Island.TABLE, 3.6, "planejar missão", 0, open_map).needs_sight = false
 	_add(origin + Island.STORE, 3.0, "comprar armas e equipamentos", 0,
 		func() -> void: main.open_panel(BasePanels.store())).needs_sight = false
-	_add(origin + Island.RECORDS, 3.0, "consultar a carreira", 0, open_records).needs_sight = false
+	_add(origin + Island.RECORDS, 3.0, "ver carreira e esquadrão", 0, open_records).needs_sight = false
 	_add(origin + Island.PORT, 3.5, "ir ao porta-aviões", 0, transfer.bind(true)).needs_sight = false
 	world.add_child(BaseInterior.sign_board("ILHA  /  TRANSPORTE", SHUTTLE + Vector3.UP * 2.1, -PI / 2, 0.52))
 	Kit.box(world, Vector3(0.1, 2.1, 0.1), SHUTTLE + Vector3.UP, Carrier.YELLOW)
@@ -139,12 +139,14 @@ func _confirm(draft: Plan) -> void:
 	# Na vaga do jipe, o mecânico já ocupa o lado esquerdo.
 	var side := 1.0 if plan.route == Plan.Route.FERRY and plan.vehicle == PatrolVehicle.Kind.JEEP else -1.0
 	var space := 2.25 if plan.route == Plan.Route.FERRY else 3.3
-	for i in plan.roles.size():
-		var soldier := Island.soldier(plan.roles[i])
+	var roles := plan.roles
+	for i in roles.size():
+		var soldier := Island.soldier(roles[i])
 		soldier.position = station + Vector3(side * space, 0, -1.3 + i * 1.3)
 		soldier.rotation.y = side * PI / 2.0
 		team.add_child(soldier)
-	_hud.banner("Plano confirmado  ·  " + plan.station())
+	var team_text := "  ·  " + plan.team_names() if roles else ""
+	_hud.banner("Plano confirmado  ·  " + plan.station() + team_text)
 	_refresh()
 
 
@@ -154,13 +156,14 @@ func _depart() -> void:
 	main.start_trip.call_deferred(plan, true)
 
 
-func welcome_back(survivors: Array[int]) -> void:
+func welcome_back(home: Plan) -> void:
 	world.island.heli.show()
 	var pad := Island.ORIGIN + Island.PAD
 	_player.global_position = pad + Vector3(3.1, 0.1, 0)
 	_player.yaw = -0.62
 	_player.pitch = 0
 	_player.reset_physics_interpolation()
+	var survivors := home.roles
 	for i in survivors.size():
 		var c := Crew.new(Crew.KHAKI, Crew.Pose.GUARD)
 		c.position = pad + Vector3(-2.6 - i * 1.1, 0, i - 1)
@@ -168,9 +171,7 @@ func welcome_back(survivors: Array[int]) -> void:
 		c.walk([Vector3(c.position.x, pad.y, 6), Island.ORIGIN + Vector3(14 + i, 0, 6),
 			Island.ORIGIN + Island.RECORDS + Vector3(-4 + 0.5 * i, 0, 1)])
 		c.arrived.connect(func(who: Crew) -> void: who.queue_free())
-	var messages := ["Você voltou à ilha", "Você e 1 aliado voltaram à ilha",
-		"Você e 2 aliados voltaram à ilha", "Toda a equipe voltou à ilha"]
-	_hud.banner(messages[survivors.size()])
+	_hud.banner("Você voltou à ilha" if survivors.is_empty() else "De volta à ilha com " + home.team_names())
 
 
 func _build_lift_posts() -> void:

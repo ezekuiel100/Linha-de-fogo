@@ -7,7 +7,7 @@ mkdir -p tests/out
 # Sem isto, o Godot importaria as capturas de tela como recursos do jogo.
 touch tests/out/.gdignore
 pids=()
-parts=(effects squad night_squad weather shadow night_mission night_plains night_jungle night_sea night_tank night_chopper night_jet movement shooting pistol arsenal hands grenade stealth combat tactics kinds voices mission antenna tank crew flak plains chopper missile jungle jet jet_safety dogfight sea fps options restart base career secrets dossiers)
+parts=(effects squad night_squad roster weather shadow night_mission night_plains night_jungle night_sea night_tank night_chopper night_jet movement shooting pistol arsenal hands grenade stealth combat tactics kinds voices mission antenna tank crew flak plains chopper missile jungle jet jet_safety dogfight sea fps options restart base career secrets dossiers)
 for p in "${parts[@]}"; do
 	flags=()
 	[[ $p == night_* ]] && flags+=(--night)

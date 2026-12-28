@@ -33,6 +33,16 @@ func _ready() -> void:
 		for i in texts.size():
 			_star_line(column, texts[i], _report.checks[i], 20)
 		_gap(column, 10)
+	if _report.get("squad", []):
+		_label(column, "ESQUADRÃO", 16, ACCENT)
+		for entry: Dictionary in _report.squad:
+			var row := _row(column)
+			_label(row, Progress.Roster.NAMES[entry.id], 18, INK).custom_minimum_size.x = 150
+			_label(row, "Apto" if entry.alive else "Ferido", 17, DIM).custom_minimum_size.x = 130
+			_label(row, "+%d XP" % entry.xp, 18, INK).custom_minimum_size.x = 100
+			var rank := "Subiu para o nível %d" if entry.promoted else "Nível %d"
+			_label(row, rank % entry.level, 18, FRIEND if entry.promoted else DIM)
+		_gap(column, 10)
 	# Nenhum botão começa escolhido: quem ainda estivesse apertando Espaço sairia daqui sem ler.
 	_actions(_items)
 	var lines := _add_side(560)

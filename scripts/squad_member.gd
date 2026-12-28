@@ -25,6 +25,8 @@ const HEAL_RANGE := 4.5
 
 var squad: Squad
 var role := Role.MEDIC
+var soldier_id: String
+var level := 1
 var health := 100.0
 var exposed := 0.0
 var _agent := NavigationAgent3D.new()
@@ -58,7 +60,29 @@ func _ready() -> void:
 
 
 func title() -> String:
-	return TITLES[role]
+	return "%s · %s" % [Progress.Roster.surname(soldier_id), "Atirador" if role == Role.SNIPER else TITLES[role]]
+
+
+static func healing(rank: int) -> int:
+	return 30 + 3 * (rank - 1)
+
+
+static func accuracy(rank: int) -> int:
+	return 85 + 3 * (rank - 1)
+
+
+static func reload_time(rank: int) -> float:
+	return INTERVAL[Role.DEMO] - 0.5 * (rank - 1)
+
+
+static func specialty(role_index: int, rank: int) -> String:
+	match role_index:
+		Role.MEDIC:
+			return "Cura até %d de vida" % healing(rank)
+		Role.SNIPER:
+			return "%d%% de precisão" % accuracy(rank)
+		_:
+			return ("Recarga em %.1f s" % reload_time(rank)).replace(".", ",")
 
 
 func chest() -> Vector3:
@@ -113,7 +137,7 @@ func _decide() -> void:
 		var patient := _patient()
 		if patient:
 			if global_position.distance_to(patient.global_position) <= HEAL_RANGE and _clear(patient.chest()):
-				patient.health = minf(100.0, patient.health + 30.0)
+				patient.health = minf(100.0, patient.health + healing(level))
 				_heal_cd = 9.0
 				if not squad.quiet:
 					squad.radio.say("heal", self)
@@ -287,12 +311,12 @@ func _fire() -> void:
 		squad.rocket_launched()
 		Shell.launch(from, dir * ROCKET_SPEED, 140.0, self, Shell.Kind.ROCKET).thin_trail()
 		Sfx.play_at("rocket", from, 1.0, 200.0)
-		_shot_cd = INTERVAL[role]
+		_shot_cd = reload_time(level)
 		_rocket_gap = TANK_GAP if _focus is Tank else GROUP_GAP
 	else:
 		Fx.root.soldier_casing(_body.muzzle, velocity)
 		var sniper := role == Role.SNIPER
-		var hit := randf() < (0.85 if sniper else 0.55)
+		var hit := randf() < (accuracy(level) / 100.0 if sniper else 0.55)
 		if hit:
 			_focus.take_damage(75.0 if sniper else SMG_DAMAGE if _smg_out else 18.0, from)
 			Fx.root.impact(_point, -dir, Color(0.5, 0.08, 0.06))

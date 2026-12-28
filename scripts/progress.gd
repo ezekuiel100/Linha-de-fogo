@@ -8,6 +8,7 @@ signal saved(ok: bool)
 const PATH := "user://progresso.cfg"
 ## Cópia da gravação anterior, usada se a principal se perder ou estragar.
 const BACKUP := ".bak"
+const Roster := preload("res://scripts/roster.gd")
 
 ## `goal` é quanto falta juntar; quem conta é count(), pela chave `count`.
 const MEDALS: Array[Dictionary] = [
@@ -34,6 +35,7 @@ const MEDALS: Array[Dictionary] = [
 const EMPTY := {"won": 0, "lost": 0, "time": 0.0, "kills": 0, "headshots": 0, "wrecks": 0, "shots": 0, "hits": 0}
 
 var stats := EMPTY.duplicate()
+var roster := Roster.new()
 ## Melhor tempo de cada missão concluída: a chave junta o índice e o período, como "0_dia".
 var clears := {}
 ## Mais estrelas em uma só partida, com as mesmas chaves de `clears`.
@@ -86,6 +88,7 @@ func load_from(path: String) -> bool:
 	owned.assign(cfg.get_value("carreira", "compras", []))
 	secrets.assign(cfg.get_value("carreira", "segredos", []))
 	dossiers.assign(cfg.get_value("carreira", "dossies", []))
+	roster.read(cfg)
 	return true
 
 
@@ -109,6 +112,7 @@ func save_to(path: String) -> bool:
 	cfg.set_value("carreira", "compras", owned)
 	cfg.set_value("carreira", "segredos", secrets)
 	cfg.set_value("carreira", "dossies", dossiers)
+	roster.write(cfg)
 	var fresh := path + ".tmp"
 	if cfg.save(fresh) != OK:
 		return false
@@ -266,6 +270,8 @@ func record_mission(mission: int, night: bool, won: bool, time: float, numbers: 
 			report.pay += line.pay
 		report.lines = lines
 		report.ranks = _gain(report.pay)
+	if mission in [0, 1]:
+		report.squad = roster.record(won, feats.get("squad", {}))
 	report.medals = _news(before)
 	save()
 	return report

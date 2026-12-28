@@ -32,7 +32,9 @@ func _init(plan: Plan) -> void:
 	row.add_theme_constant_override("separation", 56)
 	page.add_child(row)
 	var left := _section(row)
-	_photo(left, plan.index, 192)
+	if plan.soldiers:
+		left.add_theme_constant_override("separation", 8)
+	_photo(left, plan.index, 140 if plan.soldiers else 192)
 	_heading(left, m.title.to_upper(), 30)
 	_label(left, m.text, 19, INK, true)
 	if not m.get("night_only", false):
@@ -43,21 +45,11 @@ func _init(plan: Plan) -> void:
 	_label(left, "DIFICULDADE", 16, AMBER)
 	_choices(left, Career.LEVELS.map(func(level: Dictionary) -> String: return level.title),
 		plan.difficulty, func(i: int) -> void: draft.difficulty = i)
+	if plan.soldiers:
+		_team(left)
 	var right := _section(row)
 	if plan.index == 0:
 		right.add_theme_constant_override("separation", 9)
-	if plan.index in [0, 1]:
-		_label(right, "EQUIPE   /   Desmarque todos para ir sozinho", 18, AMBER)
-		var roles := HBoxContainer.new()
-		right.add_child(roles)
-		for i in SquadMember.TITLES.size():
-			var b := CheckButton.new()
-			b.text = SquadMember.TITLES[i]
-			b.size_flags_horizontal = SIZE_EXPAND_FILL
-			b.button_pressed = i in plan.roles
-			b.toggled.connect(_toggle.bind(i))
-			b.add_theme_font_size_override("font_size", 17)
-			roles.add_child(b)
 	if m.get("loadout", false):
 		_label(right, "ARMA PRINCIPAL   /   Arsenal disponível", 18, AMBER)
 		var owned := range(Gun.PRIMARIES.size()).filter(Progress.owns_gun)
@@ -105,11 +97,28 @@ func _section(parent: Control) -> VBoxContainer:
 	return box
 
 
-func _toggle(on: bool, role: int) -> void:
-	if on:
-		draft.roles.append(role)
-	else:
-		draft.roles.erase(role)
+func _team(parent: Control) -> void:
+	_label(parent, "ESQUADRÃO   /   Escolha “Ninguém” nas três vagas para ir sozinho", 17, AMBER)
+	for role in draft.soldiers.size():
+		var line := HBoxContainer.new()
+		parent.add_child(line)
+		_label(line, SquadMember.TITLES[role], 17).custom_minimum_size.x = 155
+		var options: Array = Plan.Roster.BY_ROLE[role]
+		var names := options.map(func(id: String) -> String:
+			return "%s  ·  Nv. %d" % [Plan.Roster.surname(id), Progress.roster.level(id)])
+		names.append("Ninguém")
+		var current := options.find(draft.soldiers[role])
+		var choices := _choices(line, names, current if current >= 0 else options.size(), _select.bind(role))
+		choices.size_flags_horizontal = SIZE_EXPAND_FILL
+		for i in options.size():
+			var id: String = options[i]
+			choices.get_child(i).tooltip_text = "%s  ·  %d XP\n%s" % [Plan.Roster.NAMES[id],
+				Progress.roster.records[id].xp, SquadMember.specialty(role, Progress.roster.level(id))]
+
+
+func _select(index: int, role: int) -> void:
+	var options: Array = Plan.Roster.BY_ROLE[role]
+	draft.soldiers[role] = options[index] if index < options.size() else ""
 	_update()
 
 
@@ -136,4 +145,6 @@ func _update() -> void:
 	_route_note.text = draft.note()
 	var size_text := ["Você vai sozinho", "Você e 1 aliado", "Você e 2 aliados", "Você e 3 aliados"]
 	_manifest.text = size_text[draft.roles.size()]
+	if draft.roles:
+		_manifest.text += "  ·  " + draft.team_names()
 	_confirm.text = "Confirmar plano  ·  " + draft.station()

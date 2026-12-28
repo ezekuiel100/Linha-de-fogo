@@ -40,6 +40,8 @@ func _ready() -> void:
 			continue
 		var member := SquadMember.new()
 		member.role = i as SquadMember.Role
+		member.soldier_id = Game.operation.soldiers[i] if Game.operation else Progress.Roster.BY_ROLE[i][0]
+		member.level = Progress.roster.level(member.soldier_id)
 		member.squad = self
 		# A região ainda pode estar sincronizando com o mapa de navegação.
 		var spawn: Vector3 = player.global_position + OFFSETS[i]

@@ -47,9 +47,9 @@ func _ready() -> void:
 		panel.back.emit()
 	main.hud.panel.mission_chosen.emit(0, true)
 	var planner := main.hud.panel as BaseMission.Planner
-	var buttons := planner.find_children("*", "CheckButton", true, false)
-	buttons[2].button_pressed = false
-	buttons[0].button_pressed = false
+	_press("Ninguém", 2)
+	_press("Ninguém", 0)
+	_press("Luz  ·  Nv. 1")
 	_press("+2 granadas")
 	_press("Escopeta")
 	await _photo("plano")
@@ -58,8 +58,9 @@ func _ready() -> void:
 	base.open_map()
 	main.hud.panel.mission_chosen.emit(0, false)
 	main.hud.panel._route(1)
+	_press("Vaz  ·  Nv. 1")
 	main.hud.panel.closed.emit()
-	_check("cancelar preserva o plano", base.plan.night and base.plan.route == Game.Plan.Route.HELI)
+	_check("cancelar preserva o plano", base.plan.night and base.plan.route == Game.Plan.Route.HELI and base.plan.soldiers == ["", "luz", ""])
 	await _photo("partida")
 	await _use(base._boarding.pos + Vector3(2.7, -1, 0), true)
 	await _wait(2.3)
@@ -83,6 +84,8 @@ func _ready() -> void:
 	await _disembark()
 	_check("oeste à noite", Game.night and main.player.position.x < -100)
 	_check("esquadrão parcial", main.squad.members.size() == 1 and main.squad.members[0].role == SquadMember.Role.SNIPER)
+	_check("identidade no destino", main.squad.members[0].title() == "Luz · Atirador")
+	await _photo("equipe")
 	_check("kit de granadas", main.player.weapon.grenades == 5)
 	_check("escopeta equipada", main.player.weapon.gun.shell_by_shell)
 	main.player.pitch = -1.2
@@ -90,7 +93,12 @@ func _ready() -> void:
 	main.squad._mark()
 	_check("sem especialista", main.squad.target == null)
 	main._finish(true)
+	main._finish(true)
 	await _wait(0.8)
+	var records := Progress.roster.records
+	_check("vitória paga uma só vez ao atirador escolhido", records.luz.xp == 100 and records.luz.missions == 1 and records.vaz.xp == 0 and Progress.stats.won == 1)
+	_check("promoção no resultado", main.hud.screen._report.squad[0].promoted and main.hud.screen.tall() <= 900)
+	await _photo("resultado")
 	main._to_base()
 	await _load()
 	_check("retorno leva os sobreviventes", main.trip != null and main.trip._airframe.passengers.size() == 2)
@@ -100,11 +108,19 @@ func _ready() -> void:
 	_check("desembarca no heliponto", main.player.position.distance_to(BaseWorld.Island.ORIGIN + BaseWorld.Island.PAD) < 4)
 	base = main.mission
 	_check("retorno", Game.operation == null and base.place == "Ilha" and not Game.night)
+	_check("retorno não repete a recompensa", records.luz.xp == 100 and Progress.stats.won == 1)
+	base.open_records()
+	_press("Esquadrão")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check("ficha no alojamento", main.hud.panel.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == "Tiago Luz"))
+	await _photo("alojamento")
+	main.hud.panel.closed.emit()
 	base.open_map()
 	main.hud.panel.mission_chosen.emit(0, false)
 	planner = main.hud.panel
-	for b in planner.find_children("*", "CheckButton", true, false):
-		b.button_pressed = false
+	for role in 3:
+		_press("Ninguém", role)
 	_press("Navio e veículo  ·  Sul")
 	_press("Fuzil")
 	planner._confirm.pressed.emit()
@@ -127,8 +143,13 @@ func _ready() -> void:
 	desert._on_landed()
 	desert._on_board()
 	_check("extração solo", main.player.seat != null)
+	var before_solo := records.duplicate(true)
+	main._finish(true)
+	await _wait(0.8)
+	_check("vitória solo não treina a reserva", records == before_solo)
 	main._to_base()
 	await _load()
+	await _disembark()
 	await _pilot_trip()
 	await _road_trips()
 	for i in range(5):
@@ -137,6 +158,10 @@ func _ready() -> void:
 		main.hud.panel.mission_chosen.emit(i, i == 4)
 		if i == 0:
 			main.hud.panel._pilot.button_pressed = true
+		if i == 1:
+			_press("Luz  ·  Nv. 2")
+			_press("Melo  ·  Nv. 1")
+			_press("Ninguém", 0)
 		main.hud.panel.confirmed.emit()
 		var at := base._boarding.pos - Vector3.UP
 		if i <= 2:
@@ -155,12 +180,27 @@ func _ready() -> void:
 			main._restart()
 			await _load()
 			_check("reinício direto", not main.trip and main.player.is_on_floor())
+		if i == 1:
+			_check("Planície recebe o veterano e o ferido recuperado", main.squad.members.size() == 2 and main.squad.members[0].level == 2
+				and main.squad.members[1].soldier_id == "melo" and main.squad.members[1].health == 100)
+			main._finish(false)
+			await _wait(2.0)
+			_check("derrota registra a tentativa sem pagar", records.luz.missions == 2 and records.luz.xp == 100 and records.melo.xp == 75)
+			main._restart()
+			await _load()
+			_check("recomeço preserva a dupla sem repetir o resultado", main.squad.members[0].soldier_id == "luz" and records.luz.missions == 2)
+			main._finish(true)
+			await _wait(0.8)
+			_check("nova vitória na Planície", records.luz.xp == 200 and records.melo.xp == 175)
 		main._to_base()
 		await _load()
 		_check("abortar volta direto à ilha", not main.trip)
 	main._choose(0)
 	await _load()
 	_check("atalho mantém equipe e munição originais", main.squad.members.size() == 3 and main.player.weapon.reserve == 120)
+	main._finish(true)
+	await _wait(0.8)
+	_check("cartão treina só os três padrão", records.lima.xp == 100 and records.vaz.xp == 100 and records.cruz.xp == 100 and records.luz.xp == 200)
 	for kind in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
 		for sound in get_tree().root.find_children("*", kind, true, false):
 			sound.stop()
@@ -183,7 +223,9 @@ func _road_trips() -> void:
 		planner._driver.button_pressed = true
 		if kind == PatrolVehicle.Kind.APC:
 			_press("+2 granadas")
-			planner.find_children("*", "CheckButton", true, false)[1].button_pressed = false
+			_press("Reis  ·  Nv. 1")
+			_press("Ninguém", 1)
+			_press("Melo  ·  Nv. 1")
 			await _photo("garagem")
 		await get_tree().process_frame
 		await get_tree().process_frame
@@ -227,12 +269,33 @@ func _road_trips() -> void:
 			await _photo("blindado")
 		await _use(main.player.position)
 		_check("saída com a equipe", not main.player.vehicle and v._passengers.is_empty() and main.squad.members[0].visible)
+		if kind == PatrolVehicle.Kind.TRUCK:
+			main.player.enter(v)
+			main._finish(false)
+			await _wait(2.0)
+			_check("o resultado inclui passageiros fora do grupo de física", v._passengers.size() == 3
+				and main.hud.screen._report.squad.size() == 3 and Progress.roster.records.lima.missions == 1 and Progress.roster.records.lima.xp == 0)
 		if kind == PatrolVehicle.Kind.APC:
 			main._restart()
 			await _load()
 			_check("reinício ao volante sem travessia", not main.trip and main.player.vehicle.kind == kind and main.player.vehicle._passengers.size() == 2)
+			var seated: Array = main.player.vehicle._passengers
+			_check("reinício não troca passageiros nem paga", seated[0].soldier_id == "reis" and seated[1].soldier_id == "melo" and Progress.roster.records.reis.missions == 0)
+			main.player.leave()
+			main.squad.members[1].take_damage(100)
+			main.mission._on_signal()
+			main.mission._on_landed()
+			main.mission._on_board()
+			_check("só Reis embarca na extração", main.mission.helicopter._model.passengers.size() == 1)
+			main._finish(true)
+			await _wait(0.8)
+			_check("bônus só para o sobrevivente", Progress.roster.records.reis.xp == 100 and Progress.roster.records.melo.xp == 75 and Progress.roster.records.melo.down == 1)
 		main._to_base()
+		if kind == PatrolVehicle.Kind.APC:
+			_check("manifesto de volta preserva a identidade", Game.arrival.soldiers == ["reis", "", ""])
 		await _load()
+		if kind == PatrolVehicle.Kind.APC:
+			await _disembark()
 	# Como passageiro, o jipe percorre o trecho final sem cobrar tempo da missão.
 	var home: BaseMission = main.mission
 	home.open_map()
@@ -379,9 +442,12 @@ func _use(at: Vector3, boarding := false) -> void:
 		await get_tree().physics_frame
 
 
-func _press(title: String) -> void:
+func _press(title: String, occurrence := 0) -> void:
 	for b in main.hud.panel.find_children("*", "Button", true, false):
 		if b.text == title:
+			if occurrence > 0:
+				occurrence -= 1
+				continue
 			b.button_pressed = true
 			b.pressed.emit()
 			return

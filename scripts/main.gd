@@ -13,6 +13,8 @@ var ready_to_play := false
 const Trip := preload("res://scripts/mission_trip.gd")
 var trip: Trip
 var _won := false
+## Estado ao encerrar a tentativa, compartilhado pelo relatório e pela extração.
+var _survivors := {}
 
 var _level: Node3D
 var _kills := 0
@@ -281,11 +283,9 @@ func _to_base(carrier := false) -> void:
 	Game.briefing_seen = true
 	if _won and Game.operation and mission is DesertMission and not carrier:
 		var home: Game.Plan = Game.operation.copy()
-		home.roles.clear()
-		if squad:
-			for member in squad.members:
-				if member.health > 0:
-					home.roles.append(member.role)
+		for role in home.roles:
+			if not _survivors.get(home.soldiers[role], false):
+				home.soldiers[role] = ""
 		Game.arrival = home
 	Game.operation = null
 	if Game.at_base():
@@ -352,7 +352,7 @@ func _end_trip(skipped: bool, plan: Game.Plan, outbound: bool) -> void:
 	hud.in_transit = false
 	hud.hide_menu()
 	if mission is BaseMission:
-		mission.welcome_back(plan.roles)
+		mission.welcome_back(plan)
 	else:
 		if squad:
 			squad.show()
@@ -406,6 +406,8 @@ func _finish(won: bool) -> void:
 	finished = true
 	_won = won
 	if squad:
+		for member in squad.members:
+			_survivors[member.soldier_id] = member.health > 0
 		squad.stand_down()
 	Sfx.play("win" if won else "lose", -4.0, 0.0)
 	await get_tree().create_timer(0.6 if won else 1.8).timeout
@@ -420,6 +422,6 @@ func _finish(won: bool) -> void:
 		stats += "     Veículos e canhões: %d" % _wrecks if _wrecks > 0 else "     Tiros na cabeça: %d" % _headshots
 	var report := Progress.record_mission(Game.mission, Game.night, won, _time, {"kills": _kills, "headshots": _headshots,
 		"wrecks": _wrecks, "shots": player.weapon.shots, "hits": player.weapon.hits},
-		{"level": Game.difficulty, "stars": checks.count(true), "secrets": mission.secrets})
+		{"level": Game.difficulty, "stars": checks.count(true), "secrets": mission.secrets, "squad": _survivors})
 	report.checks = checks
 	hud.show_result(won, mission.victory_text() if won else info.lost, stats, report)

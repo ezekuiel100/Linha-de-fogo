@@ -22,7 +22,7 @@ func _ready() -> void:
 			for k in range(1, Career.PARTS[slot].size()):
 				Progress.owned.append(Career.part_id(i, slot, k))
 	var parts := {
-		"tactics": _tactics,
+		"tactics": _tactics, "roster": _roster,
 		"career": _career, "secrets": _secrets, "dossiers": _dossiers, "career_views": _career_views, "title_views": _title_views, "weather": _weather, "shadow": _shadow, "squad": _squad,
 		"effects": _effects, "movement": _movement, "views": _views, "shooting": _shooting,
 		"pistol": _pistol, "arsenal": _arsenal, "hands": _hands, "grenade": _grenade, "mission": _mission, "antenna": _antenna,
@@ -173,6 +173,64 @@ func _effects() -> void:
 		fx.casing(at, Vector3.UP, false)
 	await wait(0.1)
 	check("limite de cápsulas", fx._casings.size() == Fx.MAX_CASINGS and is_instance_valid(fx._casings.front()))
+
+
+func _roster() -> void:
+	fresh_career()
+	var path := "user://teste_esquadrao_%d.cfg" % OS.get_process_id()
+	var old := ConfigFile.new()
+	old.set_value("numeros", "won", 7)
+	old.set_value("carreira", "experiencia", 1234)
+	old.set_value("carreira", "dinheiro", 560)
+	old.set_value("carreira", "compras", ["arma_1"])
+	old.save(path)
+	Progress.roster.records.vaz.xp = 600
+	check("carreira antiga abre com seis fichas novas", Progress.load_from(path) and Progress.roster.records.size() == 6
+		and Progress.roster.level("vaz") == 1 and Progress.stats.won == 7 and Progress.xp == 1234 and Progress.cash == 560 and Progress.owns_gun(1))
+	for i in 6:
+		var team := {"lima": true}
+		if i < 3:
+			team.vaz = true
+		if i == 0:
+			team.cruz = true
+		Progress.record_mission(i % 2, false, true, 300, {}, {"squad": team})
+	var kept := Progress.roster.records.duplicate(true)
+	check("grava fichas e cópia", Progress.save_to(path) and Progress.save_to(path))
+	fresh_career()
+	check("recupera titulares e reservas", Progress.load_from(path) and Progress.roster.records == kept and Progress.roster.records.reis.missions == 0)
+	check("cópia recupera o esquadrão", Progress.load_from(path + Progress.BACKUP) and Progress.roster.records == kept)
+	for file: String in [path, path + Progress.BACKUP]:
+		DirAccess.remove_absolute(file)
+	await _load_main()
+	freeze(true)
+	var members: Array = main.squad.members
+	check("cada soldado entra no seu nível", members[0].level == 4 and members[1].level == 3 and members[2].level == 2)
+	check("especialidades evoluem", SquadMember.accuracy(members[1].level) == 91 and SquadMember.reload_time(members[2].level) == 5.0)
+	members[0].global_position = player.global_position + Vector3.RIGHT
+	player.take_damage(50, player.global_position)
+	await wait(0.5)
+	check("médico veterano cura 39", player.health == 89.0, str(player.health))
+	check("rádio identifica quem curou", main.squad.radio.caption.begins_with("Lima"))
+	await shot("efetivo_hud")
+	members[1].take_damage(100)
+	main._finish(true)
+	await wait(0.9)
+	check("baixa temporária e teto de nível", Progress.roster.records.vaz.down == 1 and Progress.roster.level("lima") == 4)
+	check("resultado com os três cabe", main.hud.screen.tall() <= 900, str(main.hud.screen.tall()))
+	await shot("efetivo_resultado")
+	var panel := BasePanels.records()
+	panel._fill_records(BasePanels.TABS.find("Esquadrão"))
+	main.hud.open_panel(panel)
+	await _snap("efetivo_fichas")
+	var plan := Game.Plan.new(0, false)
+	plan.route = Game.Plan.Route.FERRY
+	plan.vehicle = PatrolVehicle.Kind.APC
+	plan.drive = true
+	main.hud.open_panel(BaseMission.Planner.new(plan))
+	await _snap("efetivo_mesa")
+	main.hud.hide_menu()
+	get_tree().paused = false
+	fresh_career()
 
 
 func _squad() -> void:
@@ -3767,6 +3825,7 @@ func _base_views() -> void:
 
 func fresh_career() -> void:
 	Progress.stats = Progress.EMPTY.duplicate()
+	Progress.roster = Progress.Roster.new()
 	for d: Dictionary in [Progress.clears, Progress.stars, Progress.levels]:
 		d.clear()
 	for list: Array[String] in [Progress.owned, Progress.secrets, Progress.dossiers]:

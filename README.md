@@ -56,7 +56,7 @@ Escolha **Começar a campanha** ou **Continuar a campanha** para entrar na ilha.
 
 1. Siga até a mesa no setor **01 / Operações** e pressione **E**. O mapa também abre com **Esc → Mapa das missões**.
 2. Selecione o destino, o período e a dificuldade. Nas missões a pé, escolha uma arma que você possui e leve um carregador extra ou duas granadas adicionais. O arsenal da ilha vende armas e equipamentos. O alojamento mostra sua carreira.
-3. No Deserto e na Planície, marque os especialistas que vão acompanhar você. Desmarque todos para sair sozinho.
+3. No Deserto e na Planície, escolha um nome por especialidade. Passe o mouse sobre o nome para conferir a experiência e a habilidade. Use **Ninguém** nas vagas que quiser deixar livres ou nas três para sair sozinho.
 4. Confirme o plano e siga o marcador até o embarque. Segure **E** para partir. Até lá, você pode voltar à mesa e rever as escolhas. **Esc** descarta as mudanças ainda não confirmadas.
 
 ### Viagem e retorno
@@ -95,7 +95,7 @@ Use **E** no porto da ilha ou escolha **Ir ao porta-aviões** na tela inicial. N
 | Arsenal | Pegar emprestada ou comprar uma arma da parede, personalizá-la na bancada e comprar equipamentos nas estantes |
 | Campo de treinamento | Atirar em alvos parados e móveis, com munição que não acaba |
 | Sala de operações | Escolher a missão e o período em um mapa, com as estrelas e o melhor tempo de cada uma |
-| Alojamento | Ver a carreira, as 18 medalhas, os segredos e os dossiês |
+| Alojamento | Ver a carreira, o esquadrão, as 18 medalhas, os segredos e os dossiês |
 | Hangar | Conhecer nove veículos e abrir a ficha de cada um. O elevador do fundo leva de volta ao convés |
 
 A arma só sai do coldre no campo de treinamento. Para treinar, vale qualquer arma da parede do arsenal: um toque em **E** pega emprestada a que ainda não é sua, e segurar **E** compra. A emprestada não vai para as missões. No campo, o console ao lado das cabines começa um desafio de 45 segundos: quanto mais longe o alvo, mais pontos, e a cabeça vale o dobro. O recorde fica gravado.
@@ -133,11 +133,25 @@ O dinheiro compra armas, peças da bancada e equipamento permanente em **Equipam
 
 Escolha a dificuldade nas instruções da missão. A primeira vitória em cada período e dificuldade rende um bônus.
 
-### Esquadrão aliado
+### Esquadrão permanente
 
 No **Deserto** e na **Planície**, de dia ou à noite, até três aliados acompanham você. O painel indica quem está a bordo do caminhão ou do blindado. No jipe e no tanque, os aliados seguem a pé e podem ficar para trás. A equipe de resgate da Selva continua com sua própria missão.
 
-- O **médico** procura quem está mais ferido por perto, inclusive você. Recupera até 30 de vida a cada 9 segundos e precisa chegar a 4,5 m, sem obstáculos no caminho.
+Na ilha ou no porta-aviões, abra **Carreira → Esquadrão** no alojamento. Cada ficha mostra o nível, a experiência, a habilidade atual, a próxima melhoria, as missões, as vitórias e as baixas. O painel de combate e as legendas do rádio usam o sobrenome de cada soldado.
+
+| Especialidade | Soldados disponíveis | Melhoria por nível | No nível 4 |
+|---|---|---|---|
+| Médico | Caio Lima ou André Reis | +3 de vida por cura | 39 de vida |
+| Atirador de elite | Bruno Vaz ou Tiago Luz | +3 pontos percentuais de precisão | 94% de precisão |
+| Explosivos | Raul Cruz ou Diego Melo | 0,5 s a menos para recarregar o foguete | 4 s de recarga |
+
+Cada novo plano começa com **Lima, Vaz e Cruz**. Os cartões de acesso direto usam esse trio com os níveis atuais. Reiniciar preserva os nomes escolhidos, mesmo se alguém caiu. A reserva mantém sua ficha até você escalá-la.
+
+Cada vitória rende **75 XP** a cada soldado que participou e **25 XP extras** a quem terminou de pé. Os níveis 2, 3 e 4 exigem 100, 300 e 600 XP acumulados. A melhoria vale a partir da próxima partida. O nível para em 4 e a ficha continua somando XP. A experiência dos soldados é separada da sua patente e independe da dificuldade.
+
+O relatório mostra o ganho de cada participante. A derrota registra a participação e as baixas, sem XP. Abandonar ou reiniciar antes do resultado não conta como participação. Voltar à ilha ou reiniciar depois do resultado não repete o pagamento. Vencer uma nova partida rende XP novamente. **Não há perda permanente.** Quem cai fica fora daquela tentativa e volta com a vida cheia na próxima.
+
+- O **médico** procura quem está mais ferido por perto, inclusive você. No nível 1, recupera até 30 de vida a cada 9 segundos e precisa chegar a 4,5 m, sem obstáculos no caminho.
 - O **atirador de elite** cobre a equipe a até 135 m. Todos revidam quando o inimigo dá o alarme.
 - O **especialista em explosivos** lança foguetes contra alvos marcados. Depois do alarme, também dispara sozinho contra tanques e grupos de 2 ou mais inimigos juntos, com um aviso no painel. Contra inimigos isolados, usa uma submetralhadora a até 40 m. Só derruba paredes com a sua ordem. Use F4 nos sacos de areia da entrada do acampamento, em paredes de alvenaria, cercas, canhões ou blindados. Mantenha a equipe a pelo menos 9 m do alvo. Você também pode marcar a antena com F4.
 
@@ -145,7 +159,7 @@ No **Deserto** e na **Planície**, de dia ou à noite, até três aliados acompa
 
 **F5** silencia o rádio e suspende o fogo sem interromper o movimento nem a cura. Pressione F5 novamente ou marque um alvo válido com F4 para liberar o fogo. As legendas do rádio seguem a opção de legendas no menu.
 
-Acompanhe a ordem, a vida e a distância de cada soldado acima da sua barra de vida. Tiros inimigos e explosões podem derrubá-los. Quem cai fica fora até o reinício da missão.
+Acompanhe a ordem, a vida e a distância de cada soldado acima da sua barra de vida. Tiros inimigos e explosões podem derrubá-los. Só os sobreviventes embarcam com você na extração do Deserto.
 
 ### Missões noturnas, clima e visão noturna
 
@@ -419,6 +433,7 @@ Regra: só avançamos quando a etapa atual estiver divertida.
 - [x] Operação Sombra, primeira versão
 - [ ] Avaliar as rotas de infiltração e a dificuldade após o alarme
 - [x] Progressão: patentes, dinheiro, estrelas, segredos, dossiês e dificuldades
+- [x] Esquadrão permanente com escalação e evolução individual no Deserto e na Planície
 - [ ] Jogar e ajustar preços, tempos das estrelas e dificuldades
 - [ ] História
 
@@ -449,6 +464,7 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/base_panels.gd` e `ops_map.gd` | Bancada, loja, fichas, carreira e mapa das missões |
 | `scripts/gun_mods.gd` | Peças das armas e o efeito de cada uma |
 | `scripts/progress.gd` | Campanha gravada: experiência, dinheiro, compras, estrelas, medalhas e recordes |
+| `scripts/roster.gd` | Identidades, experiência, níveis e histórico dos seis soldados |
 | `scripts/career.gd` | Patentes, dificuldades, preços e recompensas |
 | `scripts/secrets.gd` e `dossier.gd` | Regras das estrelas, objetivos secretos e dossiês de cada missão |
 | `scripts/star_row.gd` | Desenho das estrelas |
@@ -500,6 +516,8 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 
 Os preços, as recompensas e o que muda em cada dificuldade (`LEVELS`) estão em `scripts/career.gd`. O tempo da segunda estrela (`par`), os segredos e a posição dos dossiês estão em `scripts/secrets.gd`.
 
+O plano guarda um identificador por vaga. A lista de funções para a viagem vem das vagas ocupadas. Ao encerrar uma tentativa, `main.gd` registra o estado dos membros, inclusive os que estão em veículos. `Progress.record_mission()` atualiza as fichas na mesma gravação da carreira. Saves sem a seção `[esquadrao]` começam com os seis soldados no nível 1, sem alterar as conquistas antigas. Mantenha as chaves de `Roster.NAMES` estáveis ao mudar um nome. Ajuste os limites de XP em `roster.gd` e os efeitos em `squad_member.gd`.
+
 Para mudar o equilíbrio de todas as dificuldades, ajuste no início de `scripts/enemy.gd`: `DAMAGE` (dano por tiro) e `SPREAD` (quanto maior, pior a mira). Logo abaixo ficam os números de cada tipo, como `SNIPER_DAMAGE`, `AIM_TIME` (tempo do laser), `HEAVY_HEALTH`, `CALL_TIME` (duração da chamada) e `CALLS`. O tipo de cada inimigo do mapa é o `kind` em `_define_enemies`. O tamanho dos reforços está nas chamadas de `_send_wave` em `scripts/desert_mission.gd`.
 
 O tempo até o grito (`SHOUT_DELAY`) e o alcance dele (`SHOUT_RANGE`) também ficam no início de `scripts/enemy.gd`.
@@ -539,6 +557,13 @@ Os testes rodam sem abrir janela e gravam os registros em `tests/out`.
 A suíte inclui as missões, o esquadrão e os veículos nos dois períodos. Use `--part=squad` para testar as ordens, os áudios, a cura e o combate no Deserto e na Planície. Para repetir só a missão da selva à noite, use `godot --headless --fixed-fps 60 --path . res://tests/smoke.tscn -- --test --part=jungle --night`.
 
 Para verificar a ilha, a ligação com o navio, o planejamento, a pilotagem, os três veículos da rota sul e o retorno, use `godot --headless --fixed-fps 60 --path . res://tests/deployment.tscn -- --test`.
+
+No PowerShell, rode os testes do esquadrão com `--test` para manter o progresso real intacto. A parte `roster` verifica gravações antigas, backup, evolução e interface. Sem `--headless`, ela salva as imagens `efetivo_*.png` em `tests/out`. O teste de embarque também cobre a troca de soldados, a equipe parcial, a partida solo, a extração, o reinício e o pagamento único por resultado.
+
+```powershell
+Godot_v4.8-stable_win64_console.exe --headless --fixed-fps 60 --path . --quit-after 15000 res://tests/smoke.tscn -- --test --part=roster
+Godot_v4.8-stable_win64_console.exe --headless --fixed-fps 60 --path . --quit-after 15000 res://tests/deployment.tscn -- --test
+```
 
 Use `--part=effects` para verificar a ejeção, a marca de tiro, a explosão, a passagem pela brecha e a acústica da casa. Com vídeo, esse teste salva as imagens `fx_*.png` em `tests/out`. O teste `--part=chopper` confere se a posição e a potência do rotor chegam ao material da vegetação.
 

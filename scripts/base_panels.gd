@@ -496,7 +496,7 @@ func _fill_order(i: int) -> void:
 
 # --- Carreira, medalhas e arquivo --------------------------------------------
 
-const TABS := ["Carreira", "Medalhas", "Segredos e dossiês"]
+const TABS := ["Carreira", "Medalhas", "Segredos e dossiês", "Esquadrão"]
 
 
 func _fill_records(tab := 0) -> void:
@@ -521,9 +521,51 @@ func _fill_records(tab := 0) -> void:
 			_fill_medals(body)
 		2:
 			_fill_archive(body)
+		3:
+			_fill_roster(body)
 	_footer(page, ["Repetir uma missão sempre rende, e as dificuldades altas rendem mais.",
 		"Cada medalha rende %s." % Career.cash(Career.MEDAL_CASH),
-		"Os dossiês valem na hora, mesmo que a missão fracasse depois."][tab])
+		"Os dossiês valem na hora, mesmo que a missão fracasse depois.",
+		"Cada vitória rende %d XP por soldado e mais %d XP a quem terminar de pé. Feridos voltam na próxima missão." % [
+			Progress.Roster.WIN_XP, Progress.Roster.SURVIVAL_XP]][tab])
+
+
+func _fill_roster(body: Control) -> void:
+	body.add_theme_constant_override("separation", 24)
+	var thresholds: Array = Progress.Roster.THRESHOLDS
+	for role in Progress.Roster.BY_ROLE.size():
+		var group := VBoxContainer.new()
+		group.size_flags_horizontal = SIZE_EXPAND_FILL
+		group.add_theme_constant_override("separation", 16)
+		body.add_child(group)
+		_heading(group, SquadMember.TITLES[role].to_upper(), 26)
+		for id: String in Progress.Roster.BY_ROLE[role]:
+			var record: Dictionary = Progress.roster.records[id]
+			var level := Progress.roster.level(id)
+			var card := PanelContainer.new()
+			card.add_theme_stylebox_override("panel", _box(Color(1, 1, 1, 0.06), 20, 4))
+			group.add_child(card)
+			var lines := VBoxContainer.new()
+			lines.add_theme_constant_override("separation", 10)
+			card.add_child(lines)
+			var heading := HBoxContainer.new()
+			lines.add_child(heading)
+			_label(heading, Progress.Roster.NAMES[id], 25).size_flags_horizontal = SIZE_EXPAND_FILL
+			_label(heading, "Nível %d" % level, 21, AMBER)
+			_label(lines, SquadMember.specialty(role, level), 21, GOOD)
+			var next := "Nível máximo"
+			var share := 1.0
+			if level < thresholds.size():
+				var start: int = thresholds[level - 1]
+				share = float(record.xp - start) / (thresholds[level] - start)
+				next = "Faltam %d XP" % (thresholds[level] - record.xp)
+			_bar(lines, next, "%d XP" % record.xp, share, AMBER)
+			if level < thresholds.size():
+				_label(lines, "Nível %d  ·  %s" % [level + 1, SquadMember.specialty(role, level + 1)], 17, DIM)
+			else:
+				_label(lines, "Treinamento completo", 17, DIM)
+			_gap(lines, 3)
+			_label(lines, "Missões  %d     Vitórias  %d     Baixas  %d" % [record.missions, record.wins, record.down], 17)
 
 
 func _fill_career(body: Control) -> void:

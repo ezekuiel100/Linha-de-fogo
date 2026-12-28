@@ -462,9 +462,10 @@ func _draw_hud() -> void:
 ## Luneta: tudo preto em volta do círculo e uma cruz fina no meio.
 func _draw_squad() -> void:
 	var y := _canvas.size.y - 210.0
-	_canvas.draw_rect(Rect2(28, y - 21, 299, 104), Color(0.02, 0.04, 0.055, 0.46))
+	var bounds := Rect2(28, y - 21, 329, 104)
+	_canvas.draw_rect(bounds, Color(0.02, 0.04, 0.055, 0.46))
 	_canvas.draw_rect(Rect2(28, y - 21, 3, 104), FRIEND)
-	_marker_labels.append(Rect2(28, y - 21, 299, 104))
+	_marker_labels.append(bounds)
 	var order := "Defender" if squad.holding else "Seguir"
 	if squad.wiped_out:
 		order = "Sem apoio"
@@ -482,13 +483,13 @@ func _draw_squad() -> void:
 		var color := FRIEND if member.health > 30.0 else DANGER
 		_string(Vector2(38, y), member.title(), 15, INK if member.health > 0.0 else DANGER)
 		if member.health <= 0.0:
-			_string(Vector2(190, y), "Abatido", 14, DANGER)
+			_string(Vector2(220, y), "Ferido", 14, DANGER)
 			continue
-		_bar(Rect2(190, y - 9, 70, 6), member.health / 100.0, color)
+		_bar(Rect2(220, y - 9, 70, 6), member.health / 100.0, color)
 		if player.vehicle is PatrolVehicle and player.vehicle.has_passenger(member):
-			_string(Vector2(265, y), "A bordo", 13, FRIEND, HORIZONTAL_ALIGNMENT_RIGHT, 52)
+			_string(Vector2(295, y), "A bordo", 13, FRIEND, HORIZONTAL_ALIGNMENT_RIGHT, 52)
 			continue
-		_string(Vector2(265, y), "%d m" % member.global_position.distance_to(player.global_position),
+		_string(Vector2(295, y), "%d m" % member.global_position.distance_to(player.global_position),
 			14, INK, HORIZONTAL_ALIGNMENT_RIGHT, 52)
 		var head := member.global_position + Vector3.UP * 2.1
 		if member.visible and camera.is_position_in_frustum(head):
