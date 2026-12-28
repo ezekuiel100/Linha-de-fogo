@@ -70,6 +70,10 @@ var _sprint_amount := 0.0
 
 func _ready() -> void:
 	guns = [Gun.primary(Game.primary), Gun.pistol()]
+	if Game.operation and Game.operation.kit == Game.Plan.KitChoice.GRENADES:
+		max_grenades += 2
+		grenades = max_grenades
+	_apply_cargo()
 	for g in guns:
 		g.visible = false
 		add_child(g)
@@ -83,10 +87,18 @@ func equip(index: int) -> void:
 	guns[0].hide()
 	guns[0].queue_free()
 	guns[0] = Gun.primary(index)
+	_apply_cargo()
 	add_child(guns[0])
 	guns[1].visible = false
 	gun = guns[0]
 	draw()
+
+
+func _apply_cargo() -> void:
+	if Game.operation and Game.operation.kit == Game.Plan.KitChoice.AMMO:
+		var primary := guns[0]
+		primary.max_reserve += primary.mag_size
+		primary.reserve += primary.mag_size
 
 
 func _cancel_reload() -> void:

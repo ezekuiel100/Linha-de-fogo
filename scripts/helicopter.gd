@@ -52,6 +52,7 @@ func take_aboard(squad: Squad) -> void:
 
 
 func take_off() -> void:
+	_to.y = position.y
 	_waiting = false
 	_body.collision_layer = 0
 	var start := position

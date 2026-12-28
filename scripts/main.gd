@@ -60,6 +60,7 @@ func _ready() -> void:
 	hud.primary_chosen.connect(_equip)
 	hud.loadout_pressed.connect(_to_briefing)
 	hud.base_pressed.connect(_to_base)
+	hud.carrier_pressed.connect(_to_base.bind(true))
 	hud.status = progress_lines
 	hud.map_pressed.connect(func() -> void: (mission as BaseMission).open_map())
 	player.died.connect(_finish.bind(false))
@@ -85,7 +86,7 @@ func _ready() -> void:
 	mission.main = self
 	mission.completed.connect(_finish.bind(true))
 	mission.failed.connect(_finish.bind(false))
-	if world is DesertWorld or world is PlainsWorld:
+	if (world is DesertWorld or world is PlainsWorld) and (not Game.operation or Game.operation.roles):
 		squad = Squad.new()
 		squad.player = player
 		squad.world = world
@@ -264,12 +265,15 @@ func open_panel(panel: BasePanels) -> void:
 	hud.open_panel(panel)
 
 
-func _to_base() -> void:
+func _to_base(carrier := false) -> void:
 	Game.show_title = false
 	Game.briefing_seen = true
+	Game.operation = null
 	if Game.at_base():
 		_resume()
+		mission.transfer(carrier)
 		return
+	Game.start_on_carrier = carrier
 	Game.mission = Game.BASE
 	Game.night = false
 	_restart()
@@ -278,6 +282,9 @@ func _to_base() -> void:
 func _to_title() -> void:
 	Game.show_title = true
 	Game.briefing_seen = false
+	Game.operation = null
+	Game.mission = Game.BASE
+	Game.night = false
 	_restart()
 
 
@@ -292,10 +299,23 @@ func _equip(index: int) -> void:
 	player.weapon.equip(index)
 
 
+func deploy(plan: Game.Plan) -> void:
+	Game.operation = plan
+	Game.set_primary(plan.weapon)
+	Game.set_difficulty(plan.difficulty)
+	Game.show_title = false
+	Game.briefing_seen = true
+	Game.mission = plan.index
+	Game.night = plan.night
+	_restart()
+
+
 func _choose(index: int, night := false) -> void:
 	Game.show_title = false
 	Game.briefing_seen = false
-	if index == Game.mission and night == Game.night:
+	var quick := Game.operation == null
+	Game.operation = null
+	if quick and index == Game.mission and night == Game.night:
 		hud.show_briefing(index)
 		return
 	Game.mission = index

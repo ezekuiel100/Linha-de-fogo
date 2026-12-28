@@ -14,6 +14,9 @@ for p in "${parts[@]}"; do
 	timeout 120 "$GODOT" --headless --fixed-fps 60 --path . res://tests/smoke.tscn -- --test --part="${p#night_}" "${flags[@]}" > "tests/out/$p.log" 2>&1 &
 	pids+=($!)
 done
+parts+=(deployment)
+timeout 120 "$GODOT" --headless --fixed-fps 60 --path . res://tests/deployment.tscn -- --test > tests/out/deployment.log 2>&1 &
+pids+=($!)
 status=0
 for i in "${!parts[@]}"; do
 	wait "${pids[$i]}" || status=1

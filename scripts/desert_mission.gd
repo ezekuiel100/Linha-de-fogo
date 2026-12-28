@@ -33,6 +33,21 @@ var _arrival := 0.0
 
 func _begin() -> void:
 	_world = main.world
+	if Game.operation:
+		if Game.operation.route == Game.Plan.Route.TRUCK:
+			var truck := PatrolVehicle.new()
+			truck.kind = PatrolVehicle.Kind.TRUCK
+			truck.world = _world
+			truck.position = _world.ground(4.4, 60)
+			main.add_armor(truck)
+		else:
+			_player.yaw = -PI / 2.0
+			var transport := Helicopter.new()
+			transport.position = landing()
+			transport.rotation.y = PI
+			_world.add_child(transport)
+			transport.take_off()
+			_after(9.0, transport.queue_free)
 	_radio = _add(_world.radio_point, 2.2, "armar o explosivo", 2.5, _on_charge_armed)
 	_docs = _add(_world.docs_point, 2.1, "pegar os documentos", 1.2, _on_docs_taken)
 	_signal = _add(landing(1.0), 5.0, "soltar a fumaça", 1.2, _on_signal)
@@ -146,8 +161,9 @@ func _on_board() -> void:
 	_board.enabled = false
 	step = Step.LEAVING
 	_hud.banner("")
-	helicopter.take_aboard(main.squad)
-	main.squad.stand_down()
+	if main.squad:
+		helicopter.take_aboard(main.squad)
+		main.squad.stand_down()
 	_player.board(helicopter.seat)
 	_player.yaw = helicopter.rotation.y - PI / 2.0
 	_player.pitch = -0.12

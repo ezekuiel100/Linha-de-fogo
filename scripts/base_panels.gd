@@ -43,9 +43,9 @@ static func card(info: Dictionary) -> BasePanels:
 	return p
 
 
-static func missions() -> BasePanels:
+static func missions(selected := -1) -> BasePanels:
 	var p := BasePanels.new()
-	p._fill_map()
+	p._fill_map(selected)
 	return p
 
 
@@ -423,7 +423,7 @@ func _fill_card(info: Dictionary) -> void:
 
 # --- Mapa das missões --------------------------------------------------------
 
-func _fill_map() -> void:
+func _fill_map(selected: int) -> void:
 	var back := PanelContainer.new()
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	back.add_theme_stylebox_override("panel", _box(BACK, 40))
@@ -448,11 +448,7 @@ func _fill_map() -> void:
 	_column.custom_minimum_size.x = 440
 	_column.add_theme_constant_override("separation", 12)
 	row.add_child(_column)
-	# Começa pela primeira missão que falta cumprir.
-	for i in MissionList.ALL.size():
-		if not Progress.cleared(i):
-			map.selected = i
-			break
+	map.selected = selected if selected >= 0 else Progress.next_mission()
 	map.picked.connect(func(i: int) -> void:
 		_fill_order.call_deferred(i))
 	_fill_order(map.selected)
@@ -488,11 +484,11 @@ func _fill_order(i: int) -> void:
 	_label(_column, "Segredos: %d de %d     Dossiês: %d de %d" % [found, rules.secrets.size(), Progress.dossiers_in(i), rules.dossiers.size()], 17, DIM)
 	if m.has("loadout"):
 		_label(_column, "ARMA PRINCIPAL", 15, AMBER)
-		_label(_column, "%s. Troque no arsenal ou nas instruções." % Gun.PRIMARIES[Game.primary].title, 18, INK, true)
+		_label(_column, "%s. Troque durante o planejamento." % Gun.PRIMARIES[Game.primary].title, 18, INK, true)
 	_gap(_column, 0, true)
 	if not only_night:
-		_button(_column, "Partir de dia", mission_chosen.emit.bind(i, false), true)
-	_button(_column, "Partir à noite  ·  " + m.weather.title, mission_chosen.emit.bind(i, true), only_night)
+		_button(_column, "Planejar de dia", mission_chosen.emit.bind(i, false), true)
+	_button(_column, "Planejar à noite  ·  " + m.weather.title, mission_chosen.emit.bind(i, true), only_night)
 	_close_button(_column)
 
 

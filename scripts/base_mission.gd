@@ -7,6 +7,14 @@ const PLACES: Array[String] = ["Arsenal", "Sala de operações", "Alojamento", "
 const GRENADE_REFILL := 2.5
 ## Abaixo desta altura o jogador já não vê o convés, a não ser perto das aberturas.
 const BELOW := 14.5
+const Island := BaseWorld.Island
+const Plan := preload("res://scripts/operation_plan.gd")
+const Planner := preload("res://scripts/operation_panel.gd")
+const SHUTTLE := Vector3(14, Carrier.DECK, 33)
+const STOPS := [Island.PAD, Island.GARAGE, Island.STRIP, Island.PORT]
+var plan: Plan
+var _boarding: Interactable
+var _departing := false
 
 var world: BaseWorld
 var interior: BaseInterior
@@ -62,6 +70,96 @@ func _begin() -> void:
 		_add(item.pos, 3.0, "ver a ficha: " + item.info.name, 0.0, open_card.bind(item)).needs_sight = false
 	_challenge = _add(interior.range_console + Vector3(0, 1.2, 0.3), 1.8, "", 0.0, _toggle_challenge)
 	_build_lift_posts()
+	_setup_island()
+	if Game.start_on_carrier:
+		Game.start_on_carrier = false
+		transfer(true)
+
+
+func _setup_island() -> void:
+	var origin := Island.ORIGIN + Vector3.UP
+	_add(origin + Island.TABLE, 3.6, "planejar missão", 0, open_map).needs_sight = false
+	_add(origin + Island.STORE, 3.0, "comprar armas e equipamentos", 0,
+		func() -> void: main.open_panel(BasePanels.store())).needs_sight = false
+	_add(origin + Island.RECORDS, 3.0, "consultar a carreira", 0, open_records).needs_sight = false
+	_add(origin + Island.PORT, 3.5, "ir ao porta-aviões", 0, transfer.bind(true)).needs_sight = false
+	world.add_child(BaseInterior.sign_board("ILHA  /  TRANSPORTE", SHUTTLE + Vector3.UP * 2.1, -PI / 2, 0.52))
+	Kit.box(world, Vector3(0.1, 2.1, 0.1), SHUTTLE + Vector3.UP, Carrier.YELLOW)
+	_add(SHUTTLE + Vector3.UP, 3.2, "voltar para a ilha", 0, transfer.bind(false)).needs_sight = false
+	_boarding = _add(origin, 4.5, "", 0.5, _depart)
+	_boarding.needs_sight = false
+	_boarding.enabled = false
+
+
+func transfer(to_ship: bool) -> void:
+	_player.global_position = (Vector3(0.6, Carrier.DECK, 33) if to_ship else Island.ORIGIN + Island.START) + Vector3.UP * 0.1
+	_player.velocity = Vector3.ZERO
+	_player.yaw = 0
+	_player.pitch = 0
+	_player.reset_physics_interpolation()
+	_update_place()
+	_update_view()
+	_refresh()
+
+
+func _on_island() -> bool:
+	return _player.global_position.x > 45.0
+
+
+func _prepare(index: int, night: bool) -> void:
+	var draft := Plan.new(index, night)
+	if plan and plan.index == index:
+		draft = plan.copy()
+		draft.night = night
+	var panel := Planner.new(draft)
+	panel.confirmed.connect(_confirm.bind(draft))
+	panel.back.connect(open_map.bind(index))
+	main.open_panel(panel)
+
+
+func _confirm(draft: Plan) -> void:
+	plan = draft
+	main._resume()
+	if not _on_island():
+		transfer(false)
+	var station: Vector3 = STOPS[plan.route]
+	# Deixe a lancha de ligação disponível ao lado do embarque da missão marítima.
+	if plan.route == Plan.Route.PORT:
+		station.x += 6.5
+	_boarding.pos = Island.ORIGIN + station + Vector3.UP
+	_boarding.action = "embarcar para " + MissionList.ALL[plan.index].title
+	_boarding.enabled = true
+	var team := world.island.team
+	for child in team.get_children():
+		child.queue_free()
+	for i in plan.roles.size():
+		var soldier := SoldierBody.new(Island.OLIVE, Crew.KHAKI, Island.STEEL, Crew.BLUE, SquadMember.KINDS[plan.roles[i]])
+		soldier.position = station + Vector3(-3.3, 0, -1.3 + i * 1.3)
+		soldier.rotation.y = -PI / 2.0
+		team.add_child(soldier)
+	_hud.banner("Plano confirmado  ·  " + Plan.STATIONS[plan.route])
+	_refresh()
+
+
+func _depart() -> void:
+	_boarding.enabled = false
+	_departing = true
+	_hud.banner("A caminho  ·  " + MissionList.ALL[plan.index].title)
+	if plan.route == Plan.Route.HELI:
+		var flight := Helicopter.new()
+		flight.position = _boarding.pos - Vector3.UP
+		world.add_child(flight)
+		world.island.heli.hide()
+		for soldier in world.island.team.get_children():
+			world.island.team.remove_child(soldier)
+			flight._model.take_aboard(soldier, 1.0)
+		_player.board(flight.seat)
+		_player.yaw = PI / 2.0
+		_player.pitch = -0.22
+		flight.take_off()
+		_after(4.0, main.deploy.bind(plan))
+	else:
+		main.deploy.call_deferred(plan)
 
 
 func _build_lift_posts() -> void:
@@ -81,6 +179,10 @@ func _build_lift_posts() -> void:
 
 
 func _process(delta: float) -> void:
+	if _departing:
+		_hud.markers.clear()
+		_hud.set_objectives("EM TRÂNSITO", [])
+		return
 	_update_place()
 	_update_view()
 	_restock(delta)
@@ -89,7 +191,7 @@ func _process(delta: float) -> void:
 
 
 func _update_place() -> void:
-	var now := BaseInterior.place_at(_player.global_position)
+	var now := "Ilha" if _on_island() else BaseInterior.place_at(_player.global_position)
 	if now == place:
 		return
 	place = now
@@ -110,8 +212,8 @@ func _update_place() -> void:
 func _update_view() -> void:
 	var p := _player.global_position
 	var near := _near(BaseCarrier.HATCH, 16.0) or _near(BaseCarrier.LIFT, 22.0)
-	interior.visible = p.y < Carrier.DECK - 0.5 or near
-	world.traffic.visible = p.y > BELOW or near
+	interior.visible = not _on_island() and (p.y < Carrier.DECK - 0.5 or near)
+	world.traffic.visible = _on_island() or p.y > BELOW or near
 
 
 func _near(hole: Rect2, reach: float) -> bool:
@@ -131,6 +233,20 @@ func _restock(delta: float) -> void:
 func _refresh() -> void:
 	var goals: Array[Dictionary] = []
 	var marks: Array[Dictionary] = []
+	if _on_island():
+		var table := Island.ORIGIN + Island.TABLE + Vector3.UP * 1.7
+		if plan and _boarding.enabled:
+			goals.append({"text": MissionList.ALL[plan.index].title + ("  ·  Noite" if plan.night else "  ·  Dia"), "plain": true})
+			goals.append({"text": "Embarque no setor indicado", "plain": true})
+			marks.append({"pos": _boarding.pos + Vector3.UP * 2.3, "text": Plan.STATIONS[plan.route]})
+			marks.append({"pos": table, "text": "Rever plano"})
+		else:
+			goals.append({"text": "Escolha uma missão na mesa de operações", "plain": true})
+			marks.append({"pos": table, "text": "Planejar missão"})
+			marks.append({"pos": Island.ORIGIN + Island.PORT + Vector3.UP * 2, "text": "Porta-aviões"})
+		_hud.set_objectives("BASE MILITAR  ·  ILHA", goals)
+		_hud.markers = marks
+		return
 	if place == "Campo de treinamento":
 		if training.running():
 			goals.append({"text": "Tempo: %d s" % ceili(training.left if training.left > 0.0 else TrainingRange.TIME), "plain": true})
@@ -145,6 +261,7 @@ func _refresh() -> void:
 	_hud.set_objectives("PORTA-AVIÕES" + ("  ·  " + place.to_upper() if place != "" else ""), goals)
 	# Os marcadores são só para quem ainda não conhece o lugar.
 	if _player.global_position.y > BaseInterior.ROOF:
+		marks.append({"pos": SHUTTLE + Vector3.UP * 2.8, "text": "Ilha"})
 		if not PLACES.all(func(p: String) -> bool: return p in Progress.visited):
 			marks.append({"pos": BaseCarrier.DOOR + Vector3(0, 1.8, 0), "text": "Descer às salas"})
 	elif place == "" or place == "Hangar":
@@ -266,9 +383,11 @@ func open_card(item: Dictionary) -> void:
 	main.open_panel(BasePanels.card(item.info))
 
 
-func open_map() -> void:
-	var panel := BasePanels.missions()
-	panel.mission_chosen.connect(main._choose)
+func open_map(selected := -1) -> void:
+	if _departing:
+		return
+	var panel := BasePanels.missions(plan.index if plan and selected < 0 else selected)
+	panel.mission_chosen.connect(_prepare)
 	main.open_panel(panel)
 
 
@@ -276,12 +395,11 @@ func open_records() -> void:
 	main.open_panel(BasePanels.records())
 
 
-## Vista do navio atrás da tela inicial, que abre com o jogo ainda parado.
+## Panorama da ilha e do navio atrás da tela inicial.
 func title_view() -> void:
 	_update_view()
-	# Mira ao lado do navio, para ele aparecer entre o menu e os cartões.
-	_focus = Vector3(20, 8, -6)
-	_look_at_exhibit(Vector3(-62, 48, -88), 0.16)
+	_focus = Vector3(112, -7, 13)
+	_look_at_exhibit(Vector3(196, 65, 85), 0.12)
 
 
 ## Câmera própria da ficha e da bancada, que balança devagar em volta do objeto.

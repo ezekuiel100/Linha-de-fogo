@@ -36,6 +36,8 @@ func _input(event: InputEvent) -> void:
 func _ready() -> void:
 	add_child(radio)
 	for i in OFFSETS.size():
+		if Game.operation and i not in Game.operation.roles:
+			continue
 		var member := SquadMember.new()
 		member.role = i as SquadMember.Role
 		member.squad = self
@@ -112,9 +114,12 @@ func _mark() -> void:
 	if point_order and not hit.collider is StaticBody3D:
 		notify_order("Alvo inválido")
 		return
-	var demo := members[SquadMember.Role.DEMO]
-	if not hit.collider is Enemy and demo.health <= 0.0:
-		notify_order("Especialista em explosivos abatido")
+	var demo: SquadMember
+	for member in members:
+		if member.role == SquadMember.Role.DEMO:
+			demo = member
+	if not hit.collider is Enemy and (not demo or demo.health <= 0.0):
+		notify_order("Especialista em explosivos abatido" if demo else "Sem especialista em explosivos")
 		return
 	notice = ""
 	target = hit.collider
@@ -122,7 +127,7 @@ func _mark() -> void:
 	_impact = hit.position
 	_mark_left = MARK_TIME
 	quiet = false
-	notify_order("Alvo marcado" if demo.health > 0.0 else "Alvo marcado · Especialista abatido")
+	notify_order("Alvo marcado · Especialista abatido" if demo and demo.health <= 0.0 else "Alvo marcado")
 	if target is Enemy:
 		_respond("attack")
 	else:

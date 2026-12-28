@@ -19,7 +19,11 @@ var _cabinet: StaticBody3D
 func _configure() -> void:
 	dirt = SAND_DARK
 	weak_sandbags = true
+	# Evita sobreposição de arestas na malha de navegação da infantaria.
+	nav_cell = 0.5
 	player_spawn = Vector3(0, 0, 60)
+	if Game.operation and Game.operation.route == Game.Plan.Route.HELI:
+		player_spawn = Vector3(LANDING.x + 4, 0, LANDING.y)
 	_noise.seed = 11
 	_noise.frequency = 0.035
 

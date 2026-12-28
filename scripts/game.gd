@@ -6,6 +6,10 @@ signal show_fps_changed(on: bool)
 const CONFIG_PATH := "user://config.cfg"
 ## Valor de `mission` quando o jogador está no porta-aviões, e não em uma missão.
 const BASE := -1
+const Plan := preload("res://scripts/operation_plan.gd")
+## Só existe durante uma missão preparada na base e suas tentativas.
+var operation: Plan
+var start_on_carrier := false
 
 const LAYER_WORLD := 1
 const LAYER_PLAYER := 2

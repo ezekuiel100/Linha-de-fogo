@@ -2812,6 +2812,9 @@ func _restart() -> void:
 		if turn == 0:
 			base.mission.open_map()
 			base.hud.panel.mission_chosen.emit(4, true)
+			base.hud.panel.confirmed.emit()
+			check("Sombra parte da pista", base.mission.plan.route == Game.Plan.Route.RUNWAY)
+			base.mission._boarding.used.emit()
 			await wait(0.5)
 			while not tree.current_scene.ready_to_play:
 				await tree.process_frame
@@ -3052,7 +3055,9 @@ func _base() -> void:
 	var w: BaseWorld = main.world
 	var hud: Hud = main.hud
 	check("acústica do treino e do convés", Sfx.indoors(Vector3(0, 7, 3)) and not Sfx.indoors(player.camera.global_position))
-	check("começa no convés, desarmado", m.place == "Convés" and player.weapon.holstered and not player.weapon.visible)
+	check("começa na ilha, desarmado", m.place == "Ilha" and player.weapon.holstered and not player.weapon.visible)
+	m.transfer(true)
+	check("transporte até o convés", m.place == "Convés")
 	await tap("fire")
 	check("não atira fora do treino", player.weapon.ammo == 30 and player.weapon.shots == 0)
 

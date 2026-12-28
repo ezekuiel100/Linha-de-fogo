@@ -1,6 +1,9 @@
 class_name BaseWorld
 extends SeaWorld
-## A base: o porta-aviões em mar calmo, com o convés em atividade e as salas embaixo dele.
+## A ilha e o porta-aviões compartilham o mesmo mar.
+
+const Island := preload("res://scripts/island_base.gd")
+var island := Island.new()
 
 var interior: BaseInterior
 var traffic: DeckTraffic
@@ -9,11 +12,18 @@ var lift: DeckLift
 
 func _configure() -> void:
 	super()
-	player_spawn = Vector3(0.6, 0, 33.0)
+	player_spawn = Island.ORIGIN + Island.START
 
 
-## O navio em repouso não tem como afundar, e as ilhas ficam só como paisagem.
+func height(x: float, z: float) -> float:
+	if absf(x - Island.ORIGIN.x) <= 62 and absf(z) <= 98:
+		return Island.ORIGIN.y
+	return super(x, z)
+
+
 func _build() -> void:
+	island.position = Island.ORIGIN
+	add_child(island)
 	carrier = BaseCarrier.new()
 	add_child(carrier)
 	interior = BaseInterior.new()

@@ -4,6 +4,7 @@ extends MenuScreen
 ## O cenário aparece no resto da tela; só escurece onde há texto.
 
 signal base_pressed
+signal carrier_pressed
 signal mission_chosen(index: int, night: bool)
 signal store_pressed
 signal records_pressed
@@ -44,11 +45,10 @@ func _build_column(next: int) -> void:
 	var title := _heading(column, "LINHA\nDE FOGO", 76)
 	title.add_theme_constant_override("line_spacing", -12)
 
-	campaign = _button(column, "", 22, ACCENT, DARK, func() -> void:
-		mission_chosen.emit(next, MissionList.ALL[next].get("night_only", false)))
+	campaign = _button(column, "", 22, ACCENT, DARK, base_pressed.emit)
 	campaign.custom_minimum_size.y = 84
-	campaign.text = "%s CAMPANHA\n%s" % ["COMEÇAR A" if Progress.clears.is_empty() else "CONTINUAR A", MissionList.ALL[next].title]
-	base = _button(column, "Entrar no porta-aviões", 21, Color(1, 1, 1, 0.12), INK, base_pressed.emit)
+	campaign.text = "%s CAMPANHA\nBase na ilha  ·  %s" % ["COMEÇAR A" if Progress.clears.is_empty() else "CONTINUAR A", MissionList.ALL[next].title.get_slice(" · ", 1) if next < 4 else "Sombra"]
+	base = _button(column, "Ir ao porta-aviões", 21, Color(1, 1, 1, 0.12), INK, carrier_pressed.emit)
 	for item: Array in [["Equipamentos", store_pressed.emit], ["Carreira e medalhas", records_pressed.emit],
 			["Opções", options_pressed.emit], ["Sair", get_tree().quit]]:
 		_button(column, item[0], 20, Color(1, 1, 1, 0.0), INK, item[1])

@@ -11,6 +11,7 @@ signal night_vision_changed(on: bool)
 signal primary_chosen(index: int)
 signal loadout_pressed
 signal base_pressed
+signal carrier_pressed
 signal map_pressed
 
 const INK := Color(0.96, 0.93, 0.85)
@@ -195,6 +196,7 @@ func night_vision_on() -> bool:
 func show_title() -> void:
 	var title := TitleMenu.new()
 	title.base_pressed.connect(base_pressed.emit)
+	title.carrier_pressed.connect(carrier_pressed.emit)
 	title.mission_chosen.connect(mission_chosen.emit)
 	title.store_pressed.connect(_open_store.bind(show_title))
 	title.records_pressed.connect(_open_records.bind(show_title))
@@ -229,7 +231,7 @@ func show_briefing(index: int) -> void:
 
 ## Pausa na base, com atalho para as missões.
 func _show_base_pause() -> void:
-	_open(PauseMenu.new("Porta-aviões", [["Continuar", resume_pressed.emit], ["Mapa das missões", map_pressed.emit],
+	_open(PauseMenu.new("Base militar", [["Continuar", resume_pressed.emit], ["Mapa das missões", map_pressed.emit],
 		["Tela inicial", title_pressed.emit], ["Opções", _open_options.bind(show_pause)], ["Sair do jogo", get_tree().quit]],
 		[], [], "A arma só sai do coldre no campo de treinamento.", MissionList.ON_FOOT))
 

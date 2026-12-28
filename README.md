@@ -2,7 +2,7 @@
 
 Jogo de guerra em primeira pessoa para PC, com visual low poly e missões curtas em cenários diferentes. O nome é provisório.
 
-**Situação atual** — O porta-aviões é uma base por onde se anda, e há cinco missões jogáveis. Deserto, Planície, Selva e Mar têm versões diurnas e noturnas. Operação Sombra acontece apenas à noite. As etapas 1, 2 e 3 ainda aguardam a avaliação de quem joga.
+**Situação atual** — A campanha começa em uma ilha com acesso ao porta-aviões. Deserto, Planície, Selva e Mar têm versões diurnas e noturnas. Operação Sombra acontece apenas à noite.
 
 ## Como jogar
 
@@ -52,7 +52,20 @@ As dicas na tela e nos menus mostram as teclas que você escolheu.
 
 ### A base
 
-O jogo abre no porta-aviões. Em **Entrar no porta-aviões** você anda livremente por ele, ou escolha uma missão direto na tela inicial. A casinha ao lado da torre leva às salas, um andar abaixo. Use **E** para interagir. As placas indicam cada sala, e os marcadores somem quando você já a visitou.
+Escolha **Começar a campanha** ou **Continuar a campanha** para entrar na ilha. Os cartões na tela inicial continuam dando acesso rápido às missões, com a equipe padrão e sem a carga extra do planejamento.
+
+1. Siga até a mesa no setor **01 / Operações** e pressione **E**. O mapa também abre com **Esc → Mapa das missões**.
+2. Selecione o destino, o período e a dificuldade. Nas missões a pé, escolha uma arma que você possui e leve um carregador extra ou duas granadas adicionais. O arsenal da ilha vende armas e equipamentos. O alojamento mostra sua carreira.
+3. No Deserto e na Planície, marque os especialistas que vão acompanhar você. Desmarque todos para sair sozinho.
+4. Confirme o plano e siga o marcador até o embarque. Segure **E** para partir. Até lá, você pode voltar à mesa e rever as escolhas. **Esc** descarta as mudanças ainda não confirmadas.
+
+No **Deserto**, o helicóptero decola da ilha e deixa a equipe a oeste. Pela rota **Navio e caminhão**, embarque na garagem. O trajeto até o sul do acampamento é abreviado e o caminhão fica ao seu lado. Use **E** para dirigir. A retirada continua sendo de helicóptero nas duas rotas.
+
+A Planície usa a garagem, a Selva usa o heliponto, o Mar usa o porto e a Operação Sombra usa a pista. Os trechos longos são pulados. **Reiniciar missão** preserva a preparação e **Voltar à base** encerra o plano e leva você à ilha.
+
+### O porta-aviões
+
+Use **E** no porto da ilha ou escolha **Ir ao porta-aviões** na tela inicial. No convés, o marcador **Ilha** indica o transporte de volta. A casinha ao lado da torre leva às salas, um andar abaixo. O mapa do navio também permite planejar missões. A confirmação leva você à ilha para embarcar.
 
 | Lugar | O que fazer |
 |---|---|
@@ -79,7 +92,7 @@ Durante uma missão, use **Esc → Voltar à base**. O **Mapa das missões** tam
 
 ### Carreira
 
-Cada vitória rende experiência e dinheiro, inclusive ao repetir uma missão. O jogo grava tudo sozinho ao fim de cada missão, a cada compra e a cada dossiê recolhido. Na tela inicial, **Continuar a campanha** leva à próxima missão ainda não cumprida.
+Cada vitória rende experiência e dinheiro, inclusive ao repetir uma missão. O jogo grava tudo sozinho ao fim de cada missão, a cada compra e a cada dossiê recolhido. O mapa da ilha destaca a próxima missão da campanha.
 
 - **Patentes:** são 14, de Recruta a General. Cada promoção rende $ 200 e algumas liberam armas e equipamentos.
 - **Estrelas:** a primeira é por cumprir a missão, a segunda pelo tempo e a terceira por uma regra própria da missão, como não ficar com menos de 50% da vida. As instruções mostram as três. Dia e noite contam à parte, em um total de 27.
@@ -100,7 +113,7 @@ Escolha a dificuldade nas instruções da missão. A primeira vitória em cada p
 
 ### Esquadrão aliado
 
-No **Deserto** e na **Planície**, de dia ou à noite, três aliados acompanham você a pé. Na Planície, também recebem ordens quando você está no tanque. Eles se deslocam a pé, então podem ficar para trás. A equipe de resgate da Selva continua com sua própria missão.
+No **Deserto** e na **Planície**, de dia ou à noite, até três aliados acompanham você. Na Planície, também recebem ordens quando você está no tanque. Eles se deslocam a pé, então podem ficar para trás. A equipe de resgate da Selva continua com sua própria missão.
 
 - O **médico** procura quem está mais ferido por perto, inclusive você. Recupera até 30 de vida a cada 9 segundos e precisa chegar a 4,5 m, sem obstáculos no caminho.
 - O **atirador de elite** cobre a equipe a até 135 m. Ele e o médico revidam quando o inimigo dá o alarme.
@@ -185,9 +198,9 @@ No caça:
 
 ## O jogo
 
-Você é membro de uma força especial que combate uma organização terrorista fictícia. O porta-aviões é a base: nele você treina, escolhe o equipamento e parte para as missões.
+Você é membro de uma força especial que combate uma organização terrorista fictícia. A base fica em uma ilha e o porta-aviões próximo oferece treino e personalização de armas.
 
-**Ciclo:** porta-aviões → briefing → missão → recompensa → nova missão ou equipamento
+**Ciclo da campanha** — Ilha → planejamento → embarque → missão → recompensa → retorno à base
 
 ### Decisões tomadas
 
@@ -386,6 +399,8 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/mission_list.gd` | Lista de missões e textos dos menus |
 | `scripts/mission.gd` | Base das missões |
 | `scripts/base_mission.gd` e `base_world.gd` | A vida na base: o que se usa em cada sala, e o mar em volta |
+| `scripts/island_base.gd` | Praça, instalações, transporte e pessoal da ilha |
+| `scripts/operation_plan.gd` e `operation_panel.gd` | Escolhas do jogador e tela de preparação |
 | `scripts/base_carrier.gd`, `base_interior.gd`, `hangar.gd` e `deck_lift.gd` | Convés com aberturas, salas, veículos em exposição e elevador |
 | `scripts/deck_traffic.gd`, `deck_jet.gd` e `crew.gd` | Movimento do convés: helicópteros, caças e tripulação |
 | `scripts/training_range.gd` e `practice_target.gd` | Desafio do treino e alvos |
@@ -479,6 +494,8 @@ GODOT=/caminho/do/Godot_console.exe tests/run.sh
 Os testes rodam sem abrir janela e gravam os registros em `tests/out`.
 
 A suíte inclui as missões, o esquadrão e os veículos nos dois períodos. Use `--part=squad` para testar as ordens, os áudios, a cura e o combate no Deserto e na Planície. Para repetir só a missão da selva à noite, use `godot --headless --fixed-fps 60 --path . res://tests/smoke.tscn -- --test --part=jungle --night`.
+
+Para verificar a ilha, a ligação com o navio, o planejamento, as duas chegadas ao Deserto e o retorno, use `godot --headless --fixed-fps 60 --path . res://tests/deployment.tscn -- --test`.
 
 Use `--part=effects` para verificar a ejeção, a marca de tiro, a explosão, a passagem pela brecha e a acústica da casa. Com vídeo, esse teste salva as imagens `fx_*.png` em `tests/out`. O teste `--part=chopper` confere se a posição e a potência do rotor chegam ao material da vegetação.
 

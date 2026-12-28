@@ -83,12 +83,17 @@ func _draw() -> void:
 				points.append(_to_screen(mid + (p - mid) * ring[0]))
 			draw_colored_polygon(points, ring[1])
 	_draw_features()
-	var ship := _to_screen(CARRIER)
+	var island := _to_screen(CARRIER)
 	var goal := _to_screen(place(selected))
-	draw_dashed_line(ship, goal, Color(INK, 0.8), 2.5, 11.0)
+	draw_dashed_line(island, goal, Color(INK, 0.8), 2.5, 11.0)
 	var way := fposmod(_t * 0.35, 1.0)
-	draw_circle(ship.lerp(goal, way), 4.5, INK)
-	_draw_ship(ship)
+	draw_circle(island.lerp(goal, way), 4.5, INK)
+	draw_rect(Rect2(island - Vector2(18, 24), Vector2(36, 48)), Color("7e905d"))
+	draw_rect(Rect2(island + Vector2(7, -21), Vector2(6, 42)), Color("303d43"))
+	for y in [-13, 1, 9]:
+		draw_rect(Rect2(island + Vector2(-13, y), Vector2(13, 5)), INK)
+	_draw_ship(island + Vector2(-35, 0))
+	_label(island + Vector2(-10, 45), "BASE NA ILHA", 14, INK, true)
 	for p in PLANNED:
 		var at := _to_screen(p.at)
 		draw_arc(at, 10.0, 0.0, TAU, 24, Color(0, 0, 0, 0.5), 2.5, true)
@@ -122,7 +127,6 @@ func _draw_ship(at: Vector2) -> void:
 	draw_colored_polygon([at + Vector2(-8, 24), at + Vector2(-8, -14), at + Vector2(0, -28), at + Vector2(8, -14), at + Vector2(8, 24)], Color("aeb9bf"))
 	draw_line(at + Vector2(-3, 20), at + Vector2(-3, -14), Color("4b565c"), 2.0)
 	draw_rect(Rect2(at + Vector2(3, -3), Vector2(5, 11)), Color("5a666d"))
-	_label(at + Vector2(0, 45), "PORTA-AVIÕES", 14, INK, true)
 
 
 func _draw_pin(i: int) -> void:
