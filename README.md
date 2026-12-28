@@ -42,13 +42,13 @@ O jogo abre no porta-aviões. Em **Entrar no porta-aviões** você anda livremen
 | Lugar | O que fazer |
 |---|---|
 | Convés | Ver a tripulação trabalhando, os caças pousando e decolando e os helicópteros que trazem e levam soldados |
-| Arsenal | Pegar ou comprar uma arma da parede, personalizá-la na bancada e comprar equipamentos nas estantes |
+| Arsenal | Pegar emprestada ou comprar uma arma da parede, personalizá-la na bancada e comprar equipamentos nas estantes |
 | Campo de treinamento | Atirar em alvos parados e móveis, com munição que não acaba |
 | Sala de operações | Escolher a missão e o período em um mapa, com as estrelas e o melhor tempo de cada uma |
 | Alojamento | Ver a carreira, as 18 medalhas, os segredos e os dossiês |
 | Hangar | Conhecer nove veículos e abrir a ficha de cada um. O elevador do fundo leva de volta ao convés |
 
-A arma só sai do coldre no campo de treinamento. Lá, o console ao lado das cabines começa um desafio de 45 segundos: quanto mais longe o alvo, mais pontos, e a cabeça vale o dobro. O recorde fica gravado.
+A arma só sai do coldre no campo de treinamento. Para treinar, vale qualquer arma da parede do arsenal: um toque em **E** pega emprestada a que ainda não é sua, e segurar **E** compra. A emprestada não vai para as missões. No campo, o console ao lado das cabines começa um desafio de 45 segundos: quanto mais longe o alvo, mais pontos, e a cabeça vale o dobro. O recorde fica gravado.
 
 Durante uma missão, use **Esc → Voltar à base**. O **Mapa das missões** também abre pelo Esc na base.
 

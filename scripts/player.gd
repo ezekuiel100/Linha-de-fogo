@@ -364,7 +364,10 @@ func _update_interact(delta: float) -> void:
 	prompt = target.label()
 	# Depois de usar algo, é preciso soltar a tecla antes do próximo uso.
 	if not pressed or _use_spent:
+		var tapped := not pressed and use_progress > 0.0 and target.tap_action != ""
 		use_progress = 0.0
+		if tapped:
+			target.tapped.emit()
 		return
 	use_progress = 1.0 if target.hold <= 0.0 else use_progress + delta / target.hold
 	if use_progress >= 1.0:

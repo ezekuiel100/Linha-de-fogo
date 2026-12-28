@@ -15,6 +15,8 @@ var training: TrainingRange
 var place := ""
 
 var _racks: Array[Gun] = []
+## Arma emprestada para o treino, ou -1. Não é gravada: sair da base a devolve.
+var _lent := -1
 var _bench_gun: Gun
 var _bench_index := -1
 var _showcase := Camera3D.new()
@@ -46,7 +48,9 @@ func _begin() -> void:
 		_racks.append(null)
 		_hang(i)
 		var spot := interior.gun_spots[i]
-		var it := _add(Vector3(spot.x, spot.y - 0.3, spot.z - 0.5), 1.35, "equipar: " + Gun.PRIMARIES[i].title, 0.0, _equip.bind(i))
+		var it := _add(Vector3(spot.x, spot.y - 0.3, spot.z - 0.5), 1.35, "equipar: " + Gun.PRIMARIES[i].title, 0.0, Callable())
+		it.used.connect(_use_rack.bind(it, i))
+		it.tapped.connect(_lend.bind(i))
 		it.blocked = _rack_block.bind(it, i)
 	_add(interior.bench + Vector3(0.9, 0, 0), 1.9, "personalizar as armas", 0.0, open_bench)
 	_show_on_bench(Game.primary)
@@ -175,23 +179,53 @@ func _display_gun(i: int, size: float) -> Gun:
 	return g
 
 
-## A arma que ainda não é do jogador mostra o preço; comprar exige segurar a tecla.
+## A arma principal nas mãos: a emprestada ou a do jogador.
+func _in_hands() -> int:
+	return _lent if _lent >= 0 else Game.primary
+
+
+## A arma que ainda não é do jogador se pega emprestada com um toque; comprar exige segurar a tecla.
 func _rack_block(it: Interactable, i: int) -> String:
 	var title: String = Gun.PRIMARIES[i].title
+	it.tap_action = ""
 	if Progress.owns_gun(i):
 		it.action = "equipar: " + title
 		it.hold = 0.0
-		return title + " já está com você" if Game.primary == i else ""
+		return title + " já está com você" if _in_hands() == i else ""
 	var info := Career.GUNS[i]
+	var block := Progress.buy_block(info.price, info.rank)
+	if block != "":
+		it.action = "treinar com: %s  ·  %s  ·  %s" % [title, Career.cash(info.price), block]
+		it.hold = 0.0
+		return "%s emprestada  ·  %s  ·  %s" % [title, Career.cash(info.price), block] if _lent == i else ""
 	it.action = "comprar: %s  ·  %s" % [title, Career.cash(info.price)]
 	it.hold = 0.8
-	var block := Progress.buy_block(info.price, info.rank)
-	return "%s  ·  %s  ·  %s" % [title, Career.cash(info.price), block] if block != "" else ""
+	if _lent != i:
+		it.tap_action = "treinar com: " + title
+		it.action = "comprar  ·  " + Career.cash(info.price)
+	return ""
+
+
+func _use_rack(it: Interactable, i: int) -> void:
+	if Progress.owns_gun(i):
+		_equip(i)
+	elif it.hold <= 0.0:
+		_lend(i)
+	elif Progress.buy(Career.gun_id(i), Career.GUNS[i].price, Career.GUNS[i].rank):
+		_equip(i)
+
+
+## Só troca o que está nas mãos: a arma escolhida para as missões continua a mesma.
+func _lend(i: int) -> void:
+	_lent = i
+	_player.weapon.equip(i)
+	Sfx.play("swap")
+	_hud.banner("%s só para o treino. Nas missões, você leva: %s" % [Gun.PRIMARIES[i].title, Gun.PRIMARIES[Game.primary].title])
+	_show_on_bench(i)
 
 
 func _equip(i: int) -> void:
-	if not Progress.owns_gun(i) and not Progress.buy(Career.gun_id(i), Career.GUNS[i].price, Career.GUNS[i].rank):
-		return
+	_lent = -1
 	main._equip(i)
 	Sfx.play("swap")
 	_hud.banner("%s com você. Teste no campo ao lado" % Gun.PRIMARIES[i].title)
@@ -213,7 +247,7 @@ func open_bench() -> void:
 	panel.part_changed.connect(func(index: int) -> void:
 		_show_on_bench(index)
 		_hang(index)
-		if index == Game.primary and Progress.owns_gun(index):
+		if index == _in_hands() and Progress.owns_gun(index):
 			_player.weapon.equip(index))
 	_focus = interior.bench + Vector3(0, -0.04, -0.62)
 	_look_at_exhibit(_focus + Vector3(1.25, 0.24, 0), 0.0)
@@ -266,6 +300,9 @@ func _place_showcase() -> void:
 
 ## Chamado por main.gd quando o painel fecha.
 func panel_closed() -> void:
+	# A emprestada que foi comprada na bancada ou na loja passa a ser a arma do jogador.
+	if _lent >= 0 and Progress.owns_gun(_lent):
+		_equip(_lent)
 	_player.camera.make_current()
 
 

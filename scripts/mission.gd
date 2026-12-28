@@ -99,7 +99,8 @@ func _spawn_hunter(near: Vector3, kind := Enemy.Kind.SOLDIER) -> void:
 
 func _add(pos: Vector3, radius: float, action: String, hold: float, done: Callable) -> Interactable:
 	var it := Interactable.new(pos, radius, action, hold)
-	it.used.connect(done)
+	if done.is_valid():
+		it.used.connect(done)
 	_player.interactables.append(it)
 	return it
 

@@ -3,6 +3,8 @@ extends RefCounted
 ## Algo que o jogador usa com a tecla E: caixa de munição, explosivo, documentos...
 
 signal used
+## Toque curto, quando `tap_action` existe e segurar a tecla faz outra coisa.
+signal tapped
 
 var pos: Vector3
 var radius: float
@@ -10,6 +12,8 @@ var radius: float
 var action: String
 ## Segundos segurando a tecla; 0 = basta apertar.
 var hold: float
+## Opcional: ação do toque curto, para o que também se usa segurando.
+var tap_action := ""
 var enabled := true
 ## Exige linha de visão, para não usar algo através da parede.
 var needs_sight := true
@@ -29,4 +33,6 @@ func reason() -> String:
 
 
 func label() -> String:
+	if tap_action != "" and hold > 0.0:
+		return "[E] %s  ·  Segure para %s" % [tap_action, action]
 	return ("[E] %s" if hold <= 0.0 else "Segure [E] para %s") % action

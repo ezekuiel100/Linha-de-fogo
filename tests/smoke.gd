@@ -2651,6 +2651,47 @@ func walk_to(target: Vector3, limit := 12.0) -> bool:
 	return t < limit and absf(target.y - player.global_position.y) < 1.2
 
 
+## Arma que não é do jogador: um toque empresta, segurar compra.
+func _borrow(m: BaseMission, w: BaseWorld) -> void:
+	var owned := Progress.owned.duplicate()
+	var purse := Vector2i(Progress.xp, Progress.cash)
+	Progress.owned.erase("arma_1")
+	Progress.owned.erase("arma_4")
+	Progress.xp = 0
+	Progress.cash = 0
+	place(Vector3(w.interior.gun_spots[4].x, 6.05, 19.9), w.interior.gun_spots[4])
+	await wait(0.3)
+	check("empresta mesmo sem patente", player.prompt.contains("treinar com: Lança-foguete") and player.prompt.contains("Exige"), player.prompt)
+	await tap("interact")
+	await wait(0.2)
+	check("emprestada nas mãos, sem virar a das missões", player.weapon.gun.rocket and Game.primary == 2 and not Progress.owns_gun(4) and player.weapon.holstered)
+	check("avisa que está emprestada", player.prompt.contains("emprestada"), player.prompt)
+
+	Progress.cash = 1000
+	place(Vector3(w.interior.gun_spots[1].x, 6.05, 19.9), w.interior.gun_spots[1])
+	await wait(0.3)
+	check("oferece emprestar e comprar", player.prompt.contains("treinar com") and player.prompt.contains("Segure para comprar"), player.prompt)
+	await get_tree().process_frame
+	var label: Label = main.hud._prompt
+	check("aviso longo fica no centro", absf(label.get_rect().get_center().x - main.hud._canvas.size.x / 2.0) < 2.0, str(label.get_rect()))
+	await shot("base_emprestar")
+	await tap("interact")
+	await wait(0.2)
+	check("o toque empresta sem cobrar", player.weapon.gun.shell_by_shell and Progress.cash == 1000 and not Progress.owns_gun(1) and Game.primary == 2)
+	await hold("interact", 1.1)
+	await wait(0.2)
+	check("segurar compra", Progress.owns_gun(1) and Progress.cash == 200 and Game.primary == 1 and m._lent == -1)
+
+	m._lend(4)
+	Progress.owned.append("arma_4")
+	m.panel_closed()
+	check("comprada na loja deixa de ser emprestada", Game.primary == 4 and m._lent == -1)
+	m._equip(2)
+	Progress.owned.assign(owned)
+	Progress.xp = purse.x
+	Progress.cash = purse.y
+
+
 func _base() -> void:
 	var m: BaseMission = main.mission
 	var w: BaseWorld = main.world
@@ -2676,6 +2717,7 @@ func _base() -> void:
 	await tap("interact")
 	await wait(0.2)
 	check("equipa a arma da parede", Game.primary == 2 and player.weapon.gun.scoped and player.weapon.holstered and not player.weapon.visible)
+	await _borrow(m, w)
 	place(Vector3(-12.2, 6.05, 13.2), w.interior.bench)
 	await wait(0.3)
 	check("oferece a bancada", player.prompt.contains("personalizar"), player.prompt)

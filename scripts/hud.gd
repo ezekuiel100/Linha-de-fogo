@@ -80,6 +80,8 @@ func _ready() -> void:
 	_ammo = _label(56, Vector2(1, 1), Vector2(-250, -112), HORIZONTAL_ALIGNMENT_RIGHT, 120)
 	_reserve = _label(26, Vector2(1, 1), Vector2(-120, -82), HORIZONTAL_ALIGNMENT_LEFT, 90)
 	_prompt = _label(24, Vector2(0.5, 0.5), Vector2(-250, 110), HORIZONTAL_ALIGNMENT_CENTER, 500)
+	# Texto mais largo que isso cresce para os dois lados.
+	_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_banner = _label(34, Vector2(0.5, 0.0), Vector2(-450, 130), HORIZONTAL_ALIGNMENT_CENTER, 900)
 	_banner.modulate.a = 0.0
 
