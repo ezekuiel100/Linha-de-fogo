@@ -75,10 +75,14 @@ func _ready() -> void:
 	var nav_map := get_world_3d().navigation_map
 	while NavigationServer3D.map_get_iteration_id(nav_map) == 0:
 		await get_tree().physics_frame
+	# Em mapas grandes, a malha leva mais alguns quadros para entrar no mapa.
+	while world.navigation_mesh.get_polygon_count() > 0 \
+			and not NavigationServer3D.map_get_closest_point_owner(nav_map, player.position).is_valid():
+		await get_tree().physics_frame
 	for data in world.enemy_spawns:
 		var e := Enemy.new()
 		e.position = data.pos
-		e.rotation.y = PI # de frente para a entrada
+		e.rotation.y = data.get("yaw", PI) # de frente para a entrada
 		e.stationary = data.tower
 		e.route = data.route
 		e.kind = data.get("kind", Enemy.Kind.SOLDIER)

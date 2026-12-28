@@ -8,17 +8,17 @@ class_name Secrets
 ## `dossiers`: `at` é x, altura sobre o terreno e z.
 const ALL: Array[Dictionary] = [
 	{
-		"par": 300.0, "feat": "Nunca fique com menos de 50% da vida", "low": 0.5,
+		"par": 420.0, "feat": "Nunca fique com menos de 50% da vida", "low": 0.5,
 		"secrets": [
 			{"title": "Linha muda", "clue": "Um oficial morto não telefona", "text": "Elimine o oficial antes que ele consiga reforços"},
 			{"title": "Mãos leves", "clue": "Papéis não fazem barulho", "text": "Pegue os documentos antes de qualquer alarme"},
 		],
 		"dossiers": [
-			{"title": "Folha de pagamento", "clue": "Sobre a mesa da casa a oeste", "at": Vector3(-16.1, 0.8, -33.5),
+			{"title": "Folha de pagamento", "clue": "Na aldeia, sobre a mesa da casa a oeste do poço", "at": Vector3(-52.25, 0.8, 79.6),
 				"text": "A Legião Cinzenta paga mercenários de três países. Todos os recibos levam o mesmo carimbo: um corvo."},
-			{"title": "Carta não enviada", "clue": "Atrás do muro em ruínas, antes do acampamento", "at": Vector3(-20.5, 0.0, 22.4),
+			{"title": "Carta não enviada", "clue": "Nas ruínas do forte, no morro ao norte do acampamento", "at": Vector3(-36.5, 0.0, -103.0),
 				"text": "\"Disseram que era só vigiar uma antena. Agora falam em afundar um navio.\""},
-			{"title": "Rota dos caminhões", "clue": "Atrás do contêiner azul, no canto do acampamento", "at": Vector3(-28.4, 0.0, -24.0),
+			{"title": "Rota dos caminhões", "clue": "No depósito a leste, entre os contêineres e os tanques", "at": Vector3(106.0, 0.0, -46.5),
 				"text": "Peças de canhão saem do deserto toda terça-feira, rumo à planície."},
 		],
 	},

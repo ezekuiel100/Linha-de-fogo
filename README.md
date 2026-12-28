@@ -155,7 +155,7 @@ O visor começa desligado. Pressione **N** para clarear as sombras e novamente p
 
 | Missão | Clima à noite | Referências para se orientar |
 |---|---|---|
-| 1 · Deserto | Vento de areia | Torres iluminadas na entrada, luz vermelha na antena e lampião na mesa dos documentos |
+| 1 · Deserto | Vento de areia | Torres iluminadas na entrada, luz vermelha na antena, lampião na mesa dos documentos e luzes no posto, na aldeia, no depósito e no oásis |
 | 3 · Planície | Neblina | Luzes na base e marcadores com a distância até cada canhão |
 | 4 · Selva | Chuva | Luzes verdes na área de resgate e âmbar no heliponto da base |
 | 5 · Mar | Névoa marítima | Catapulta com luzes âmbar e pista de pouso com luzes azuis e verdes |
@@ -257,9 +257,23 @@ Para ver o ferrolho do rifle de precisão, solte a mira logo depois de atirar. A
 
 ### Missão 1: deserto
 
-1. Derrube a antena de rádio e pegue os documentos na casa do fundo, em qualquer ordem. Acerte o mastro com a bazuca ou marque-o com F4 para o especialista. Também vale armar o explosivo na base (segure E) ou detonar uma granada ou foguete aliado a até 3,5 m da base. A explosão atrai reforços.
-2. Fuja para a zona de pouso, a oeste, e solte a fumaça.
+1. Derrube a antena de rádio e pegue os documentos na casa do oficial, em qualquer ordem. Acerte o mastro com a bazuca ou marque-o com F4 para o especialista. Também vale armar o explosivo na base (segure E) ou detonar uma granada ou foguete aliado a até 3,5 m da base. A explosão atrai reforços.
+2. Fuja para a zona de pouso, a oeste do leito seco, e solte a fumaça.
 3. Resista até o helicóptero pousar e embarque.
+
+O mapa tem 300 m de lado. O acampamento fica no centro, cercado por um muro. Dá para entrar pelo sul, que é aberto, pelos portões leste e oeste, por uma brecha ao norte ou abrindo passagem no muro com uma explosão.
+
+| Lugar | Onde fica | Para que serve |
+|---|---|---|
+| Posto de controle | Na estrada do sul, depois da rocha | Primeiro contato de quem vem pela estrada |
+| Aldeia | A sudoeste do acampamento | Seis casas para avançar protegido pelo flanco; há um vigia no telhado |
+| Leito seco | De norte a sul, a oeste | Caminho rebaixado para contornar ou fugir fora da vista; a estrada o cruza por um aterro |
+| Forte em ruínas | No morro ao norte | O melhor ponto de tiro, por cima do muro do acampamento |
+| Depósito de combustível | A leste | Corredores de contêineres, uma torre e um blindado pesado |
+| Oásis | A sudeste | Parada com munição e pouca guarda |
+| Cargueiro caído | A sudoeste, além do leito seco | Munição e cobertura, sem patrulhas |
+
+Só o acampamento é obrigatório. Todos, menos o leito seco, têm munição, e a aldeia, o forte e o depósito escondem os dossiês. Quem está longe só se envolve se ouvir você.
 
 Não é preciso eliminar todos. O fuzil é ouvido a 65 m, e a pistola silenciada, a 9 m. Um arco amarelo em volta da mira avisa que alguém está começando a notar você.
 

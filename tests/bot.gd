@@ -4,7 +4,7 @@ extends Node
 ## Uso: tests/bot.sh (várias partidas ao mesmo tempo).
 
 const REACTION := 0.45
-const LIMIT := 420.0
+const LIMIT := 600.0
 
 ## Erro de mira em radianos; quanto maior, pior o jogador.
 var aim_error := 0.022

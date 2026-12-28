@@ -49,7 +49,7 @@ var mountains := STONE
 
 ## Locais das caixas de munição.
 var ammo_points: Array[Vector3] = []
-## Cada item: {pos, tower, route}, com "kind" opcional (Enemy.Kind)
+## Cada item: {pos, tower, route}, com "kind" (Enemy.Kind) e "yaw" opcionais
 var enemy_spawns: Array[Dictionary] = []
 
 ## Navegação à parte para os tanques, que são largos demais para a da infantaria.
@@ -266,14 +266,20 @@ func _vertex(ix: int, iz: int, cell: float) -> Vector3:
 
 func _build_terrain() -> void:
 	var cells := int(half * 2.0 / step)
+	# Cada vértice serve a até seis triângulos: calcula a altura uma vez só.
+	var grid := PackedVector3Array()
+	for ix in cells + 1:
+		for iz in cells + 1:
+			grid.append(_vertex(ix, iz, step))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for ix in cells:
 		for iz in cells:
-			var a := _vertex(ix, iz, step)
-			var b := _vertex(ix + 1, iz, step)
-			var c := _vertex(ix, iz + 1, step)
-			var d := _vertex(ix + 1, iz + 1, step)
+			var k := ix * (cells + 1) + iz
+			var a := grid[k]
+			var b := grid[k + cells + 1]
+			var c := grid[k + 1]
+			var d := grid[k + cells + 2]
 			var tris := [[a, b, d], [a, d, c]] if (ix + iz) % 2 == 0 else [[a, b, c], [b, d, c]]
 			for tri: Array in tris:
 				var n: Vector3 = (tri[2] - tri[0]).cross(tri[1] - tri[0]).normalized()

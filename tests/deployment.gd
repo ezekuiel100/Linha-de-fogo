@@ -81,7 +81,7 @@ func _ready() -> void:
 	_check("chegada sem combate e sem contar tempo", main.trip != null and main._time == 0 and not main.enemies[0].can_process())
 	await _photo("aproximacao")
 	await _disembark()
-	_check("oeste à noite", Game.night and main.player.position.x < -45)
+	_check("oeste à noite", Game.night and main.player.position.x < -100)
 	_check("esquadrão parcial", main.squad.members.size() == 1 and main.squad.members[0].role == SquadMember.Role.SNIPER)
 	_check("kit de granadas", main.player.weapon.grenades == 5)
 	_check("escopeta equipada", main.player.weapon.gun.shell_by_shell)
@@ -116,8 +116,8 @@ func _ready() -> void:
 	await _photo("caminhao")
 	await _tap("jump")
 	await _wait(0.2)
-	_check("pular chegada estaciona o caminhão", not main.trip and is_equal_approx(main.mission.transport.position.z, 60.0))
-	_check("sul, solo e munição", main.player.position.z > 55 and not main.squad and main.player.weapon.reserve == 150)
+	_check("pular chegada estaciona o caminhão", not main.trip and is_equal_approx(main.mission.transport.position.z, DesertWorld.SOUTH_STOP.y))
+	_check("sul, solo e munição", main.player.position.z > 115 and not main.squad and main.player.weapon.reserve == 150)
 	await _use(main.player.position)
 	_check("caminhão utilizável", main.player.vehicle is PatrolVehicle and main.player.vehicle.kind == PatrolVehicle.Kind.TRUCK)
 	if main.player.vehicle:
@@ -302,7 +302,7 @@ func _pilot_trip() -> void:
 	await _photo("pouso")
 	await _disembark()
 	Input.action_release("crouch")
-	_check("desembarque manual a oeste com equipe", main.player.position.x < -45 and main.squad.members.size() == 3)
+	_check("desembarque manual a oeste com equipe", main.player.position.x < -100 and main.squad.members.size() == 3)
 	main._to_base()
 	await _load()
 	base = main.mission
@@ -322,7 +322,7 @@ func _pilot_trip() -> void:
 	_check("não pousa fora da zona", main.trip.flight.offset.y >= 8 and main._time == 0)
 	await _tap("interact")
 	await _disembark()
-	_check("pular a aproximação manual mantém o destino", Game.night and main.player.position.x < -45)
+	_check("pular a aproximação manual mantém o destino", Game.night and main.player.position.x < -100)
 	main._to_base()
 	await _load()
 

@@ -28,7 +28,7 @@ func _ready() -> void:
 		"pistol": _pistol, "arsenal": _arsenal, "hands": _hands, "grenade": _grenade, "mission": _mission, "antenna": _antenna,
 		"stealth": _stealth_and_patrol, "combat": _combat_and_defeat, "kinds": _kinds, "kinds_views": _kinds_views, "voices": _voices,
 		"patrol": _patrol, "boat": _patrol, "tank": _tank, "crew": _gun_crew, "flak": _flak_crew, "plains": _plains, "chopper": _chopper, "missile": _missile,
-		"jungle": _jungle, "jungle_views": _jungle_views,
+		"jungle": _jungle, "jungle_views": _jungle_views, "desert_views": _desert_views,
 		"jet": _jet, "jet_safety": _jet_safety, "dogfight": _dogfight, "sea": _sea, "sea_views": _sea_views, "fps": _fps, "options": _options, "options_views": _options_views, "restart": _restart,
 		"base": _base, "base_views": _base_views}
 	var missions := {"patrol": 1, "boat": 2, "tank": 1, "crew": 1, "flak": 2, "plains": 1, "chopper": 2, "missile": 2, "jungle": 2, "jungle_views": 2,
@@ -182,6 +182,10 @@ func _squad() -> void:
 	var sniper := team.members[SquadMember.Role.SNIPER]
 	var demo := team.members[SquadMember.Role.DEMO]
 	check("três especialidades em formação", team.members.size() == 3 and not team.holding)
+	place(main.world.ground(0, 60, 0.1), Vector3.ZERO)
+	for member in team.members:
+		member.global_position = main.world.ground(-2 + 2 * member.role, 63, 0.1)
+	await wait(0.4)
 	var keys := {"squad_follow": KEY_F1, "squad_hold": KEY_F2, "squad_attack": KEY_F4, "squad_quiet": KEY_F5}
 	for action in keys:
 		var key := InputEventKey.new()
@@ -503,7 +507,7 @@ func _movement() -> void:
 	await wait(0.2)
 	check("levanta", not player.crouching)
 	# O limite do mapa segura o jogador.
-	place(main.world.ground(0, 73, 0.3), main.world.ground(0, 100, 1))
+	place(main.world.ground(4.4, main.world.limit - 3.0, 0.3), main.world.ground(4.4, main.world.limit + 20.0, 1))
 	press("move_forward")
 	await wait(1.5)
 	release("move_forward")
@@ -551,7 +555,7 @@ func _shooting() -> void:
 	release("fire")
 	release("aim")
 	check("tiros matam", not e.is_alive(), "vida=%.0f, munição=%d" % [e.health, player.weapon.ammo])
-	check("contador da missão", main.enemies.size() == 9)
+	check("contador da missão", main.enemies.size() == main.world.enemy_spawns.size() - 1)
 	await wait(0.6)
 	await shot("08_abatido")
 	var before := player.weapon.ammo + player.weapon.reserve
@@ -951,7 +955,7 @@ func _mission() -> void:
 	await calm_wait(1.5)
 	await shot("21_antena_caindo")
 	check("antena destruída", m.radio_down and w._mast.rotation.x < -0.3)
-	check("reforços chegam", main.enemies.size() > 10, "%d inimigos" % main.enemies.size())
+	check("reforços chegam", main.enemies.size() > w.enemy_spawns.size(), "%d inimigos" % main.enemies.size())
 	var close := INF
 	for e: Enemy in main.enemies:
 		if e.hunter:
@@ -984,7 +988,7 @@ func _mission() -> void:
 	await calm_wait(0.5)
 	await shot("25_helicoptero_pousado")
 	check("helicóptero pousa no lugar", m.helicopter.global_position.distance_to(m.landing()) < 0.1)
-	check("nunca passa do teto de inimigos", main.enemies.size() <= DesertMission.MAX_ALIVE, "%d vivos" % main.enemies.size())
+	check("nunca passa do teto de inimigos", m.near_count() <= DesertMission.MAX_NEAR, "%d por perto, %d vivos" % [m.near_count(), main.enemies.size()])
 	place(m.landing(0.2) + Vector3(2.6, 0, 0), m.landing(1.5))
 	await calm_wait(0.3)
 	check("aviso para embarcar", player.prompt.contains("embarcar"), player.prompt)
@@ -1068,18 +1072,58 @@ func _antenna() -> void:
 	check("contagem não explode de novo", m._fuse <= 0.0 and m.radio_down)
 
 
+## Caminho de ponta a ponta do mapa: map_get_path desiste ao visitar 4096 polígonos.
+func long_path(from: Vector3, to: Vector3) -> PackedVector3Array:
+	var q := NavigationPathQueryParameters3D.new()
+	q.map = player.get_world_3d().navigation_map
+	q.start_position = from
+	q.target_position = to
+	q.path_search_max_polygons = 0
+	var r := NavigationPathQueryResult3D.new()
+	NavigationServer3D.query_path(q, r)
+	return r.path
+
+
 ## A malha de caminhos precisa ligar o interior das casas ao resto do mapa.
 func _check_doors(houses: Array[Vector3]) -> void:
 	var nav := player.get_world_3d().navigation_map
 	for house in houses:
 		var inside := NavigationServer3D.map_get_closest_point(nav, house)
-		var way := NavigationServer3D.map_get_path(nav, player.global_position, inside, true)
+		var way := long_path(player.global_position, inside)
 		check("infantaria passa pela porta da casa", Vector2(inside.x - house.x, inside.z - house.z).length() < 1.0
 			and not way.is_empty() and way[-1].distance_to(inside) < 0.6, str(house.round()))
 
 
+## Do começo dá para chegar a pé a cada lugar, e as patrulhas e os reforços têm chão onde pisar.
+func _check_ways() -> void:
+	var nav := player.get_world_3d().navigation_map
+	var w: DesertWorld = main.world
+	var goals := {"pouso": w.ground(DesertWorld.LANDING.x, DesertWorld.LANDING.y), "forte": w.ground(DesertWorld.FORT.x, DesertWorld.FORT.y + 7),
+		"torre do forte": w.ground(DesertWorld.FORT.x - 1, DesertWorld.FORT.y, 2.4),
+		"depósito": w.ground(DesertWorld.DEPOT.x + 9, DesertWorld.DEPOT.y), "oásis": w.ground(DesertWorld.OASIS.x - 10, DesertWorld.OASIS.y),
+		"cargueiro": w.ground(DesertWorld.CRASH.x + 6, DesertWorld.CRASH.y), "brecha norte": Vector3(-2, 0, -61),
+		"leito seco": w.ground(w.wadi_x(-40), -40), "portão leste": Vector3(37, 0, -27), "portão oeste": Vector3(-37, 0, -10)}
+	for i in w.ammo_points.size():
+		goals["munição %d" % i] = w.ammo_points[i] + Vector3(0, 0, 1.3)
+	for p in DesertMission.WAVE_POINTS:
+		goals["reforço %s" % p] = w.ground(p.x, p.z)
+	for e: Enemy in main.enemies:
+		for p: Vector3 in e.route:
+			goals["patrulha %s" % p.round()] = p
+	var lost: Array[String] = []
+	for what: String in goals:
+		var near := NavigationServer3D.map_get_closest_point(nav, goals[what])
+		var way := long_path(player.global_position, near)
+		if near.distance_to(goals[what]) > (5.0 if what.begins_with("reforço") else 1.6) or way.is_empty() or way[-1].distance_to(near) > 0.8:
+			lost.append(what)
+	check("tudo no mapa se alcança a pé", lost.is_empty(), "%d lugares %s" % [goals.size(), lost])
+
+
 func _stealth_and_patrol() -> void:
-	_check_doors([Vector3(-13, 0, -31), Vector3(13, 0, -33), Vector3(17, 0, -14)])
+	var village := func(x: float, z: float) -> Vector3: return main.world.ground(DesertWorld.VILLAGE.x + x, DesertWorld.VILLAGE.y + z)
+	_check_doors([Vector3(-13, 0, -31), Vector3(13, 0, -33), Vector3(17, 0, -14), Vector3(-24, 0, -49), Vector3(-10, 0, -50),
+		village.call(-11, -13), village.call(2, -15), village.call(15, -8), village.call(-16, 3), village.call(-6, 15), village.call(9, 14)])
+	_check_ways()
 	var starts: Array[Vector3] = []
 	for e: Enemy in main.enemies:
 		starts.append(e.global_position)
@@ -1097,7 +1141,7 @@ func _stealth_and_patrol() -> void:
 	var calm := 0
 	for e: Enemy in main.enemies:
 		calm += 1 if e.state == Enemy.State.PATROL else 0
-	check("não notam o jogador no ponto de partida", calm == 10, "%d calmos" % calm)
+	check("não notam o jogador no ponto de partida", calm == main.enemies.size(), "%d calmos de %d" % [calm, main.enemies.size()])
 	check("sentinelas ficam nas torres", main.enemies[0].global_position.y > 3.8 and main.enemies[1].global_position.y > 3.8)
 	get_tree().call_group("enemies", "hear", Vector3(0, 0, 20), 65.0)
 	await wait(3.0)
@@ -1143,7 +1187,10 @@ func _tactics() -> void:
 	check("dupla avança pelos lados e fecha por trás", left.global_position.x < -8.0 and right.global_position.x > 8.0
 		and left._agent.target_position.z > 14.0 and right._agent.target_position.z > 14.0,
 		str([left.global_position, right.global_position, left._agent.target_position, right._agent.target_position]))
-	place(Vector3(0, 1, 80), Vector3.ZERO)
+	# Uma granada lançada agora ainda explodiria na próxima etapa.
+	left.tactics._grenade_cd = 60.0
+	right.tactics._grenade_cd = 60.0
+	place(main.world.ground(0, 110, 0.1), Vector3.ZERO)
 	await wait(4.5)
 	check("emboscada nas duas saídas após perder contato", left.tactics.order == left.tactics.Order.AMBUSH
 		and right.tactics.order == right.tactics.Order.AMBUSH, str([left.tactics.order, right.tactics.order]))
@@ -1160,7 +1207,8 @@ func _tactics() -> void:
 	left.set_physics_process(true)
 	await wait(2.0)
 	check("ferido recua e chama patrulha além do grito", left.tactics.retreating() and left.global_position.z < -2.0
-		and reserve.state == Enemy.State.SEARCH and left.tactics._sent_request)
+		and reserve.state == Enemy.State.SEARCH and left.tactics._sent_request,
+		str([left.tactics.order, left.global_position, reserve.state, left.tactics._sent_request]))
 	await wait(3.0)
 	check("recuo temporário", not left.tactics.retreating())
 	freeze(true)
@@ -2065,6 +2113,44 @@ func vantage(target: Vector3, dist: float, up: float, ignore: Armor = null) -> V
 			return p
 	check("há de onde ver o alvo", false, str(target))
 	return target + Vector3(0, up, dist)
+
+
+## Só com vídeo: fotografa cada lugar do Deserto.
+func _desert_views() -> void:
+	freeze(true)
+	var w: DesertWorld = main.world
+	var at := func(c: Vector2, x: float, z: float, y: float) -> Vector3: return w.ground(c.x + x, c.y + z, y)
+	var over := Camera3D.new()
+	main.add_child(over)
+	over.far = 900.0
+	over.make_current()
+	main.hud.visible = false
+	await wait(0.3)
+	var views := {
+		"deserto_aereo": [Vector3(0, 210, 190), Vector3(0, 0, 15)],
+		"deserto_acampamento": [Vector3(34, 42, 40), Vector3(0, 0, -26)],
+		"deserto_fundo": [Vector3(-6, 14, -80), Vector3(2, 0, -36)],
+		"deserto_partida": [w.ground(0, 126, 1.7), w.ground(3, 90, 3)],
+		"deserto_posto": [w.ground(17, 90, 2.2), w.ground(10, 70, 1)],
+		"deserto_aldeia": [at.call(DesertWorld.VILLAGE, 24, 27, 11.0), at.call(DesertWorld.VILLAGE, -2, -2, 0.5)],
+		"deserto_praca": [at.call(DesertWorld.VILLAGE, 11, 4, 1.7), at.call(DesertWorld.VILLAGE, -8, -4, 1.5)],
+		"deserto_deposito": [at.call(DesertWorld.DEPOT, -27, 20, 9.0), at.call(DesertWorld.DEPOT, 3, -3, 1.0)],
+		"deserto_oasis": [at.call(DesertWorld.OASIS, -20, 16, 5.0), at.call(DesertWorld.OASIS, 3, 0, 1.0)],
+		"deserto_forte": [at.call(DesertWorld.FORT, 20, 22, 8.0), at.call(DesertWorld.FORT, 0, 0, 1.0)],
+		"deserto_vista_do_forte": [at.call(DesertWorld.FORT, -1, 0, 4.1), Vector3(0, 1, -30)],
+		"deserto_cargueiro": [at.call(DesertWorld.CRASH, 14, 16, 5.0), at.call(DesertWorld.CRASH, 0, 0, 1.0)],
+		"deserto_leito": [w.ground(w.wadi_x(48), 48, 1.7), w.ground(w.wadi_x(14), 14, 1.2)],
+		"deserto_pouso": [w.ground(-124, 32, 6), w.ground(-96, 6, 1)],
+	}
+	for file: String in views:
+		over.look_at_from_position(views[file][0], views[file][1])
+		# Do alto, a névoa esconderia o mapa.
+		w._env.fog_enabled = file != "deserto_aereo"
+		await wait(0.2)
+		await shot(file)
+	main.hud.visible = true
+	player.camera.make_current()
+	over.queue_free()
 
 
 func _jungle_views() -> void:
@@ -3083,7 +3169,7 @@ func _restart() -> void:
 	while not second.ready_to_play:
 		await tree.process_frame
 	await wait(0.5)
-	check("reinicia do zero", not tree.paused and not second.finished and second.player.health == 100.0 and second.enemies.size() == 10)
+	check("reinicia do zero", not tree.paused and not second.finished and second.player.health == 100.0 and second.enemies.size() == second.world.enemy_spawns.size())
 	check("mantém a arma escolhida", second.player.weapon.gun.scoped)
 	second._to_briefing()
 	await wait(0.5)
@@ -3961,7 +4047,7 @@ func _career() -> void:
 	freeze(true)
 	player.take_damage(60.0, Vector3.ZERO, true)
 	await wait(0.1)
-	main._time = 400.0
+	main._time = Secrets.ALL[0].par + 1.0
 	check("tempo e vida tiram estrelas", main.star_checks(true) == ([true, false, false] as Array[bool]), str(main.star_checks(true)))
 
 
@@ -4043,7 +4129,7 @@ func _dossiers() -> void:
 				if i in [0, 4]:
 					# Nos mapas de infantaria, exige um caminho a pé desde o começo.
 					p = NavigationServer3D.map_get_closest_point(map, p)
-					var way := NavigationServer3D.map_get_path(map, spawn, p, true)
+					var way := long_path(spawn, p)
 					if way.is_empty() or way[-1].distance_to(p) > 0.6:
 						continue
 				else:

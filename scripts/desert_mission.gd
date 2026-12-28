@@ -8,13 +8,21 @@ const FUSE := 9.0
 ## Distância da base da antena em que uma granada ou um foguete a derruba.
 const BLAST_REACH := 3.5
 const FLIGHT_TIME := 26.0
-## Teto de inimigos vivos, para o fim da missão não virar uma multidão.
-const MAX_ALIVE := 14
+## Teto de inimigos em ação em volta do jogador, para o fim da missão não virar uma multidão.
+## Quem guarda um lugar distante ou ainda não notou nada não conta.
+const MAX_NEAR := 16
+const NEAR := 70.0
 const WAVE_MIN_DIST := 38.0
-## Bordas do mapa por onde chegam os reforços.
+## Lugares fora da vista por onde chegam os reforços.
 const WAVE_POINTS: Array[Vector3] = [
-	Vector3(34, 0, -56), Vector3(58, 0, -34), Vector3(-8, 0, -60), Vector3(60, 0, 8),
-	Vector3(-38, 0, -56), Vector3(38, 0, 46), Vector3(-30, 0, 48)]
+	# Em volta do acampamento.
+	Vector3(46, 0, -68), Vector3(58, 0, -14), Vector3(10, 0, -76), Vector3(48, 0, 24),
+	Vector3(-48, 0, -66), Vector3(32, 0, 48), Vector3(-44, 0, 30),
+	# Pelo leito seco e pelas dunas, em volta da zona de pouso.
+	Vector3(-64, 0, -28), Vector3(-72, 0, 46), Vector3(-98, 0, -36), Vector3(-138, 0, -36),
+	Vector3(-116, 0, 64), Vector3(-142, 0, 54),
+	# Perto da aldeia, do oásis e da estrada do sul.
+	Vector3(-60, 0, 104), Vector3(44, 0, 100), Vector3(118, 0, 40)]
 
 var step := Step.CAMP
 var radio_down := false
@@ -201,10 +209,10 @@ func send_backup(_officer: Enemy) -> bool:
 	return _send_wave(_backup.size())
 
 
-## Reforços surgem na borda, longe e de preferência fora da vista do jogador.
+## Reforços surgem longe e de preferência fora da vista do jogador.
 ## `leader` é o tipo do primeiro; os demais são soldados comuns. Devolve se alguém veio.
 func _send_wave(count: int, leader := Enemy.Kind.SOLDIER) -> bool:
-	count = mini(count, MAX_ALIVE - main.enemies.size())
+	count = mini(count, MAX_NEAR - near_count())
 	if count <= 0 or not _player.alive or step == Step.LEAVING:
 		return false
 	var options := WAVE_POINTS.filter(func(p: Vector3) -> bool:
@@ -216,6 +224,13 @@ func _send_wave(count: int, leader := Enemy.Kind.SOLDIER) -> bool:
 		var guess := center + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4))
 		_spawn_hunter(guess, leader if i == 0 else Enemy.Kind.SOLDIER)
 	return true
+
+
+## Inimigos que já são problema do jogador: os reforços e quem está alerta por perto.
+func near_count() -> int:
+	return main.enemies.filter(func(e: Enemy) -> bool:
+		return e.hunter or (e.state != Enemy.State.PATROL
+			and e.global_position.distance_to(_player.global_position) < NEAR)).size()
 
 
 func _wave_cost(p: Vector3) -> float:
@@ -236,7 +251,7 @@ func _refresh() -> void:
 			if _fuse > 0.0:
 				radio = "Afaste-se da antena: %d s" % ceili(_fuse)
 			goals = [{"text": radio, "done": radio_down},
-				{"text": "Pegue os documentos na casa do fundo", "done": has_docs}]
+				{"text": "Pegue os documentos na casa do oficial", "done": has_docs}]
 			if _radio.enabled:
 				marks.append({"pos": _world.radio_point + Vector3(0, 1.6, 0), "text": "Antena"})
 			if not has_docs:
