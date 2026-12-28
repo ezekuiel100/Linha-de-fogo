@@ -100,6 +100,7 @@ func _advance() -> void:
 		return
 	if step <= Step.GUNS and guns.is_empty():
 		step = Step.COUNTER
+		objective_done.emit()
 		_hud.banner("Contra-ataque! Blindados vindo do norte")
 		for i in PlainsWorld.COUNTER_TANKS.size():
 			_after(1.0 + i * 10.0, func() -> void:
@@ -107,10 +108,12 @@ func _advance() -> void:
 				_counter_sent = i == PlainsWorld.COUNTER_TANKS.size() - 1)
 	if step == Step.COUNTER and _counter_sent and tanks.is_empty():
 		step = Step.HQ
+		objective_done.emit()
 		if bunker.alive:
 			_hud.banner("Caminho livre: destrua o posto de comando")
 	if step == Step.HQ and not bunker.alive:
 		step = Step.DONE
+		objective_done.emit()
 		_after(3.5, completed.emit)
 
 

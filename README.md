@@ -28,8 +28,26 @@ Em uma cópia nova do repositório, abra `project.godot` no editor uma vez e esp
 | E | Usar: munição, explosivo, documentos, embarque |
 | N | Ligar ou desligar a visão noturna nas missões à noite, a pé ou em qualquer veículo |
 | Esc | Pausar e ajustar a sensibilidade e as legendas |
+| F1 | Sigam-me! |
+| F2 | Defendam esta posição! |
 | F3 | Mostrar ou esconder o FPS (também nos menus) |
+| F4 | Ataquem o alvo na mira! |
+| F5 | Alternar silêncio do rádio e suspensão dos disparos aliados |
 | F11 | Alternar tela cheia |
+
+### Esquadrão aliado
+
+No **Deserto** e na **Planície**, de dia ou à noite, três aliados acompanham você a pé. Na Planície, também recebem ordens quando você está no tanque. Eles se deslocam a pé, então podem ficar para trás. A equipe de resgate da Selva continua com sua própria missão.
+
+- O **médico** procura quem está mais ferido por perto, inclusive você. Recupera até 30 de vida a cada 9 segundos e precisa chegar a 4,5 m, sem obstáculos no caminho.
+- O **atirador de elite** cobre a equipe a até 135 m. Ele e o médico revidam quando o inimigo dá o alarme.
+- O **especialista em explosivos** lança foguetes contra alvos marcados. Use F4 nos sacos de areia da entrada do acampamento, em cercas, canhões ou blindados. Mantenha a equipe a pelo menos 9 m do alvo. Para sabotar a antena, use E como antes.
+
+**F1** reúne o grupo. **F2** fixa a defesa onde você está. **F4** dá prioridade ao alvo na mira por até 20 segundos. Quando ele cai, os soldados voltam à ordem anterior. F1 e F2 também cancelam o ataque.
+
+**F5** silencia o rádio e suspende o fogo sem interromper o movimento nem a cura. Pressione F5 novamente ou marque um alvo válido com F4 para liberar o fogo. As legendas do rádio seguem a opção de legendas no menu.
+
+Acompanhe a ordem, a vida e a distância de cada soldado acima da sua barra de vida. Tiros inimigos e explosões podem derrubá-los. Quem cai fica fora até o reinício da missão.
 
 ### Missões noturnas, clima e visão noturna
 
@@ -271,7 +289,9 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/shell.gd` | Projéteis de canhão, foguetes e balas antiaéreas |
 | `scripts/crushable.gd` | O que o tanque derruba |
 | `scripts/enemy.gd` | Comportamento dos inimigos |
-| `scripts/ally.gd` | Soldados da equipe resgatada |
+| `scripts/ally.gd` | Movimento e modelo dos aliados e comportamento da equipe de resgate |
+| `scripts/squad.gd` e `scripts/squad_member.gd` | Formação, ordens, combate, cura e baixas |
+| `scripts/squad_radio.gd` e `audio/radio` | Falas do esquadrão geradas com Kokoro em português brasileiro, com filtro de rádio |
 | `scripts/soldier_body.gd` | Modelo de soldado, comum a inimigos e aliados |
 | `scripts/hud.gd` | Interface e menus |
 | `scripts/game.gd` | Teclas e preferências |
@@ -308,7 +328,7 @@ GODOT=/caminho/do/Godot_console.exe tests/run.sh
 
 Os testes rodam sem abrir janela e gravam os registros em `tests/out`.
 
-A suíte inclui as missões e os veículos nos dois períodos. Para repetir só a missão da selva à noite, use `godot --headless --fixed-fps 60 --path . res://tests/smoke.tscn -- --test --part=jungle --night`.
+A suíte inclui as missões, o esquadrão e os veículos nos dois períodos. Use `--part=squad` para testar as ordens, os áudios, a cura e o combate no Deserto e na Planície. Para repetir só a missão da selva à noite, use `godot --headless --fixed-fps 60 --path . res://tests/smoke.tscn -- --test --part=jungle --night`.
 
 Para conferir no Godot os oito ambientes, o visor e as câmeras dos veículos, rode o teste abaixo com vídeo. A opção `--profile-weather` também registra a mediana do tempo de 60 quadros por condição na posição de teste. É uma amostra local, sem combate.
 

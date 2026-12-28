@@ -98,6 +98,7 @@ var _wait := 0.0
 var _last_seen := Vector3.ZERO
 var _lost_time := 0.0
 var _sees := false
+var _opponent: SquadMember
 var _flee_t := 0.0
 var _track_cd := 0.0
 var _think := 0.0
@@ -154,8 +155,13 @@ func is_alive() -> bool:
 	return state != State.DEAD
 
 
+## Até o primeiro grito ainda dá para derrubar a sentinela em silêncio.
+func raised_alarm() -> bool:
+	return state == State.CALL or (state == State.COMBAT and _shout_t <= 0.0)
+
+
 func sees_player() -> bool:
-	return _sees
+	return _sees and _opponent == null
 
 
 func mouth() -> Vector3:
@@ -295,6 +301,7 @@ func _physics_process(delta: float) -> void:
 
 func _look(step: float) -> void:
 	_sees = false
+	_opponent = null
 	if player.alive:
 		var to := player.chest() - _eye_pos()
 		var dist := to.length()
@@ -306,6 +313,18 @@ func _look(step: float) -> void:
 		sight *= 2.0 if player.vehicle else sight_factor
 		if dist < sight and (facing or state == State.COMBAT or dist < 2.5):
 			_sees = _clear_line(_eye_pos(), player.chest()) or _clear_line(_eye_pos(), player.eyes())
+		# Quem abre fogo pode atrair a resposta mesmo quando o jogador está em cobertura.
+		if state in [State.SEARCH, State.COMBAT] and not (player.vehicle and kind == Kind.ROCKET):
+			var nearest := minf(dist, sight) if _sees else sight
+			for member: SquadMember in get_tree().get_nodes_in_group("squad"):
+				var distance := _eye_pos().distance_to(member.chest())
+				if member.exposed > 0.0 and distance < nearest and _clear_line(_eye_pos(), member.chest()):
+					_opponent = member
+					nearest = distance
+			if _opponent:
+				_sees = true
+				_enter_combat(_opponent.global_position)
+				return
 		if _sees:
 			_last_seen = player.global_position
 			var time := lerpf(0.25, 2.2, dist / sight) * (1.8 if player.crouching else 1.0)
@@ -470,9 +489,13 @@ func _pick_position() -> Vector3:
 	return best
 
 
+func _target_chest() -> Vector3:
+	return _opponent.chest() if _opponent else player.chest()
+
+
 func _shoot() -> void:
 	var from := _muzzle.global_position
-	var aim := (player.chest() - from).normalized()
+	var aim := (_target_chest() - from).normalized()
 	var wobble := (HEAVY_SPREAD if kind == Kind.HEAVY else SPREAD) * (1.5 if player.sprinting else 1.0) * (1.25 if velocity.length() > 1.0 else 1.0)
 	aim = (aim + Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)) * wobble).normalized()
 	_fire_bullet(from, aim, DAMAGE)
@@ -481,13 +504,15 @@ func _shoot() -> void:
 
 func _fire_bullet(from: Vector3, aim: Vector3, damage: float) -> void:
 	var to := from + aim * 150.0
-	var q := PhysicsRayQueryParameters3D.create(from, to, Game.LAYER_SIGHT | Game.LAYER_PLAYER | Game.LAYER_VEHICLE)
+	var q := PhysicsRayQueryParameters3D.create(from, to, Game.LAYER_SIGHT | Game.LAYER_PLAYER | Game.LAYER_VEHICLE | Game.LAYER_SQUAD)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if hit:
 		to = hit.position
 		if hit.collider == player:
 			# O tiro de elite vale mesmo logo depois de outra bala.
 			player.take_damage(damage, global_position, kind == Kind.SNIPER)
+		elif hit.collider is SquadMember:
+			hit.collider.take_damage(damage)
 		elif hit.collider is Armor:
 			hit.collider.take_bullet(damage * 0.5, global_position)
 			Fx.root.impact(to, hit.normal, Color(1.0, 0.8, 0.4), false)
@@ -507,7 +532,7 @@ func _snipe(delta: float) -> void:
 				_shot_cd = randf_range(0.3, 0.7)
 				return
 			aiming = 0.01
-			_aim_at = player.chest() + Vector3(randf_range(-1.5, 1.5), randf_range(-0.3, 0.6), randf_range(-1.5, 1.5))
+			_aim_at = _target_chest() + Vector3(randf_range(-1.5, 1.5), randf_range(-0.3, 0.6), randf_range(-1.5, 1.5))
 		return
 	var locked := aiming >= 1.0 - AIM_LOCK / AIM_TIME
 	if not _sees and not locked:
@@ -515,7 +540,7 @@ func _snipe(delta: float) -> void:
 		return
 	aiming += delta / AIM_TIME
 	if not locked:
-		_aim_at = _aim_at.move_toward(player.chest(), AIM_SPEED * delta)
+		_aim_at = _aim_at.move_toward(_target_chest(), AIM_SPEED * delta)
 	if aiming >= 1.0:
 		aiming = 0.0
 		_shot_cd = randf_range(3.0, 4.5)
@@ -550,7 +575,7 @@ func _update_sight() -> void:
 	var from := _muzzle.global_position
 	var to := from + from.direction_to(_aim_at) * 150.0
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
-		from, to, Game.LAYER_SIGHT | Game.LAYER_PLAYER | Game.LAYER_VEHICLE))
+		from, to, Game.LAYER_SIGHT | Game.LAYER_PLAYER | Game.LAYER_VEHICLE | Game.LAYER_SQUAD))
 	if hit:
 		to = hit.position
 	var locked := aiming >= 1.0 - AIM_LOCK / AIM_TIME
@@ -628,7 +653,7 @@ func _call_backup(delta: float) -> Vector3:
 
 func _launch_rocket() -> void:
 	var from := _muzzle.global_position
-	var target := player.chest()
+	var target := _target_chest()
 	var dist := from.distance_to(target)
 	if player.vehicle:
 		target += player.vehicle.velocity * (dist / ROCKET_SPEED) * 0.4

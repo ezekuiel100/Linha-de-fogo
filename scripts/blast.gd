@@ -18,6 +18,10 @@ static func at(pos: Vector3, radius: float, damage: float, skip: Armor = null, a
 		if amount > 0.0:
 			e.take_damage(amount, pos)
 			kills.append(not e.is_alive())
+	for member: SquadMember in tree.get_nodes_in_group("squad"):
+		var amount := _damage_at(pos, member.chest(), radius, damage)
+		if amount > 0.0:
+			member.take_damage(amount * PLAYER_SCALE)
 	for a: Armor in tree.get_nodes_in_group("armor"):
 		if a == skip:
 			continue

@@ -15,12 +15,13 @@ const LAYER_SOLID := 32
 const LAYER_GROUND := 64
 ## Copas das árvores: tapam a visão e param tiros e helicópteros, mas não quem está no chão.
 const LAYER_CANOPY := 128
+const LAYER_SQUAD := 256
 const LAYER_SIGHT := LAYER_WORLD | LAYER_CANOPY
 
 var sensitivity := 1.0
 ## Contador de quadros por segundo no canto da tela.
 var show_fps := false
-## Legenda das falas dos inimigos.
+## Legendas dos inimigos e do rádio aliado.
 var captions := true
 ## Missão escolhida, como posição em MissionList.ALL.
 var mission := 0
@@ -59,7 +60,11 @@ func _ready() -> void:
 	_mouse("weapon_swap", MOUSE_BUTTON_WHEEL_DOWN)
 	_key("pause", KEY_ESCAPE)
 	_key("fullscreen", KEY_F11)
+	_key("squad_follow", KEY_F1)
+	_key("squad_hold", KEY_F2)
 	_key("show_fps", KEY_F3)
+	_key("squad_attack", KEY_F4)
+	_key("squad_quiet", KEY_F5)
 	_mouse("fire", MOUSE_BUTTON_LEFT)
 	_mouse("aim", MOUSE_BUTTON_RIGHT)
 

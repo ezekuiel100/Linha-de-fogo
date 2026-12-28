@@ -99,6 +99,8 @@ func _land(hit: Dictionary) -> void:
 	if target and target.alive:
 		target.take_damage(damage, _origin)
 		kills.append(not target.alive)
+	if hit.collider is Crushable and kind != Kind.FLAK:
+		hit.collider.crush(velocity)
 	if kind == Kind.FLAK:
 		if hit.collider is Player:
 			hit.collider.take_damage(damage * 0.5, _origin)

@@ -1,7 +1,7 @@
 class_name Ally
 extends CharacterBody3D
 ## Soldado da equipe em solo: dá cobertura e corre para o helicóptero quando ele pousa.
-## Os inimigos só miram o jogador, então a equipe não morre.
+## A equipe de resgate não sofre dano. SquadMember especializa o aliado para as missões terrestres.
 
 signal boarded(ally: Ally)
 
@@ -23,18 +23,22 @@ var _body: SoldierBody
 
 
 func _ready() -> void:
-	collision_layer = 0
+	_equip(Enemy.Kind.SOLDIER, 0)
+	_home = global_position
+	_shot_cd = randf_range(0.5, 2.0)
+
+
+func _equip(kind: Enemy.Kind, layer: int) -> void:
+	collision_layer = layer
 	collision_mask = Game.LAYER_WORLD
 	floor_snap_length = 0.4
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.34
 	cap.height = 1.8
 	Kit.collider(self, cap, Vector3(0, 0.9, 0))
-	_body = SoldierBody.new(Color(0.35, 0.4, 0.28), Color(0.3, 0.33, 0.24), Color(0.24, 0.27, 0.2), Color(0.25, 0.5, 0.75))
+	_body = SoldierBody.new(Color(0.35, 0.4, 0.28), Color(0.3, 0.33, 0.24), Color(0.24, 0.27, 0.2), Color(0.25, 0.5, 0.75), kind)
 	add_child(_body)
-	_home = global_position
 	_face = rotation.y
-	_shot_cd = randf_range(0.5, 2.0)
 
 
 func _physics_process(delta: float) -> void:
@@ -56,8 +60,12 @@ func _physics_process(delta: float) -> void:
 		return
 	else:
 		_cover(delta)
-	velocity.x = move_toward(velocity.x, dir.x * RUN, 24.0 * delta)
-	velocity.z = move_toward(velocity.z, dir.z * RUN, 24.0 * delta)
+	_move(dir, RUN, delta)
+
+
+func _move(dir: Vector3, speed: float, delta: float) -> void:
+	velocity.x = move_toward(velocity.x, dir.x * speed, 24.0 * delta)
+	velocity.z = move_toward(velocity.z, dir.z * speed, 24.0 * delta)
 	velocity.y = 0.0 if is_on_floor() else velocity.y - 13.0 * delta
 	move_and_slide()
 	rotation.y = lerp_angle(rotation.y, _face, 1.0 - exp(-9.0 * delta))

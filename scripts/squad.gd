@@ -1,0 +1,165 @@
+class_name Squad
+extends Node3D
+## F4 é uma prioridade temporária sobre a formação de F1 ou F2.
+
+const OFFSETS := [Vector3(-2.6, 0, -2.8), Vector3(-1.8, 0, 4), Vector3(2.6, 0, -2.3)]
+const MARK_TIME := 20.0
+
+var world: World
+var player: Player
+var members: Array[SquadMember] = []
+var radio := SquadRadio.new()
+var holding := false
+var anchor := Vector3.ZERO
+var quiet := false
+var wiped_out := false
+var target: CollisionObject3D
+var notice := ""
+var _yaw := 0.0
+var _impact := Vector3.ZERO
+var _mark_left := 0.0
+var _notice_left := 0.0
+var _contact_cd := 0.0
+var _last_contact: Enemy
+var _next_voice := 0
+
+
+func _ready() -> void:
+	add_child(radio)
+	for i in OFFSETS.size():
+		var member := SquadMember.new()
+		member.role = i as SquadMember.Role
+		member.squad = self
+		# A região ainda pode estar sincronizando com o mapa de navegação.
+		var spawn: Vector3 = player.global_position + OFFSETS[i]
+		member.position = world.ground(spawn.x, spawn.z, 0.35)
+		members.append(member)
+		add_child(member)
+
+
+func slot(index: int) -> Vector3:
+	var center := anchor if holding else player.global_position
+	var angle := _yaw if holding else player.yaw
+	var offset: Vector3 = OFFSETS[index]
+	if player.vehicle and not holding:
+		angle = player.vehicle.global_rotation.y
+		offset = Vector3(offset.x * 1.8, 0, 8 if index == SquadMember.Role.SNIPER else 4)
+	var point := center + Basis(Vector3.UP, angle) * offset
+	return NavigationServer3D.map_get_closest_point(get_world_3d().navigation_map, point)
+
+
+func _physics_process(delta: float) -> void:
+	if wiped_out:
+		return
+	_notice_left -= delta
+	_contact_cd -= delta
+	_mark_left -= delta
+	if _notice_left <= 0.0:
+		notice = ""
+	if target and (_mark_left <= 0.0 or not _valid(target)):
+		target = null
+		notice = ""
+	if Input.is_action_just_pressed("squad_quiet"):
+		quiet = not quiet
+		if quiet:
+			target = null
+			radio.hush()
+		notify_order("Silêncio. Fogo suspenso" if quiet else "Rádio e cobertura ativos")
+	if Input.is_action_just_pressed("squad_follow"):
+		notice = ""
+		holding = false
+		target = null
+		_respond("follow")
+	elif Input.is_action_just_pressed("squad_hold"):
+		notice = ""
+		holding = true
+		target = null
+		anchor = player.global_position
+		_yaw = player.yaw
+		_respond("hold")
+	elif Input.is_action_just_pressed("squad_attack"):
+		_mark()
+
+
+func _valid(body: CollisionObject3D) -> bool:
+	if body is Enemy:
+		return body.is_alive()
+	if body is Armor:
+		return body.alive and body.team == Armor.Team.ENEMY
+	return body is Crushable and body.is_in_group("crushable")
+
+
+func _mark() -> void:
+	var hit := get_world_3d().direct_space_state.intersect_ray(player.aim_ray())
+	if not hit or not _valid(hit.collider):
+		notify_order("Mire em um inimigo ou obstáculo destrutível")
+		return
+	var demo := members[SquadMember.Role.DEMO]
+	if not hit.collider is Enemy and demo.health <= 0.0:
+		notify_order("Especialista em explosivos abatido")
+		return
+	notice = ""
+	target = hit.collider
+	_impact = hit.position
+	_mark_left = MARK_TIME
+	quiet = false
+	if target is Enemy:
+		_respond("attack")
+	else:
+		radio.say("attack", demo)
+
+
+func aim_point() -> Vector3:
+	if target is Enemy:
+		return target.global_position + Vector3.UP * 1.2
+	if target is Armor:
+		return target.center()
+	return _impact
+
+
+func notify_order(text: String) -> void:
+	notice = text
+	_notice_left = 2.6
+
+
+func casualty(member: SquadMember) -> void:
+	if member.role == SquadMember.Role.DEMO and target and not target is Enemy:
+		target = null
+	wiped_out = members.all(func(m: SquadMember) -> bool: return m.health <= 0.0)
+	if wiped_out:
+		target = null
+		notice = ""
+		radio.hush()
+
+
+func contact(who: SquadMember, enemy: Enemy) -> void:
+	if quiet or _contact_cd > 0.0 or enemy == _last_contact:
+		return
+	_last_contact = enemy
+	_contact_cd = 12.0
+	radio.say("contact", who)
+
+
+func celebrate() -> void:
+	_respond("done")
+
+
+func _respond(line: String) -> void:
+	if quiet or not can_process():
+		return
+	for i in members.size():
+		var who := members[_next_voice]
+		_next_voice = (_next_voice + 1) % members.size()
+		if who.health > 0.0:
+			radio.say(line, who)
+			return
+
+
+func stand_down() -> void:
+	radio.hush()
+	hide()
+	for member in members:
+		member.collision_layer = 0
+		if member.is_in_group("squad"):
+			member.remove_from_group("squad")
+	process_mode = Node.PROCESS_MODE_DISABLED

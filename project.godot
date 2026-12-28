@@ -29,6 +29,7 @@ window/stretch/aspect="expand"
 3d_physics/layer_6="obstaculos"
 3d_physics/layer_7="terreno"
 3d_physics/layer_8="copas"
+3d_physics/layer_9="esquadrao"
 
 [physics]
 

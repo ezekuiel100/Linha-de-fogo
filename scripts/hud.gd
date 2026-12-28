@@ -14,6 +14,9 @@ const INK := Color(0.96, 0.93, 0.85)
 const ACCENT := Color(0.95, 0.65, 0.2)
 const DANGER := Color(0.9, 0.2, 0.15)
 
+const FRIEND := Color("85dfff")
+
+var squad: Squad
 var player: Player
 var enemies: Array[Enemy] = []
 ## Setas de objetivo no mundo: {pos, text}, com "armor" opcional para quem pode ser travado
@@ -155,6 +158,8 @@ func _controls(m: Dictionary) -> void:
 	if Game.night:
 		_text("[N]  Ligar ou desligar a visão noturna", 20, Color("bde1ff"))
 	_text(m.controls, 18, INK.darkened(0.2))
+	if squad:
+		_text("ESQUADRÃO    F1  Seguir     F2  Defender aqui     F4  Atacar na mira     F5  Silêncio", 16, FRIEND)
 
 
 func show_briefing(index: int) -> void:
@@ -333,6 +338,8 @@ func _draw_hud() -> void:
 		if e.call > 0.0:
 			_draw_marker(e.global_position + Vector3(0, 2.6, 0), "Oficial", DANGER, e.call)
 
+	if squad and squad.visible:
+		_draw_squad()
 	if Game.captions and Voices.root.caption != "":
 		_string(Vector2(c.x - 350.0, size.y - 52), Voices.root.caption, 22, INK, HORIZONTAL_ALIGNMENT_CENTER, 700)
 
@@ -344,6 +351,47 @@ func _draw_hud() -> void:
 
 
 ## Luneta: tudo preto em volta do círculo e uma cruz fina no meio.
+func _draw_squad() -> void:
+	var y := _canvas.size.y - 210.0
+	_canvas.draw_rect(Rect2(28, y - 21, 299, 104), Color(0.02, 0.04, 0.055, 0.46))
+	_canvas.draw_rect(Rect2(28, y - 21, 3, 104), FRIEND)
+	_marker_labels.append(Rect2(28, y - 21, 299, 104))
+	var order := "Defender" if squad.holding else "Seguir"
+	if squad.wiped_out:
+		order = "Sem apoio"
+	elif squad.target:
+		order = "Atacar"
+		_draw_marker(squad.aim_point() + Vector3.UP, "Alvo", FRIEND)
+	elif squad.holding:
+		_draw_marker(squad.anchor + Vector3.UP, "Defesa", FRIEND)
+	if squad.quiet and not squad.wiped_out:
+		order += "  ·  Silêncio"
+	_string(Vector2(38, y), "ESQUADRÃO  /  " + order, 16, FRIEND)
+	var camera := player.camera
+	for member in squad.members:
+		y += 24
+		var color := FRIEND if member.health > 30.0 else DANGER
+		_string(Vector2(38, y), member.title(), 15, INK if member.health > 0.0 else DANGER)
+		if member.health <= 0.0:
+			_string(Vector2(190, y), "Abatido", 14, DANGER)
+			continue
+		_bar(Rect2(190, y - 9, 70, 6), member.health / 100.0, color)
+		_string(Vector2(265, y), "%d m" % member.global_position.distance_to(player.global_position),
+			14, INK, HORIZONTAL_ALIGNMENT_RIGHT, 52)
+		var head := member.global_position + Vector3.UP * 2.1
+		if camera.is_position_in_frustum(head):
+			var p := camera.unproject_position(head)
+			_canvas.draw_polyline(PackedVector2Array([p + Vector2(-6, -4), p, p + Vector2(6, -4)]), color, 3, true)
+	if squad.notice != "":
+		_string(Vector2(38, y + 30), squad.notice, 16, FRIEND)
+	if Game.captions and squad.radio.caption != "":
+		var line := "RÁDIO  /  " + squad.radio.caption
+		var width := ThemeDB.fallback_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+		var at := Vector2((_canvas.size.x - width) * 0.5, _canvas.size.y - 97)
+		_canvas.draw_rect(Rect2(at - Vector2(10, 22), Vector2(width + 20, 30)), Color(0.02, 0.04, 0.055, 0.6))
+		_string(at, line, 20, FRIEND)
+
+
 func _draw_scope() -> void:
 	var size := _canvas.size
 	var c := size / 2.0

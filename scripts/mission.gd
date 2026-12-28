@@ -7,6 +7,7 @@ extends Node
 const BACKUP_DIST := 45.0
 
 signal completed
+signal objective_done
 ## Fim por outro motivo que não a morte do jogador.
 signal failed
 

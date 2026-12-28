@@ -6,6 +6,7 @@ var world: World
 var player: Player
 var hud: Hud
 var mission: Mission
+var squad: Squad
 var enemies: Array[Enemy] = []
 var finished := false
 var ready_to_play := false
@@ -73,6 +74,13 @@ func _ready() -> void:
 	mission.main = self
 	mission.completed.connect(_finish.bind(true))
 	mission.failed.connect(_finish.bind(false))
+	if world is DesertWorld or world is PlainsWorld:
+		squad = Squad.new()
+		squad.player = player
+		squad.world = world
+		hud.squad = squad
+		level.add_child(squad)
+		mission.objective_done.connect(squad.celebrate)
 	level.add_child(mission)
 	ready_to_play = true
 
@@ -200,6 +208,8 @@ func _finish(won: bool) -> void:
 	if finished:
 		return
 	finished = true
+	if squad:
+		squad.stand_down()
 	Sfx.play("win" if won else "lose", -4.0, 0.0)
 	await get_tree().create_timer(0.6 if won else 1.8).timeout
 	Game.capture_mouse(false)

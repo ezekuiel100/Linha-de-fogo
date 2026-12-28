@@ -1,0 +1,190 @@
+class_name SquadMember
+extends Ally
+## Os três usam o mesmo corpo e movimento da equipe de resgate.
+
+enum Role { MEDIC, SNIPER, DEMO }
+const TITLES := ["Médico", "Atirador de elite", "Explosivos"]
+const KINDS := [Enemy.Kind.SOLDIER, Enemy.Kind.SNIPER, Enemy.Kind.ROCKET]
+const REACH := [42.0, 135.0, 115.0]
+const INTERVAL := [0.85, 3.6, 5.5]
+const SAFE_DISTANCE := 9.0
+const HEAL_RANGE := 4.5
+
+var squad: Squad
+var role := Role.MEDIC
+var health := 100.0
+var exposed := 0.0
+var _agent := NavigationAgent3D.new()
+var _think := 0.0
+var _heal_cd := 0.0
+var _focus: CollisionObject3D
+var _point := Vector3.ZERO
+
+
+func _ready() -> void:
+	add_to_group("squad")
+	_equip(KINDS[role], Game.LAYER_SQUAD)
+	_agent.path_desired_distance = 0.55
+	_agent.target_desired_distance = 0.8
+	add_child(_agent)
+	_think = role * 0.06
+	_shot_cd = 1.0
+	# Faixa azul no braço, visível mesmo com o capuz do atirador.
+	Kit.box(_body.arms, Vector3(0.15, 0.15, 0.105), Vector3(0.27, -0.03, -0.09), Color("359fe9"))
+	if role == Role.MEDIC:
+		Kit.box(_body.torso, Vector3(0.36, 0.38, 0.16), Vector3(0, 0.3, 0.22), Color("37463e"))
+		for size: Vector3 in [Vector3(0.21, 0.065, 0.02), Vector3(0.065, 0.21, 0.02)]:
+			Kit.box(_body.torso, size, Vector3(0, 0.3, 0.31), Color("83ffc2"))
+
+
+func title() -> String:
+	return TITLES[role]
+
+
+func chest() -> Vector3:
+	return global_position + Vector3.UP * 1.25
+
+
+func take_damage(amount: float) -> void:
+	health = maxf(0.0, health - amount)
+	if health > 0.0:
+		return
+	remove_from_group("squad")
+	collision_layer = 0
+	set_physics_process(false)
+	var fall := create_tween().set_parallel()
+	fall.tween_property(_body, "rotation:x", PI / 2, 0.5)
+	fall.tween_property(_body, "position:y", 0.16, 0.5)
+	squad.casualty(self)
+
+
+func _physics_process(delta: float) -> void:
+	_think -= delta
+	_shot_cd -= delta
+	_heal_cd -= delta
+	exposed -= delta
+	if _think <= 0.0:
+		_think = 0.2
+		_decide()
+	var dir := Vector3.ZERO
+	if not _agent.is_navigation_finished():
+		var to := _agent.get_next_path_position() - global_position
+		to.y = 0.0
+		dir = to.normalized()
+	if _focus and not squad.quiet:
+		var aim := _point - chest()
+		_face = atan2(-aim.x, -aim.z)
+		_aim = atan2(aim.y, Vector2(aim.x, aim.z).length())
+	else:
+		_face = atan2(-dir.x, -dir.z) if dir != Vector3.ZERO else squad.player.yaw
+		_aim = -0.45
+	var speed := 8.0 if global_position.distance_to(_agent.target_position) > 5.0 else 4.8
+	_move(dir, speed, delta)
+
+
+func _decide() -> void:
+	var goal := squad.slot(role)
+	_focus = null
+	if role == Role.MEDIC and _heal_cd <= 0.0:
+		var patient := _patient()
+		if patient:
+			if global_position.distance_to(patient.global_position) <= HEAL_RANGE and _clear(patient.chest()):
+				patient.health = minf(100.0, patient.health + 30.0)
+				_heal_cd = 9.0
+				if not squad.quiet:
+					squad.radio.say("heal", self)
+			else:
+				goal = patient.global_position
+	if not squad.quiet:
+		var marked := squad.target
+		if marked and (role == Role.DEMO or marked is Enemy):
+			var point := squad.aim_point()
+			var dist := chest().distance_to(point)
+			if role == Role.DEMO and dist < SAFE_DISTANCE:
+				goal = global_position + point.direction_to(chest()) * 4.0
+			elif dist <= REACH[role] and _clear(point, marked):
+				_focus = marked
+				_point = point
+				goal = global_position
+			else:
+				# Fecha a distância até conseguir linha de tiro.
+				goal = marked.global_position
+		else:
+			_watch()
+	if _agent.target_position.distance_to(goal) > 0.65:
+		_agent.target_position = goal
+	if _focus and _shot_cd <= 0.0:
+		var aim := _point - chest()
+		if absf(angle_difference(rotation.y, atan2(-aim.x, -aim.z))) < 0.18:
+			_fire()
+
+
+func _patient() -> Node3D:
+	var best: Node3D
+	var lowest := 95.0
+	var candidates: Array = []
+	candidates.append_array(squad.members)
+	if not squad.player.vehicle:
+		candidates.append(squad.player)
+	for p in candidates:
+		if p == self or p.health <= 0.0 or p.health >= lowest:
+			continue
+		if global_position.distance_to(p.global_position) > 13.0:
+			continue
+		if squad.holding and squad.anchor.distance_to(p.global_position) > 6.0:
+			continue
+		lowest = p.health
+		best = p
+	return best
+
+
+func _clear(point: Vector3, intended: CollisionObject3D = null) -> bool:
+	var mask := Game.LAYER_SIGHT | Game.LAYER_VEHICLE
+	if intended:
+		mask |= Game.LAYER_ENEMY | Game.LAYER_PLAYER
+	var query := PhysicsRayQueryParameters3D.create(chest(), point, mask)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	return not hit or hit.collider == intended
+
+
+## O primeiro contato não quebra a furtividade. Só reage a quem já entrou em combate.
+func _watch() -> void:
+	var nearest: float = REACH[role]
+	for enemy: Enemy in get_tree().get_nodes_in_group("enemies"):
+		var point := enemy.global_position + Vector3.UP * 1.2
+		var dist := chest().distance_to(point)
+		if dist > nearest or not _clear(point, enemy):
+			continue
+		squad.contact(self, enemy)
+		if role != Role.DEMO and enemy.raised_alarm():
+			nearest = dist
+			_focus = enemy
+			_point = point
+
+
+func _fire() -> void:
+	var from := chest()
+	var dir := from.direction_to(_point)
+	if role == Role.DEMO:
+		if squad.player.chest().distance_to(_point) < SAFE_DISTANCE:
+			squad.notify_order("Afaste-se do alvo para liberar o foguete")
+			return
+		for member in squad.members:
+			if member.health > 0.0 and member.chest().distance_to(_point) < SAFE_DISTANCE:
+				squad.notify_order("Aliado perto demais do alvo")
+				return
+		squad.notice = ""
+		Shell.launch(from, dir * 85.0, 140.0, self, Shell.Kind.ROCKET).thin_trail()
+		Sfx.play_at("rocket", from, 1.0, 200.0)
+	else:
+		var sniper := role == Role.SNIPER
+		var hit := randf() < (0.85 if sniper else 0.55)
+		if hit:
+			_focus.take_damage(75.0 if sniper else 18.0, from)
+			Fx.root.impact(_point, -dir, Color(0.5, 0.08, 0.06), false)
+		Fx.root.tracer(_body.muzzle.global_position, _point if hit else _point + Vector3.RIGHT, Color("8ddeff"))
+		Sfx.play_at("sniper_shot" if sniper else "enemy_shot", from, -4.0)
+	_shot_cd = INTERVAL[role]
+	exposed = 5.0
+	Fx.root.flash(_body.muzzle.global_position)
+	get_tree().call_group("enemies", "hear", from, 65.0)

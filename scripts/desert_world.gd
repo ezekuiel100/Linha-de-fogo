@@ -18,6 +18,7 @@ var _cabinet: StaticBody3D
 
 func _configure() -> void:
 	dirt = SAND_DARK
+	weak_sandbags = true
 	player_spawn = Vector3(0, 0, 60)
 	_noise.seed = 11
 	_noise.frequency = 0.035

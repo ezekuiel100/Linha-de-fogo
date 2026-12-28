@@ -16,7 +16,7 @@ func _ready() -> void:
 			part = arg.trim_prefix("--part=")
 	Game.night = "--night" in OS.get_cmdline_user_args()
 	var parts := {
-		"weather": _weather,
+		"weather": _weather, "squad": _squad,
 		"movement": _movement, "views": _views, "shooting": _shooting,
 		"pistol": _pistol, "arsenal": _arsenal, "hands": _hands, "grenade": _grenade, "mission": _mission,
 		"stealth": _stealth_and_patrol, "combat": _combat_and_defeat, "kinds": _kinds, "kinds_views": _kinds_views, "voices": _voices,
@@ -93,6 +93,115 @@ func aim_at(target: Vector3) -> void:
 func freeze(on: bool) -> void:
 	for e: Enemy in main.enemies:
 		e.set_physics_process(not on)
+
+
+func _squad() -> void:
+	freeze(true)
+	var team: Squad = main.squad
+	var medic := team.members[SquadMember.Role.MEDIC]
+	var sniper := team.members[SquadMember.Role.SNIPER]
+	var demo := team.members[SquadMember.Role.DEMO]
+	check("três especialidades em formação", team.members.size() == 3 and not team.holding)
+	var keys := {"squad_follow": KEY_F1, "squad_hold": KEY_F2, "squad_attack": KEY_F4, "squad_quiet": KEY_F5}
+	for action in keys:
+		var key := InputEventKey.new()
+		key.physical_keycode = keys[action]
+		check(action, InputMap.event_is_action(key, action))
+	var clips := 0
+	for list in team.radio._clips.values():
+		for clip in list:
+			if clip and clip.get_length() > 0.4:
+				clips += 1
+	check("áudios do rádio", clips == 16, str(clips))
+	await tap("squad_hold")
+	var here := player.global_position
+	player.global_position = main.world.ground(0, 70, 0.2)
+	await wait(1.5)
+	check("F2 guarda a posição anterior", team.holding and team.anchor.distance_to(here) < 0.5
+		and medic.global_position.distance_to(here) < 5.0)
+	await tap("squad_follow")
+	await wait(2.8)
+	check("F1 reagrupa", not team.holding and medic.global_position.distance_to(player.global_position) < 5.5,
+		str(medic.global_position))
+	player.take_damage(44, here)
+	await wait(0.5)
+	check("cura antes da regeneração", player.health == 86.0, str(player.health))
+	await wait(2.6)
+	var foe: Enemy = main.enemies[2]
+	foe.global_position = main.world.ground(0, 58, 0.1)
+	team._contact_cd = 0.0
+	team._last_contact = null
+	await wait(0.4)
+	check("avisa pelo rádio sem denunciar a equipe", team.radio.caption != "" and foe.health == 100.0
+		and foe.state == Enemy.State.PATROL, team.radio.caption)
+	await tap("squad_quiet")
+	foe.health = 500.0
+	foe._enter_combat(player.global_position)
+	foe._shout_t = 0.0
+	await wait(1.0)
+	check("F5 corta voz e fogo", team.quiet and team.radio.caption == "" and not team.radio.playing
+		and foe.health == 500.0)
+	player.pitch = 1.0
+	await wait(0.2)
+	await tap("squad_attack")
+	check("mira vazia não quebra o silêncio", team.quiet and not team.target)
+	aim_at(foe.global_position + Vector3.UP * 1.1)
+	await wait(0.4)
+	await tap("squad_attack")
+	check("F4 indica o alvo e rompe o silêncio", team.target == foe and not team.quiet and team.notice == "")
+	await shot("squad_attack")
+	await wait(1.3)
+	check("atirador cobre a equipe", sniper.exposed > 0.0, str(sniper.exposed))
+	foe._look(0.12)
+	check("inimigo pode revidar contra aliado", foe._opponent != null)
+	foe._fire_bullet(foe.mouth(), foe.mouth().direction_to(medic.chest()), 12.0)
+	check("balas inimigas ferem o médico", medic.health == 88.0, str(medic.health))
+	await tap("squad_quiet")
+	sniper.take_damage(65.0)
+	await wait(9.5)
+	check("médico trata também o colega em silêncio", sniper.health == 65.0 and team.radio.caption == "", str(sniper.health))
+	await tap("squad_quiet")
+	main.mission._on_docs_taken()
+	check("rádio comemora os documentos", team.radio.caption != "" and team.radio.stream != null, team.radio.caption)
+	await shot("squad")
+	demo.take_damage(150.0)
+	check("baixa sai da ação", not demo.is_in_group("squad") and not demo.is_physics_processing())
+	medic.take_damage(150.0)
+	sniper.take_damage(150.0)
+	await tap("squad_attack")
+	check("sem sobreviventes não há nova ordem", team.wiped_out and not team.target and team.radio.caption == "")
+
+	Game.mission = 1
+	await _load_main()
+	freeze(true)
+	freeze_armor(true)
+	team = main.squad
+	await shot("squad_plains")
+	var bags: Crushable
+	for item: Crushable in get_tree().get_nodes_in_group("crushable"):
+		if item.global_position.distance_to(main.world.ground(12, 128)) < 0.2:
+			bags = item
+	aim_at(bags.global_position + Vector3.UP * 0.55)
+	await wait(0.5)
+	await tap("squad_attack")
+	check("marca sacos de areia", team.target == bags)
+	await wait(2.0)
+	check("foguete abre passagem", not bags.is_in_group("crushable") and not team.target)
+	var tank: Tank = main.mission.tanks[0]
+	tank.global_position = main.world.ground(0, 122)
+	aim_at(tank.center())
+	await wait(0.6)
+	await tap("squad_attack")
+	check("marca blindado hostil", team.target == tank)
+	await wait(6.0)
+	check("foguete danifica blindado", tank.health < tank.max_health, str(tank.health))
+	await tap("squad_follow")
+	player.enter(main.mission.player_tank)
+	await wait(0.4)
+	aim_from_hatch(tank.center())
+	await wait(0.5)
+	await tap("squad_attack")
+	check("F4 também funciona no tanque", team.target == tank)
 
 
 func _weather() -> void:
@@ -724,6 +833,8 @@ func face_enemy(e: Enemy, dist: float) -> bool:
 
 
 func _kinds() -> void:
+	# Duelo isolado para medir o laser e o dano sem cobertura nem cura.
+	main.squad.stand_down()
 	var sniper := find_kind(Enemy.Kind.SNIPER)
 	var heavy := find_kind(Enemy.Kind.HEAVY)
 	var officer := find_kind(Enemy.Kind.OFFICER)
@@ -917,6 +1028,8 @@ func said(line: Voices.Line) -> bool:
 
 
 func _voices() -> void:
+	# Só o grito inimigo deve gerar ruído neste teste.
+	main.squad.stand_down()
 	var v := Voices.root
 	var missing: Array[String] = []
 	for line: Voices.Line in Voices.LINES:

@@ -77,6 +77,7 @@ func _blow_radio() -> void:
 	_world.drop_mast()
 	Fx.root.smoke_column(_world.radio_point + Vector3(0, 0.6, -0.4), Color(0.17, 0.15, 0.14), 0.7)
 	radio_down = true
+	objective_done.emit()
 	if not has_docs:
 		_hud.banner("Antena destruída! A explosão atraiu reforços")
 	_send_wave(3)
@@ -87,6 +88,7 @@ func _on_docs_taken() -> void:
 	_docs.enabled = false
 	_world.docs.visible = false
 	has_docs = true
+	objective_done.emit()
 	Sfx.play("done", -4.0, 0.0)
 	if not radio_down:
 		_hud.banner("Documentos recuperados")
@@ -120,6 +122,7 @@ func _on_signal() -> void:
 
 func _on_landed() -> void:
 	step = Step.BOARD
+	objective_done.emit()
 	_hud.banner("Embarque no helicóptero!")
 	_board = _add(landing(1.0), 4.6, "embarcar", 0.0, _on_board)
 	_board.needs_sight = false
@@ -129,6 +132,7 @@ func _on_board() -> void:
 	_board.enabled = false
 	step = Step.LEAVING
 	_hud.banner("")
+	main.squad.stand_down()
 	_player.board(helicopter.seat)
 	_player.yaw = helicopter.rotation.y - PI / 2.0
 	_player.pitch = -0.12

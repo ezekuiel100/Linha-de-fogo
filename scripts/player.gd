@@ -281,14 +281,21 @@ func _drive() -> void:
 
 ## Ponto do cenário no centro da tela.
 func _look_point() -> Vector3:
-	var dir := -camera.global_basis.z
-	# Na câmera externa, ignora o que está entre ela e o veículo.
-	var from := camera.global_position + dir * camera.global_position.distance_to(vehicle.turret.global_position)
-	var to := from + dir * vehicle.look_range
-	var q := PhysicsRayQueryParameters3D.create(from, to,
-		Game.LAYER_SIGHT | Game.LAYER_VEHICLE | Game.LAYER_ENEMY, [vehicle.get_rid()])
+	var q := aim_ray()
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	return hit.position if hit else to
+	return hit.position if hit else q.to
+
+
+func aim_ray() -> PhysicsRayQueryParameters3D:
+	var dir := -camera.global_basis.z
+	var from := camera.global_position
+	var exclude: Array[RID] = []
+	if vehicle:
+		# Na câmera externa, ignora o que está entre ela e o veículo.
+		from += dir * from.distance_to(vehicle.turret.global_position)
+		exclude.append(vehicle.get_rid())
+	return PhysicsRayQueryParameters3D.create(from, from + dir * (vehicle.look_range if vehicle else 200.0),
+		Game.LAYER_SIGHT | Game.LAYER_VEHICLE | Game.LAYER_ENEMY, exclude)
 
 
 ## Primeira pessoa por padrão; a câmera externa recua até onde o cenário deixar.
