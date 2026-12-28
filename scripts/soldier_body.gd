@@ -15,6 +15,9 @@ var muzzle := Marker3D.new()
 
 ## Fuzil do soldado comum; os outros tipos não o guardam.
 var _rifle: Node3D
+var _launcher: Node3D
+## Submetralhadora do especialista aliado.
+var _smg: Node3D
 ## Munição que o municiador leva ao canhão.
 var _shell: Node3D
 var _pants: Color
@@ -96,9 +99,26 @@ func carry_shell(on: bool) -> void:
 
 
 func _build_launcher() -> void:
-	Kit.cylinder(arms, 0.07, 0.07, 1.25, Vector3(0.16, 0.16, -0.2), Color(0.3, 0.33, 0.22), Vector3(PI / 2.0, 0, 0), 7)
-	Kit.cylinder(arms, 0.02, 0.09, 0.34, Vector3(0.16, 0.16, -0.95), Color(0.42, 0.27, 0.15), Vector3(-PI / 2.0, 0, 0), 7)
+	_launcher = Node3D.new()
+	arms.add_child(_launcher)
+	Kit.cylinder(_launcher, 0.07, 0.07, 1.25, Vector3(0.16, 0.16, -0.2), Color(0.3, 0.33, 0.22), Vector3(PI / 2.0, 0, 0), 7)
+	Kit.cylinder(_launcher, 0.02, 0.09, 0.34, Vector3(0.16, 0.16, -0.95), Color(0.42, 0.27, 0.15), Vector3(-PI / 2.0, 0, 0), 7)
 	muzzle.position = Vector3(0.16, 0.16, -1.15)
+
+
+## Passa o lança-foguetes para as costas e empunha a submetralhadora, ou o contrário.
+func use_smg(on: bool) -> void:
+	if _smg == null:
+		_smg = Node3D.new()
+		arms.add_child(_smg)
+		Kit.box(_smg, Vector3(0.05, 0.1, 0.36), Vector3(0.1, 0.03, -0.42), GUN)
+		Kit.box(_smg, Vector3(0.028, 0.028, 0.12), Vector3(0.1, 0.045, -0.66), GUN)
+		Kit.box(_smg, Vector3(0.035, 0.24, 0.05), Vector3(0.1, -0.12, -0.46), GUN)
+	_smg.visible = on
+	_launcher.reparent(torso if on else arms, false)
+	_launcher.transform = Transform3D(Basis(Vector3.BACK, 0.4) * Basis(Vector3.RIGHT, PI / 2.0),
+		Vector3(-0.07, 0.1, 0.12)) if on else Transform3D.IDENTITY
+	muzzle.position = Vector3(0.1, 0.045, -0.74) if on else Vector3(0.16, 0.16, -1.15)
 
 
 ## Capuz, capa de camuflagem e fuzil comprido com luneta.

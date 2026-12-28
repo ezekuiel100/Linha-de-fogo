@@ -138,8 +138,8 @@ Escolha a dificuldade nas instruções da missão. A primeira vitória em cada p
 No **Deserto** e na **Planície**, de dia ou à noite, até três aliados acompanham você. O painel indica quem está a bordo do caminhão ou do blindado. No jipe e no tanque, os aliados seguem a pé e podem ficar para trás. A equipe de resgate da Selva continua com sua própria missão.
 
 - O **médico** procura quem está mais ferido por perto, inclusive você. Recupera até 30 de vida a cada 9 segundos e precisa chegar a 4,5 m, sem obstáculos no caminho.
-- O **atirador de elite** cobre a equipe a até 135 m. Ele e o médico revidam quando o inimigo dá o alarme.
-- O **especialista em explosivos** lança foguetes contra alvos marcados. Use F4 nos sacos de areia da entrada do acampamento, em paredes de alvenaria, cercas, canhões ou blindados. Mantenha a equipe a pelo menos 9 m do alvo. Para sabotar a antena, use E ou uma granada.
+- O **atirador de elite** cobre a equipe a até 135 m. Todos revidam quando o inimigo dá o alarme.
+- O **especialista em explosivos** lança foguetes contra alvos marcados. Sem ordem, defende-se com uma submetralhadora a até 40 m. Use F4 nos sacos de areia da entrada do acampamento, em paredes de alvenaria, cercas, canhões ou blindados. Mantenha a equipe a pelo menos 9 m do alvo. Para sabotar a antena, use E ou uma granada.
 
 **F1** reúne o grupo. **F2** fixa a defesa onde você está. **F4** dá prioridade ao alvo na mira por até 20 segundos. Quando ele cai, os soldados voltam à ordem anterior. F1 e F2 também cancelam o ataque.
 

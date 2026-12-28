@@ -7,6 +7,10 @@ const TITLES := ["Médico", "Atirador de elite", "Explosivos"]
 const KINDS := [Enemy.Kind.SOLDIER, Enemy.Kind.SNIPER, Enemy.Kind.ROCKET]
 const REACH := [42.0, 135.0, 115.0]
 const INTERVAL := [0.85, 3.6, 5.5]
+## Submetralhadora do especialista: defesa própria, enquanto o foguete espera o F4.
+const SMG_REACH := 40.0
+const SMG_INTERVAL := 0.45
+const SMG_DAMAGE := 10.0
 const SAFE_DISTANCE := 9.0
 const HEAL_RANGE := 4.5
 
@@ -17,6 +21,9 @@ var exposed := 0.0
 var _agent := NavigationAgent3D.new()
 var _think := 0.0
 var _heal_cd := 0.0
+## Separado de _shot_cd, que no especialista é a recarga do foguete.
+var _smg_cd := 0.0
+var _smg_out := false
 var _focus: CollisionObject3D
 var _point := Vector3.ZERO
 
@@ -63,6 +70,7 @@ func _physics_process(delta: float) -> void:
 	_think -= delta
 	_shot_cd -= delta
 	_heal_cd -= delta
+	_smg_cd -= delta
 	exposed -= delta
 	if _think <= 0.0:
 		_think = 0.2
@@ -99,6 +107,7 @@ func _decide() -> void:
 	if not squad.quiet:
 		var marked := squad.target
 		if marked and (role == Role.DEMO or marked is Enemy):
+			_draw_smg(false)
 			var point := squad.aim_point()
 			var dist := chest().distance_to(point)
 			if role == Role.DEMO and squad.player.chest().distance_to(point) < SAFE_DISTANCE:
@@ -121,7 +130,7 @@ func _decide() -> void:
 			_watch()
 	if _agent.target_position.distance_to(goal) > 0.65:
 		_agent.target_position = goal
-	if _focus and _shot_cd <= 0.0:
+	if _focus and (_smg_cd if _smg_out else _shot_cd) <= 0.0:
 		var aim := _point - chest()
 		if absf(angle_difference(rotation.y, atan2(-aim.x, -aim.z))) < 0.18:
 			_fire()
@@ -169,16 +178,27 @@ func _watch() -> void:
 		if dist > nearest or not _clear(point, enemy):
 			continue
 		squad.contact(self, enemy)
-		if role != Role.DEMO and enemy.raised_alarm():
+		if enemy.raised_alarm() and (role != Role.DEMO or dist <= SMG_REACH):
 			nearest = dist
 			_focus = enemy
 			_point = point
+	if _focus:
+		_draw_smg(true)
+
+
+## Depois do combate ele segue com a arma que já tem nas mãos.
+func _draw_smg(on: bool) -> void:
+	if role != Role.DEMO or _smg_out == on:
+		return
+	_smg_out = on
+	_body.use_smg(on)
+	_smg_cd = 0.4
 
 
 func _fire() -> void:
 	var from := chest()
 	var dir := from.direction_to(_point)
-	if role == Role.DEMO:
+	if role == Role.DEMO and not _smg_out:
 		if squad.player.chest().distance_to(_point) < SAFE_DISTANCE:
 			squad.notify_order("Fique a pelo menos 9 m do alvo")
 			return
@@ -189,16 +209,20 @@ func _fire() -> void:
 		squad.rocket_launched()
 		Shell.launch(from, dir * 85.0, 140.0, self, Shell.Kind.ROCKET).thin_trail()
 		Sfx.play_at("rocket", from, 1.0, 200.0)
+		_shot_cd = INTERVAL[role]
 	else:
 		Fx.root.soldier_casing(_body.muzzle, velocity)
 		var sniper := role == Role.SNIPER
 		var hit := randf() < (0.85 if sniper else 0.55)
 		if hit:
-			_focus.take_damage(75.0 if sniper else 18.0, from)
+			_focus.take_damage(75.0 if sniper else SMG_DAMAGE if _smg_out else 18.0, from)
 			Fx.root.impact(_point, -dir, Color(0.5, 0.08, 0.06))
 		Fx.root.tracer(_body.muzzle.global_position, _point if hit else _point + Vector3.RIGHT, Color("8ddeff"))
 		Sfx.play_at("sniper_shot" if sniper else "enemy_shot", from, -4.0)
-	_shot_cd = INTERVAL[role]
+		if _smg_out:
+			_smg_cd = SMG_INTERVAL
+		else:
+			_shot_cd = INTERVAL[role]
 	exposed = 5.0
 	Fx.root.flash(_body.muzzle.global_position)
 	get_tree().call_group("enemies", "hear", from, 65.0)

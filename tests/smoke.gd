@@ -221,6 +221,14 @@ func _squad() -> void:
 	await wait(1.0)
 	check("F5 corta voz e fogo", team.quiet and team.radio.caption == "" and not team.radio.playing
 		and foe.health == 500.0)
+	check("especialista não atira antes do alarme nem em silêncio", demo.exposed <= 0.0 and not demo._smg_out)
+	await tap("squad_quiet")
+	await wait(1.5)
+	check("especialista revida sem ordem com a submetralhadora", demo._smg_out and demo.exposed > 0.0
+		and demo._shot_cd <= 0.0 and foe.health < 500.0, str(foe.health))
+	await shot("squad_smg")
+	await tap("squad_quiet")
+	foe.health = 500.0
 	player.pitch = 1.0
 	await wait(0.2)
 	await _press_key(KEY_T)
@@ -231,6 +239,7 @@ func _squad() -> void:
 	check("F4 indica o alvo e rompe o silêncio", team.target == foe and not team.quiet and team.notice != "")
 	await shot("squad_attack")
 	await wait(1.3)
+	check("F4 devolve o lança-foguetes às mãos", not demo._smg_out)
 	check("atirador cobre a equipe", sniper.exposed > 0.0, str(sniper.exposed))
 	foe._look(0.12)
 	check("inimigo pode revidar contra aliado", foe._opponent != null)
