@@ -88,6 +88,12 @@ func sling(on: bool) -> void:
 		Vector3(0.13, -0.11, 0.25)) if on else Transform3D.IDENTITY
 
 
+## Joelhos para a frente, no assento do canhão. Chamar depois de animate(), que o desfaz.
+func ride_seat() -> void:
+	for leg in legs:
+		leg.rotation.x = 1.2
+
+
 func carry_shell(on: bool) -> void:
 	if on and _shell == null:
 		_shell = Node3D.new()

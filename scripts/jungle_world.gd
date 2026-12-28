@@ -163,7 +163,12 @@ func _build_site(site: Dictionary) -> void:
 	for o: Vector2 in site.flaks:
 		for i in 5:
 			var a := i * TAU / 5.0 + 0.3
-			_sandbags(at.call(o + Vector2(sin(a), cos(a)) * 4.0), a, 3.0)
+			var reach := 4.0
+			if i == 2:
+				# A de trás reforça a frente e deixa a passagem da guarnição.
+				a = -0.33
+				reach = 4.7
+			_sandbags(at.call(o + Vector2(sin(a), cos(a)) * reach), a, 3.0)
 	_tent(at.call(Vector2(-15, -9)), 0.5)
 	_container(at.call(Vector2(14, -14)), -0.5, Color(0.45, 0.42, 0.28))
 	_crates(at.call(Vector2(-4, 4)), 4)

@@ -79,6 +79,7 @@ func _build_defences(i: int) -> void:
 		gunner.error_rate = 0.04
 		_count_threat(f)
 		main.add_armor(f, gunner)
+		_man(f)
 	for o: Vector2 in site.sams:
 		var s := Sam.new()
 		s.position = _world.ground(site.center.x + o.x, site.center.y + o.y)

@@ -74,7 +74,6 @@ const LOUD := 50.0
 const POST_FEAR := 14.0
 ## Distância em que o soldado que volta assume o lugar dele no canhão.
 const POST_REACH := 1.6
-const POST_SPEED := 2.2
 
 var player: Player
 var health := 100.0
@@ -95,7 +94,7 @@ var call := 0.0
 ## Tom da voz: cada soldado tem o seu.
 var voice := randf_range(0.9, 1.06)
 ## Canhão de cuja guarnição ele faz parte, e se está agora operando-o.
-var post: AtGun
+var post: CrewedGun
 var manning := false
 
 var _agent: NavigationAgent3D
@@ -365,10 +364,10 @@ func _leave_post() -> void:
 func _serve(delta: float) -> void:
 	_calm_down(delta)
 	var before := global_position
-	global_position = global_position.move_toward(post.seat(self), POST_SPEED * delta)
+	global_position = global_position.move_toward(post.seat(self), post.seat_speed * delta)
 	velocity = (global_position - before) / delta
 	_face = post.turret.global_rotation.y
-	var arms := -0.12
+	var arms := -0.12 + post.gun.rotation.x * 0.35
 	var left := post.reload_left / post.reload_time
 	if post.is_gunner(self):
 		if not post.on_target():
@@ -379,7 +378,9 @@ func _serve(delta: float) -> void:
 		arms = -0.35 if left > 0.25 or left <= 0.0 else 0.0
 	_model.carry_shell(not post.is_gunner(self) and left > 0.12 and left < 0.8)
 	rotation.y = lerp_angle(rotation.y, _face, 1.0 - exp(-7.0 * delta))
-	_model.animate(Vector2(velocity.x, velocity.z).length(), arms, delta)
+	_model.animate(0.0 if post.carries else Vector2(velocity.x, velocity.z).length(), arms, delta)
+	if post.carries and post.is_gunner(self):
+		_model.ride_seat()
 
 
 func _return_to_post(delta: float) -> Vector3:
@@ -792,6 +793,7 @@ func _launch_rocket() -> void:
 
 func _die() -> void:
 	state = State.DEAD
+	var fallen := post.fall_spot(self) if manning else global_position
 	manning = false
 	_model.carry_shell(false)
 	_firing = false
@@ -809,6 +811,8 @@ func _die() -> void:
 	tw.tween_property(_model, "rotation", Vector3(side * PI / 2.0, 0, randf_range(-0.3, 0.3)), 0.5) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_property(_model, "position:y", 0.16, 0.5)
+	if fallen != global_position:
+		tw.tween_property(self, "global_position", fallen, 0.45)
 	tw.tween_property(_arms, "rotation:x", -1.1, 0.4)
 	# O corpo caindo chama a atenção só de quem está bem perto.
 	get_tree().call_group("enemies", "hear", global_position, 8.0)

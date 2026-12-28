@@ -99,6 +99,15 @@ func _spawn_hunter(near: Vector3, kind := Enemy.Kind.SOLDIER) -> void:
 	main.add_enemy(e)
 
 
+## Dois soldados para operar o canhão, que já precisa estar em cena.
+func _man(gun: CrewedGun, stationary := false) -> void:
+	for i in gun.seats.size():
+		var e := Enemy.new()
+		e.stationary = stationary
+		gun.enlist(e)
+		main.add_enemy(e)
+
+
 func _add(pos: Vector3, radius: float, action: String, hold: float, done: Callable) -> Interactable:
 	var it := Interactable.new(pos, radius, action, hold)
 	if done.is_valid():

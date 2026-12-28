@@ -307,6 +307,8 @@ Cada canhão antitanque é operado por dois soldados: o artilheiro mira e o muni
 
 Solto, o helicóptero para no ar e mantém a altura, e sobe sozinho diante de morros, mas não desvia de árvores. Os radares guiam os mísseis do local: sem radar, os lançadores ficam cegos. Contra um míssil, solte iscas ou desça para trás das árvores. A fuselagem se repara depois de 6 s sem levar dano.
 
+Os canhões antiaéreos também têm dois soldados: um sentado, que mira, e outro na plataforma, que recarrega. Quem os abate cala o canhão sem precisar destruí-lo, mas o objetivo secreto das defesas ainda pede a destruição.
+
 ### Missão 4: mar (primeira versão)
 
 1. Entre no caça e decole do porta-aviões.
@@ -314,7 +316,7 @@ Solto, o helicóptero para no ar e mantém a altura, e sobe sozinho diante de mo
 3. Afunde o navio inimigo, ao norte.
 4. Volte pelo marcador de aproximação, atrás do porta-aviões, e segure S: o pouso é automático.
 
-Perder o porta-aviões é derrota. O caça não deixa bater no mar nem nos morros e volta sozinho se sair da área. Para travar um míssil, mantenha o alvo perto da mira por cerca de 1 s. Contra um míssil, solte iscas ou faça uma curva fechada e contínua quando ele chegar perto; frear só ajuda o míssil. O navio perde os mísseis se o radar dele cair.
+Perder o porta-aviões é derrota. O caça não deixa bater no mar nem nos morros e volta sozinho se sair da área. Para travar um míssil, mantenha o alvo perto da mira por cerca de 1 s. Contra um míssil, solte iscas ou faça uma curva fechada e contínua quando ele chegar perto; frear só ajuda o míssil. O navio perde os mísseis se o radar dele cair, e os canhões antiaéreos dele param sem os dois soldados que os operam.
 
 ### Operação Sombra
 
@@ -452,6 +454,7 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/helicopter.gd` | Helicóptero de resgate do deserto |
 | `scripts/armor.gd` | Base de veículos, canhões e construções: torre, tiro e dano |
 | `scripts/vehicle.gd` | Base do que se dirige: entrada, metralhadora, reparo e visão |
+| `scripts/crewed_gun.gd` | Guarnição de dois soldados dos canhões antitanque e antiaéreos |
 | `scripts/tank.gd`, `at_gun.gd` e `bunker.gd` | Tanque, canhão antitanque e posto de comando |
 | `scripts/aircraft.gd` | Base do que voa: aviso de mísseis, iscas e queda |
 | `scripts/chopper.gd` | Helicóptero de combate: voo e foguetes |

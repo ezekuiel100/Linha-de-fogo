@@ -67,6 +67,8 @@ func _build_ship() -> void:
 		_mount(f, at, gunner)
 		f.shell_speed = 330.0
 		f.shell_damage = 20.0
+		# No convés não há para onde correr.
+		_man(f, true)
 	var sam := Sam.new()
 	var operator := SamAI.new()
 	operator.radar = radar
@@ -181,6 +183,10 @@ func last_secrets() -> void:
 
 
 func _on_ship_destroyed(_a: Armor) -> void:
+	# A guarnição dos canhões afunda com o navio.
+	for e: Enemy in main.enemies.duplicate():
+		e.take_damage(99999.0, ship.global_position)
+		e.reparent(ship)
 	if step < Step.SHIP:
 		reveal(0)
 	if step == Step.SHIP:

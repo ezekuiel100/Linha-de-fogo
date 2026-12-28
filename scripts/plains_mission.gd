@@ -25,10 +25,7 @@ func _begin() -> void:
 		g.destroyed.connect(_on_gun_destroyed)
 		guns.append(g)
 		main.add_armor(g, ArmorAI.new())
-		for i in AtGun.SEATS.size():
-			var e := Enemy.new()
-			g.enlist(e)
-			main.add_enemy(e)
+		_man(g)
 	for p in PlainsWorld.GUARD_TANKS:
 		_spawn_enemy_tank(p, false)
 	bunker = Bunker.new()

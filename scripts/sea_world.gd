@@ -295,7 +295,7 @@ func _build_limits() -> void:
 		Kit.collider(b, s, Vector3.ZERO)
 
 
-## Só o convés: não há infantaria nesta missão.
+## Só o convés: a guarnição do navio inimigo não sai do lugar.
 func _bake() -> void:
 	var deck := Carrier.PLATES[0].grow(-1.0)
 	var nm := NavigationMesh.new()

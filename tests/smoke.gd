@@ -27,11 +27,11 @@ func _ready() -> void:
 		"effects": _effects, "movement": _movement, "views": _views, "shooting": _shooting,
 		"pistol": _pistol, "arsenal": _arsenal, "hands": _hands, "grenade": _grenade, "mission": _mission, "antenna": _antenna,
 		"stealth": _stealth_and_patrol, "combat": _combat_and_defeat, "kinds": _kinds, "kinds_views": _kinds_views, "voices": _voices,
-		"patrol": _patrol, "boat": _patrol, "tank": _tank, "crew": _gun_crew, "plains": _plains, "chopper": _chopper, "missile": _missile,
+		"patrol": _patrol, "boat": _patrol, "tank": _tank, "crew": _gun_crew, "flak": _flak_crew, "plains": _plains, "chopper": _chopper, "missile": _missile,
 		"jungle": _jungle, "jungle_views": _jungle_views,
 		"jet": _jet, "jet_safety": _jet_safety, "dogfight": _dogfight, "sea": _sea, "sea_views": _sea_views, "fps": _fps, "options": _options, "options_views": _options_views, "restart": _restart,
 		"base": _base, "base_views": _base_views}
-	var missions := {"patrol": 1, "boat": 2, "tank": 1, "crew": 1, "plains": 1, "chopper": 2, "missile": 2, "jungle": 2, "jungle_views": 2,
+	var missions := {"patrol": 1, "boat": 2, "tank": 1, "crew": 1, "flak": 2, "plains": 1, "chopper": 2, "missile": 2, "jungle": 2, "jungle_views": 2,
 		"jet": 3, "jet_safety": 3, "dogfight": 3, "sea": 3, "sea_views": 3, "shadow": 4,
 		"base": Game.BASE, "base_views": Game.BASE, "career_views": Game.BASE, "title_views": Game.BASE}
 	check("parte existe", part == "" or parts.has(part), part)
@@ -1786,6 +1786,101 @@ func _gun_crew() -> void:
 	cam.queue_free()
 
 
+## Guarnição dos antiaéreos: na selva, em terra; no mar, no convés do navio.
+func _flak_crew() -> void:
+	freeze(true)
+	freeze_armor(true)
+	player.safe = true
+	var flaks := get_tree().get_nodes_in_group("armor").filter(func(a: Armor) -> bool: return a is Flak)
+	check("dois soldados em cada antiaéreo", flaks.size() == 4 and flaks.all(func(f: Flak) -> bool: return f.hands() == 2))
+	var cam := Camera3D.new()
+	main.add_child(cam)
+	cam.fov = 50
+	cam.make_current()
+	for f: Flak in flaks:
+		# Foge e volta: a barreira de sacos precisa ter passagem.
+		var c := f.global_position
+		for e in main.enemies.duplicate():
+			if e.post == f:
+				e.set_physics_process(true)
+				e._flee(c + Vector3(0, 0, 3))
+		await wait(1.2)
+		var away := f.hands() == 0
+		var t := 0.0
+		while f.hands() < 2 and t < 12.0:
+			await wait(0.2)
+			t += 0.2
+		check("foge e volta ao antiaéreo", away and f.hands() == 2, "em %.1f s" % t)
+	var g: Flak = flaks[0]
+	var at := g.global_position
+	var gunner := g.crew[0]
+	var loader := g.crew[1]
+	await wait(1.0)
+	cam.look_at_from_position(at + Vector3(-3.6, 2.8, -4.6), at + Vector3(0, 1.1, 0))
+	await shot("flak_costas")
+	cam.look_at_from_position(at + Vector3(4.6, 2.4, 4.4), at + Vector3(0, 1.1, 0))
+	await wait(0.1)
+	await shot("flak_frente")
+	g.aim_point = at + Vector3(60, 45, 10)
+	await wait(2.5)
+	check("guarnição gira com a torre", g.on_target(0.1) and gunner.global_position.distance_to(g.seat(gunner)) < 0.15
+		and loader.global_position.distance_to(g.seat(loader)) < 0.15)
+	check("dispara com a guarnição", g.fire())
+	await wait(0.3)
+	cam.look_at_from_position(at + Vector3(-5.2, 2.6, -3.0), at + Vector3(0, 1.2, 0))
+	await shot("flak_atirando")
+	await wait(3.3)
+	check("recarrega no ritmo normal", g.reload_left == 0.0)
+	var space := player.get_world_3d().direct_space_state
+	for e: Enemy in [gunner, loader]:
+		var chest := e.global_position + Vector3.UP * 1.2
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(chest + g.turret.global_basis.z * 5.0 + Vector3.UP * 3.0, chest,
+			Game.LAYER_ENEMY | Game.LAYER_VEHICLE))
+		check("exposto por trás e pelo alto", hit and hit.collider == e)
+	gunner.take_damage(500.0, player.global_position)
+	await wait(1.0)
+	check("municiador assume o assento", g.manned() and loader.global_position.distance_to(g.seat(loader)) < 0.15
+		and g.seat(loader).y < at.y + 0.2)
+	check("corpo cai fora da plataforma", gunner.global_position.y < at.y + 0.1 and Vector2(gunner.global_position.x - at.x,
+		gunner.global_position.z - at.z).length() > 1.8)
+	g.fire()
+	await wait(0.25)
+	loader.take_damage(500.0, player.global_position)
+	var left := g._burst
+	await wait(1.5)
+	check("sem guarnição, a rajada para", left > 0 and g._burst == 0 and not g.fire() and g.alive)
+	cam.look_at_from_position(at + Vector3(-4.6, 3.2, -4.6), at + Vector3(0, 0.8, 0))
+	await wait(0.1)
+	await shot("flak_abandonado")
+
+	Game.mission = 3
+	await _load_main()
+	freeze_armor(true)
+	var m: SeaMission = main.mission
+	var deck := m.ship.parts.filter(func(a: Armor) -> bool: return a is Flak)
+	check("navio com guarnição", main.enemies.size() == 4 and deck.all(func(f: Flak) -> bool: return f.hands() == 2))
+	cam = Camera3D.new()
+	main.add_child(cam)
+	cam.far = 3000.0
+	cam.fov = 50
+	cam.make_current()
+	var aft: Flak = deck[1]
+	aft.aim_point = m.ship.to_global(Vector3(200, 90, 60))
+	await wait(2.0)
+	check("guarnição no convés", aft.crew.all(func(e: Enemy) -> bool: return e.global_position.distance_to(aft.seat(e)) < 0.15))
+	cam.look_at_from_position(m.ship.to_global(Vector3(-6, 10, 45)), aft.global_position + Vector3.UP)
+	await wait(0.1)
+	await shot("flak_navio")
+	var men: Array = main.enemies.duplicate()
+	m.ship.take_damage(99999.0, player.global_position)
+	await wait(1.0)
+	var height: float = men[0].global_position.y
+	await wait(5.0)
+	check("guarnição afunda com o navio", main.enemies.is_empty() and men.all(func(e: Enemy) -> bool: return not e.is_alive())
+		and men[0].global_position.y < height - 0.5)
+	cam.queue_free()
+
+
 func sees(from: Vector3, to: Vector3) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(from, to, Game.LAYER_WORLD)
 	return player.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
@@ -2161,7 +2256,7 @@ func _jungle() -> void:
 	var m: JungleMission = main.mission
 	var w: JungleWorld = main.world
 	var c := m.chopper
-	check("três radares e a equipe", m.radars.size() == 3 and m.team.size() == 4 and main.enemies.size() == 12)
+	check("três radares e a equipe", m.radars.size() == 3 and m.team.size() == 4 and main.enemies.size() == 20)
 	var clear := INF
 	for s in JungleWorld.SITES:
 		clear = minf(clear, absf(s.center.x - w.river_x(s.center.y)))
@@ -2174,7 +2269,7 @@ func _jungle() -> void:
 	fly_at(c, m.pickup(22), m.pickup(22) + Vector3(0, -4, -20))
 	await calm_wait(0.5)
 	# A equipe cercada revida na hora e pode já ter abatido alguém: conte também os mortos.
-	check("emboscada começa", main.enemies.size() + main._kills == 16, "%d vivos e %d abatidos" % [main.enemies.size(), main._kills])
+	check("emboscada começa", main.enemies.size() + main._kills == 24, "%d vivos e %d abatidos" % [main.enemies.size(), main._kills])
 	await shot("68_resgate_do_alto")
 	press("crouch")
 	await calm_wait(4.0)
