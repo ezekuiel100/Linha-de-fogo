@@ -72,6 +72,12 @@ func _move(dir: Vector3, speed: float, delta: float) -> void:
 	_body.animate(Vector2(velocity.x, velocity.z).length(), _aim, delta)
 
 
+## Entrega o modelo do soldado, com o equipamento, a quem o leva a bordo.
+func give_body() -> SoldierBody:
+	remove_child(_body)
+	return _body
+
+
 ## Atira no inimigo mais próximo que estiver à vista.
 func _cover(delta: float) -> void:
 	_shot_cd -= delta

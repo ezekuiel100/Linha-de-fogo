@@ -134,6 +134,7 @@ func _on_board() -> void:
 	_board.enabled = false
 	step = Step.LEAVING
 	_hud.banner("")
+	helicopter.take_aboard(main.squad)
 	main.squad.stand_down()
 	_player.board(helicopter.seat)
 	_player.yaw = helicopter.rotation.y - PI / 2.0
