@@ -1,7 +1,7 @@
 class_name Mission
 extends Node
 ## Base das missões: acesso à partida e ferramentas comuns.
-## Os objetivos de cada uma ficam em desert_mission.gd, plains_mission.gd, jungle_mission.gd e sea_mission.gd.
+## Cada roteiro fica no arquivo *_mission.gd correspondente.
 
 ## A que distância do oficial surgem os reforços que ele pede.
 const BACKUP_DIST := 45.0
@@ -29,6 +29,10 @@ func _ready() -> void:
 ## Prepara os objetivos; o mapa e os personagens já existem.
 func _begin() -> void:
 	pass
+
+
+func victory_text() -> String:
+	return MissionList.ALL[Game.mission].won
 
 
 ## Reforços pedidos por um oficial: surgem em volta dele, longe e fora da vista do jogador.

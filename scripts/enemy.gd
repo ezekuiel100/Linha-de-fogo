@@ -4,6 +4,7 @@ extends CharacterBody3D
 ## `kind` diz qual tipo de soldado é; cada um muda a vida, o ritmo e o jeito de atacar.
 
 signal died(enemy: Enemy)
+signal alarm_raised(enemy: Enemy)
 ## O oficial começou a transmitir e, se ninguém impedir, termina o pedido.
 signal call_started(enemy: Enemy)
 signal call_finished(enemy: Enemy)
@@ -353,6 +354,7 @@ func _enter_combat(pos: Vector3) -> void:
 
 ## O alarme corre pela voz: mesmo que a frase não saia, os companheiros por perto ficam sabendo.
 func _shout() -> void:
+	alarm_raised.emit(self)
 	var line := Voices.Line.CONTACT
 	if player.vehicle is Tank:
 		line = Voices.Line.TANK

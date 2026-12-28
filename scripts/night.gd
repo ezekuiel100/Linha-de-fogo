@@ -3,6 +3,7 @@ extends RefCounted
 const SAND := {"title": "Vento de areia", "fog": Color("8d7464"), "density": 0.012, "sight": 0.65, "dust": true}
 const FOG := {"title": "Neblina", "fog": Color("708295"), "density": 0.006, "sight": 0.7}
 const RAIN := {"title": "Chuva", "fog": Color("526e7e"), "density": 0.004, "sight": 0.72, "rain": true}
+const STORM := {"title": "Chuva e neblina", "fog": Color("495e72"), "density": 0.013, "sight": 0.43, "rain": true}
 const SEA := {"title": "Névoa marítima", "fog": Color("637ea3"), "density": 0.00058, "sight": 0.8}
 
 

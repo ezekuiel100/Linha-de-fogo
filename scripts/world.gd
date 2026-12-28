@@ -1,7 +1,7 @@
 class_name World
 extends NavigationRegion3D
 ## Base dos mapas: céu, terreno, limites, navegação e construções reaproveitáveis.
-## Cada missão tem o seu, em desert_world.gd, plains_world.gd, jungle_world.gd e sea_world.gd.
+## Cada missão tem seu mapa no arquivo *_world.gd correspondente.
 
 const Night := preload("res://scripts/night.gd")
 

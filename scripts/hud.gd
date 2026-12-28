@@ -7,6 +7,7 @@ signal resume_pressed
 signal restart_pressed
 signal title_pressed
 signal mission_chosen(index: int, night: bool)
+signal night_vision_changed(on: bool)
 signal primary_chosen(index: int)
 signal loadout_pressed
 
@@ -122,6 +123,11 @@ func hide_menu() -> void:
 func toggle_night_vision() -> void:
 	if _visor:
 		_visor.visible = not _visor.visible
+		night_vision_changed.emit(_visor.visible)
+
+
+func night_vision_on() -> bool:
+	return _visor != null and _visor.visible
 
 
 func show_title() -> void:
@@ -138,9 +144,14 @@ func show_title() -> void:
 		label.add_theme_color_override("font_color", INK)
 		row.add_child(label)
 		for night: bool in [false, true]:
+			if not night and m.get("night_only", false):
+				continue
 			var b := Button.new()
 			b.text = "Noite  ·  " + m.weather.title if night else "Dia"
 			b.custom_minimum_size = Vector2(270 if night else 100, 52)
+			if m.get("night_only", false):
+				b.text = "Somente à noite  ·  " + m.weather.title
+				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.add_theme_font_size_override("font_size", 20)
 			b.add_theme_color_override("font_color", Color("bde1ff") if night else ACCENT)
 			b.pressed.connect(mission_chosen.emit.bind(i, night))

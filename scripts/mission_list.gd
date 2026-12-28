@@ -53,6 +53,15 @@ const ALL: Array[Dictionary] = [
 		"lost": "O ataque ao porta-aviões continua.",
 		"wrecks": "Aeronaves e navios",
 	},
+	{
+		"title": "Operação Sombra", "feature": "Infiltração", "loadout": true,
+		"night_only": true, "weather": Night.STORM, "controls": ON_FOOT,
+		"text": "Entre sozinho no depósito de comunicações. Use o visor para localizar os dois terminais infravermelhos. Copie os dados na ordem que preferir e volte ao caminhão de extração.",
+		"night_hint": "Mantenha o visor ligado durante a cópia. Agache-se e use a pistola silenciada. Se um guarda der o alarme, virão reforços.",
+		"order": "Pressione N para localizar os terminais",
+		"won": "Dados recuperados. Extração concluída.",
+		"lost": "Os dados não chegaram à equipe de extração.",
+	},
 ]
 
 
@@ -61,7 +70,8 @@ static func make_world(index: int) -> World:
 		0: return DesertWorld.new()
 		1: return PlainsWorld.new()
 		2: return JungleWorld.new()
-	return SeaWorld.new()
+		3: return SeaWorld.new()
+	return ShadowWorld.new()
 
 
 static func make_mission(index: int) -> Mission:
@@ -69,4 +79,5 @@ static func make_mission(index: int) -> Mission:
 		0: return DesertMission.new()
 		1: return PlainsMission.new()
 		2: return JungleMission.new()
-	return SeaMission.new()
+		3: return SeaMission.new()
+	return ShadowMission.new()

@@ -2,7 +2,7 @@
 
 Jogo de guerra em primeira pessoa para PC, com visual low poly e missões curtas em cenários diferentes. O nome é provisório.
 
-**Situação atual** — As quatro missões jogáveis têm versões diurnas e noturnas. As etapas 1, 2 e 3 ainda aguardam a avaliação de quem joga.
+**Situação atual** — Há cinco missões jogáveis. Deserto, Planície, Selva e Mar têm versões diurnas e noturnas. Operação Sombra acontece apenas à noite. As etapas 1, 2 e 3 ainda aguardam a avaliação de quem joga.
 
 ## Como jogar
 
@@ -61,6 +61,7 @@ O visor começa desligado. Pressione **N** para clarear as sombras e novamente p
 | 3 · Planície | Neblina | Luzes na base e marcadores com a distância até cada canhão |
 | 4 · Selva | Chuva | Luzes verdes na área de resgate e âmbar no heliponto da base |
 | 5 · Mar | Névoa marítima | Catapulta com luzes âmbar e pista de pouso com luzes azuis e verdes |
+| Operação Sombra | Chuva e neblina | Parabólicas sobre os terminais e luzes verdes no caminhão de extração |
 
 À noite, os guardas enxergam você a pé a distâncias menores. No deserto, por exemplo, o alcance de uma patrulha cai de 58 m para cerca de 38 m. Agachar ainda atrasa a identificação. O visor é passivo e não denuncia sua posição. Tiros, explosões e gritos continuam audíveis. Veículos continuam fáceis de detectar e a chuva não afeta radares ou mísseis.
 
@@ -134,7 +135,7 @@ Você é membro de uma força especial que combate uma organização terrorista 
 
 ### Armas
 
-Nas instruções das missões 1, 3 e 4, você escolhe a arma principal. A pistola silenciada e três granadas vão sempre junto. A escolha fica gravada, e a tela de resultado tem o botão "Trocar de arma".
+Nas instruções das missões 1, 3 e 4 e da Operação Sombra, você escolhe a arma principal. A pistola silenciada e três granadas vão sempre junto. A escolha fica gravada, e a tela de resultado tem o botão "Trocar de arma".
 
 As mãos acompanham o recuo, a troca de arma e a recarga. A barra junto à munição indica quando a recarga termina. Na escopeta, a barra vale para um cartucho. Se já houver munição, clique para interromper e atirar. Se apertar R enquanto a telha ou o ferrolho ainda estiver em movimento, o jogador termina o gesto e começa a recarga.
 
@@ -199,6 +200,15 @@ Solto, o helicóptero para no ar e mantém a altura, e sobe sozinho diante de mo
 
 Perder o porta-aviões é derrota. O caça não deixa bater no mar nem nos morros e volta sozinho se sair da área. Para travar um míssil, mantenha o alvo perto da mira por cerca de 1 s. Contra um míssil, solte iscas ou faça uma curva fechada e contínua quando ele chegar perto; frear só ajuda o míssil. O navio perde os mísseis se o radar dele cair.
 
+### Operação Sombra
+
+1. Escolha **Operação Sombra → Somente à noite**. Você entra sozinho no depósito. Pressione **N** para revelar os sinais dos terminais Oeste e Leste.
+2. Escolha por onde entrar. A torre vigia o portão, mas há brechas nos muros laterais. Use os contêineres para se esconder das patrulhas.
+3. Com o visor ligado, segure **E** por dois segundos perto de cada painel, em qualquer ordem. Desligar o visor ou se afastar interrompe a cópia em andamento.
+4. Volte às luzes verdes e segure **E** para embarcar no caminhão. O marcador de extração funciona mesmo com o visor desligado.
+
+O primeiro guarda que gritar por ajuda chama dois reforços. Ainda dá para escapar com os dados. Se ninguém der o alarme, a tela de vitória registra a infiltração silenciosa.
+
 ## Missões da versão 1.0
 
 | # | Local | Missão | Destaque |
@@ -210,6 +220,21 @@ Perder o porta-aviões é derrota. O caça não deixa bater no mar nem nos morro
 | 4 | Selva | Destruir radares e extrair a equipe | Helicóptero |
 | 5 | Mar | Defender o porta-aviões | Caça |
 | 6 | Montanha | Atacar o quartel-general | Tudo combinado |
+
+### Novas operações
+
+Operação Sombra já está no menu. As outras propostas ainda estão no planejamento, sem alterar a numeração da campanha.
+
+| Operação | Objetivo |
+|---|---|
+| Operação Sombra | Infiltrar-se à noite com o visor e recuperar dados de dois terminais |
+| Cidade Sitiada | Resgatar reféns em prédios, ruas e vielas |
+| Carga Mortal | Interceptar um trem militar em movimento |
+| Tempestade Branca | Invadir uma base nas montanhas durante uma nevasca |
+| Águas Hostis | Usar uma lancha para abordar um navio inimigo |
+| Queda Livre | Saltar de paraquedas e escolher onde pousar |
+| Última Resistência | Defender uma base contra ondas de inimigos |
+| Linha de Fogo | Combinar infantaria, tanque e apoio aéreo na missão final |
 
 ## Etapas
 
@@ -255,6 +280,8 @@ Regra: só avançamos quando a etapa atual estiver divertida.
 - [ ] Selva (primeira versão feita junto com o helicóptero)
 - [ ] Mar (primeira versão feita junto com o caça)
 - [ ] Cidade e montanha
+- [x] Operação Sombra, primeira versão
+- [ ] Avaliar as rotas de infiltração e a dificuldade após o alarme
 - [ ] História e progressão
 
 ### 6. Finalização
@@ -273,11 +300,11 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/main.gd` | Monta a partida, cuida dos menus e do resultado |
 | `scripts/mission_list.gd` | Lista de missões e textos dos menus |
 | `scripts/mission.gd` | Base das missões |
-| `scripts/desert_mission.gd`, `plains_mission.gd`, `jungle_mission.gd` e `sea_mission.gd` | Objetivos de cada missão |
+| `scripts/desert_mission.gd`, `plains_mission.gd`, `jungle_mission.gd`, `sea_mission.gd` e `shadow_mission.gd` | Objetivos de cada missão |
 | `scripts/night.gd` | Perfis noturnos, luzes locais, balizas e partículas |
 | `scripts/night_sky.gdshader`, `weather.gdshader` e `night_vision.gdshader` | Céu, chuva e areia, e filtro de visão noturna |
 | `scripts/world.gd` | Base dos mapas: céu, terreno, navegação e construções |
-| `scripts/desert_world.gd`, `plains_world.gd`, `jungle_world.gd` e `sea_world.gd` | Cada mapa e a posição dos inimigos |
+| `scripts/desert_world.gd`, `plains_world.gd`, `jungle_world.gd`, `sea_world.gd` e `shadow_world.gd` | Cada mapa e a posição dos inimigos |
 | `scripts/player.gd` | Movimento, câmera, vida e uso dos veículos |
 | `scripts/weapon.gd` | Tiro, recarga, troca de arma e arremesso de granada |
 | `scripts/gun.gd` | Lista, características e modelo de cada arma |
@@ -343,7 +370,9 @@ Os testes rodam sem abrir janela e gravam os registros em `tests/out`.
 
 A suíte inclui as missões, o esquadrão e os veículos nos dois períodos. Use `--part=squad` para testar as ordens, os áudios, a cura e o combate no Deserto e na Planície. Para repetir só a missão da selva à noite, use `godot --headless --fixed-fps 60 --path . res://tests/smoke.tscn -- --test --part=jungle --night`.
 
-Para conferir no Godot os oito ambientes, o visor e as câmeras dos veículos, rode o teste abaixo com vídeo. A opção `--profile-weather` também registra a mediana do tempo de 60 quadros por condição na posição de teste. É uma amostra local, sem combate.
+Use `--part=shadow` para conferir o visor, a cópia dos dados e a extração com e sem alarme. O campo `night_only` em `MissionList.ALL` ativa a noite mesmo sem a opção `--night`.
+
+Para conferir no Godot os nove ambientes, o visor e as câmeras dos veículos, rode o teste abaixo com vídeo. A opção `--profile-weather` também registra a mediana do tempo de 60 quadros por condição na posição de teste. É uma amostra local, sem combate.
 
 ```
 godot --disable-vsync --fixed-fps 60 --path . res://tests/smoke.tscn -- --test --part=weather --profile-weather

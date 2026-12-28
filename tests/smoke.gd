@@ -16,7 +16,7 @@ func _ready() -> void:
 			part = arg.trim_prefix("--part=")
 	Game.night = "--night" in OS.get_cmdline_user_args()
 	var parts := {
-		"weather": _weather, "squad": _squad,
+		"weather": _weather, "shadow": _shadow, "squad": _squad,
 		"movement": _movement, "views": _views, "shooting": _shooting,
 		"pistol": _pistol, "arsenal": _arsenal, "hands": _hands, "grenade": _grenade, "mission": _mission,
 		"stealth": _stealth_and_patrol, "combat": _combat_and_defeat, "kinds": _kinds, "kinds_views": _kinds_views, "voices": _voices,
@@ -24,13 +24,23 @@ func _ready() -> void:
 		"jungle": _jungle, "jungle_views": _jungle_views,
 		"jet": _jet, "jet_safety": _jet_safety, "dogfight": _dogfight, "sea": _sea, "sea_views": _sea_views, "fps": _fps, "restart": _restart}
 	var missions := {"patrol": 1, "boat": 2, "tank": 1, "plains": 1, "chopper": 2, "missile": 2, "jungle": 2, "jungle_views": 2,
-		"jet": 3, "jet_safety": 3, "dogfight": 3, "sea": 3, "sea_views": 3}
+		"jet": 3, "jet_safety": 3, "dogfight": 3, "sea": 3, "sea_views": 3, "shadow": 4}
 	check("parte existe", part == "" or parts.has(part), part)
 	for key: String in parts:
 		if part == "" or part == key:
 			Game.mission = missions.get(key, 0)
 			await _load_main()
 			await parts[key].call()
+	# Em tempo acelerado, o áudio ainda pode estar tocando ao terminar a cena.
+	# Dê tempo ao mixer para liberar as vozes antes de encerrar o Godot.
+	if DisplayServer.get_name() == "headless":
+		for kind in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
+			for sound in get_tree().root.find_children("*", kind, true, false):
+				sound.stop()
+		get_tree().paused = true
+		for i in 6:
+			OS.delay_msec(20)
+			await get_tree().process_frame
 	print("RESULTADO: ", "OK" if failures == 0 else "%d FALHA(S)" % failures)
 	get_tree().quit(failures)
 
@@ -181,8 +191,10 @@ func _squad() -> void:
 	for item: Crushable in get_tree().get_nodes_in_group("crushable"):
 		if item.global_position.distance_to(main.world.ground(12, 128)) < 0.2:
 			bags = item
-	aim_at(bags.global_position + Vector3.UP * 0.55)
-	await wait(0.5)
+	# Do ponto de partida, os veículos estacionados bloqueiam a mira e os foguetes.
+	# Reagrupe o esquadrão fora do estacionamento, com visão dos dois alvos.
+	place(main.world.ground(-19, 114, 0.1), bags.global_position + Vector3.UP * 0.55)
+	await wait(6.0)
 	await tap("squad_attack")
 	check("marca sacos de areia", team.target == bags)
 	await wait(2.0)
@@ -215,6 +227,8 @@ func _weather() -> void:
 	main.hud.hide_menu()
 	for i in MissionList.ALL.size():
 		for night: bool in [false, true]:
+			if not night and MissionList.ALL[i].get("night_only", false):
+				continue
 			Game.mission = i
 			Game.night = night
 			await _load_main()
@@ -225,7 +239,10 @@ func _weather() -> void:
 			var name_tag := str(i) + ("_noite" if night else "_dia")
 			check("ambiente " + name_tag, world.weather.is_empty() == (not night) and
 				is_equal_approx(env.fog_density, world.weather.get("density", world.fog_density)))
-			check("objetivos " + name_tag, not hud.markers.is_empty())
+			if main.mission is ShadowMission:
+				check("objetivos sem visor " + name_tag, hud._goals.size() == 2 and hud.markers.is_empty())
+			else:
+				check("objetivos " + name_tag, not hud.markers.is_empty())
 			if i == 0:
 				place(Vector3(0, 0.1, 15), Vector3(0, 2, -20))
 				await wait(0.25)
@@ -260,7 +277,7 @@ func _weather() -> void:
 				guard.sight_factor = 1.0
 				guard._look(0.1)
 				check("mesma linha de visão de dia", guard.sees_player())
-			else:
+			elif i in [1, 2, 3]:
 				var vehicle: Vehicle
 				match i:
 					1: vehicle = main.mission.player_tank
@@ -670,6 +687,80 @@ func hold(action: String, t: float) -> void:
 	await calm_wait(t)
 	release(action)
 	await calm_wait(0.1)
+
+
+func _shadow() -> void:
+	var m: ShadowMission = main.mission
+	var w: ShadowWorld = main.world
+	var hud: Hud = main.hud
+	check("infiltração solo à noite", Game.night and w.weather == World.Night.STORM and main.squad == null)
+	hud.show_title()
+	await wait(0.1)
+	var row: HBoxContainer = hud._box.find_children("*", "HBoxContainer", false, false)[Game.mission]
+	check("menu oferece apenas a noite", row.get_child_count() == 2 and "noite" in row.get_child(1).text)
+	await shot("sombra_menu")
+	row.get_child(1).pressed.emit()
+	await wait(0.1)
+	await shot("sombra_instrucoes")
+	hud.hide_menu()
+	await wait(5)
+	await shot("sombra_entrada")
+	check("partida em segurança", main.enemies.all(func(e: Enemy) -> bool: return e.awareness == 0.0))
+	freeze(true)
+	check("sem visor não há sinais", hud.markers.is_empty())
+	await tap("night_vision")
+	check("dois sinais infravermelhos", hud.markers.size() == 2)
+	await shot("sombra_visor")
+	place(ShadowWorld.EXIT, w.terminals[0])
+	await hold("interact", 1.0)
+	check("sem extração antecipada", not main.finished)
+	var map := w.get_world_3d().navigation_map
+	for i: int in [1, 0]:
+		var pos := w.terminals[i] + Vector3(0, -1.3, 1.2)
+		var path := NavigationServer3D.map_get_path(map, player.global_position, pos, true)
+		check("caminho até o terminal %d" % i, not path.is_empty() and path[-1].distance_to(pos) < 0.5)
+		place(pos, w.terminals[i])
+		await wait(0.1)
+		if i == 1:
+			await shot("sombra_terminal")
+			press("interact")
+			await wait(0.8)
+			check("cópia em andamento", player.use_progress > 0.25)
+			await tap("night_vision")
+			await wait(1.6)
+			check("desligar interrompe a cópia", player.use_progress == 0 and m._links[i].enabled)
+			release("interact")
+			await tap("night_vision")
+		await hold("interact", 2.2)
+		check("dados copiados uma vez", not m._links[i].enabled and m._escape.enabled == (i == 0))
+	await tap("night_vision")
+	check("extração sem visor", hud.markers.size() == 1 and hud.markers[0].text == "Extração")
+	place(ShadowWorld.EXIT, ShadowWorld.EXIT + Vector3.FORWARD)
+	await hold("interact", 0.8)
+	check("vitória sem alarme", main.finished and player.alive and not m.alarm and "sem disparar" in m.victory_text())
+	await _load_main()
+	m = main.mission
+	var count: int = main.enemies.size()
+	var guard: Enemy = main.enemies[1]
+	guard.take_damage(1, player.global_position)
+	await wait(0.25)
+	check("antes do grito ainda há silêncio", not m.alarm)
+	await wait(1)
+	check("grito chama dois reforços", m.alarm and main.enemies.size() == count + 2)
+	main.enemies[2].take_damage(1, player.global_position)
+	await wait(1)
+	check("alarme não se repete", main.enemies.size() == count + 2)
+	freeze(true)
+	await tap("night_vision")
+	for terminal: Vector3 in main.world.terminals:
+		place(terminal + Vector3(0, -1.3, 1.2), terminal)
+		await hold("interact", 2.2)
+	place(ShadowWorld.EXIT, ShadowWorld.EXIT + Vector3.FORWARD)
+	await hold("interact", 0.8)
+	check("extração após o alarme", main.finished and player.alive and m.victory_text() == MissionList.ALL[4].won)
+	await wait(2.0)
+	check("resultado da extração", get_tree().paused and main.hud._menu.visible)
+	Game.night = false
 
 
 func _mission() -> void:
@@ -2235,8 +2326,8 @@ func _restart() -> void:
 		await tree.process_frame
 	check("trocar de arma volta às instruções da mesma missão", Game.mission == 0 and not Game.show_title and not Game.briefing_seen)
 	# Escolher outra missão no menu troca o mapa; voltar traz o deserto.
-	var worlds := [DesertWorld, PlainsWorld, JungleWorld, SeaWorld]
-	for index: int in [3, 2, 1, 0]:
+	var worlds := [DesertWorld, PlainsWorld, JungleWorld, SeaWorld, ShadowWorld]
+	for index: int in [4, 3, 2, 1, 0]:
 		tree.current_scene._choose(index)
 		await wait(0.5)
 		var chosen := tree.current_scene

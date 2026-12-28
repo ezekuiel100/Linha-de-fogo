@@ -27,6 +27,8 @@ func _ready() -> void:
 	level.add_child(Fx.new())
 	level.add_child(Voices.new())
 	world = MissionList.make_world(Game.mission)
+	if MissionList.ALL[Game.mission].get("night_only", false):
+		Game.night = true
 	if Game.night:
 		world.weather = MissionList.ALL[Game.mission].weather
 	level.add_child(world)
@@ -221,4 +223,4 @@ func _finish(won: bool) -> void:
 	else:
 		stats += "     Abatidos: %d" % _kills
 		stats += "     Veículos e canhões: %d" % _wrecks if _wrecks > 0 else "     Tiros na cabeça: %d" % _headshots
-	hud.show_result(won, info["won" if won else "lost"], stats)
+	hud.show_result(won, mission.victory_text() if won else info.lost, stats)
