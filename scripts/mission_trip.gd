@@ -7,12 +7,15 @@ signal done(skipped: bool)
 const Plan := preload("res://scripts/operation_plan.gd")
 const Island := preload("res://scripts/island_base.gd")
 const Ribbon := preload("res://scripts/trip_overlay.gd")
+const Flight := preload("res://scripts/transport_flight.gd")
 const DEPARTURE := 7.5
 const LANDING := 6.0
 
 var outbound := false
 var elapsed := 0.0
 var alternate := false
+var flight: Flight
+var skip_action := "jump"
 var _returning := false
 var _route: Plan.Route
 var _world: World
@@ -69,6 +72,13 @@ func begin(world: World, mission: Mission, plan: Plan, departing: bool) -> void:
 			_origin = _craft.global_position
 			_duration = 3.6
 	if _route == Plan.Route.HELI:
+		if plan.pilot and plan.index == 0 and not _returning:
+			flight = Flight.new(outbound)
+			skip_action = "interact"
+			if not outbound:
+				for i in 16:
+					var edge := Vector3(Flight.RADIUS, 0.12, 0).rotated(Vector3.UP, TAU * i / 16)
+					World.Night.beacon(self, _origin + edge, Color("55ffad"))
 		_airframe = Airframe.new()
 		add_child(_airframe)
 		_craft = _airframe
@@ -92,17 +102,17 @@ func begin(world: World, mission: Mission, plan: Plan, departing: bool) -> void:
 	layer.layer = 0
 	add_child(layer)
 	layer.add_child(_overlay)
-	_overlay.setup(plan, outbound, _returning)
+	_overlay.setup(plan, outbound, _returning, flight)
 	_update(0.0, 0.0)
 
 
 func _input(event: InputEvent) -> void:
-	if event.is_action_pressed("jump"):
+	if event.is_action_pressed(skip_action):
 		_skip = true
 	elif event.is_action_pressed("camera"):
 		alternate = not alternate
 		_look = Vector2.ZERO
-	elif event is InputEventMouseMotion and alternate and _airframe:
+	elif event is InputEventMouseMotion and alternate and _airframe and not flight:
 		_look -= event.screen_relative * Player.MOUSE_SCALE * Game.sensitivity
 		_look.x = clampf(_look.x, -1.45, 1.45)
 		_look.y = clampf(_look.y, -0.85, 0.8)
@@ -113,11 +123,16 @@ func _input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	# Também aceita ações sintéticas, como os controles dos testes.
-	if _skip or Input.is_action_just_pressed("jump"):
+	if _skip or (not flight and Input.is_action_just_pressed("jump")):
 		_skip = true
 		# Não entregue ao jogador a mesma tecla que pulou a aproximação.
 		_skip_delay += delta
+	# O mesmo E usado no embarque pode estar pressionado. Em voo manual só
+	# um novo evento em _input pula a viagem.
 	elapsed = minf(_duration, elapsed + delta)
+	if flight and not flight.complete:
+		flight.advance(delta)
+		elapsed = minf(elapsed, flight.progress() * _duration)
 	var t := elapsed / _duration
 	_update(t, delta)
 	if _skip_delay >= 0.10 or (not _skip and t >= 1.0):
@@ -149,14 +164,18 @@ func _update(t: float, delta: float) -> void:
 			_launch(t)
 			power = 0.7 + minf(t, 0.55)
 	_sound.pitch_scale = power
-	_sound.volume_db = -7.0 - 30.0 * smoothstep(0.87, 1.0, t)
+	_sound.volume_db = -7.0 - 30.0 * smoothstep(0.91 if flight else 0.87, 1.0, t)
 	_overlay.update_route(t, alternate, _skip_delay)
 
 
 func _flight(t: float, delta: float) -> void:
 	var p := _origin
 	var tilt := 0.0
-	if outbound:
+	if flight:
+		p += flight.offset
+		tilt = flight.velocity.z * 0.006
+		_airframe.rotation.z = lerpf(_airframe.rotation.z, -flight.velocity.x * 0.01, 1 - exp(-5 * delta))
+	elif outbound:
 		# Primeiro sobe verticalmente para liberar o pátio e os hangares.
 		p.y += 44.0 * smoothstep(0.0, 1.0, t)
 		p.z -= 115.0 * t * t * t
@@ -170,8 +189,13 @@ func _flight(t: float, delta: float) -> void:
 	_airframe.rotation.x = tilt
 	_airframe.spin(delta)
 	_airframe.wash(_origin.y)
-	_passenger.visible = not alternate
-	if alternate:
+	_passenger.visible = not alternate or flight != null
+	if flight:
+		_camera.fov = 60
+		var eye := Vector3(0, 22, 0.1) if alternate else Vector3(0, 7, 14)
+		var aim := Vector3.ZERO if alternate else Vector3(0, 1, -7)
+		_camera.look_at_from_position(p + eye, p + aim)
+	elif alternate:
 		_camera.fov = Settings.fov
 		var side := 1.0 if _world is BaseWorld else -1.0
 		_camera.global_transform = _airframe.global_transform * Transform3D(

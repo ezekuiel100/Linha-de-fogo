@@ -237,11 +237,11 @@ func _show_base_pause() -> void:
 		[], [], "A arma só sai do coldre no campo de treinamento.", MissionList.ON_FOOT))
 
 
-func show_pause() -> void:
+func show_pause(skip_action := "jump") -> void:
 	if in_transit:
 		_open(PauseMenu.new("Em trânsito", [["Continuar", resume_pressed.emit],
 			["Tela inicial", title_pressed.emit], ["Sair do jogo", get_tree().quit]],
-			[], [], "A viagem está pausada.", Settings.hint("{jump+}  pular viagem     {camera+}  mudar câmera")))
+			[], [], "A viagem está pausada.", Settings.hint("{%s+}  pular viagem     {camera+}  mudar câmera" % skip_action)))
 		return
 	if Game.at_base():
 		_show_base_pause()

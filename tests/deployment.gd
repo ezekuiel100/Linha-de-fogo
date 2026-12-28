@@ -9,7 +9,7 @@ var elapsed := 0.0
 
 func _process(delta: float) -> void:
 	elapsed += delta
-	if elapsed > 125.0:
+	if elapsed > 160.0:
 		push_error("Tempo esgotado no teste de embarque")
 		get_tree().quit(2)
 
@@ -129,10 +129,13 @@ func _ready() -> void:
 	_check("extração solo", main.player.seat != null)
 	main._to_base()
 	await _load()
+	await _pilot_trip()
 	for i in range(5):
 		base = main.mission
 		base.open_map()
 		main.hud.panel.mission_chosen.emit(i, i == 4)
+		if i == 0:
+			main.hud.panel._pilot.button_pressed = true
 		main.hud.panel.confirmed.emit()
 		var at := base._boarding.pos - Vector3.UP
 		if i <= 2:
@@ -140,7 +143,7 @@ func _ready() -> void:
 		await _use(at, true)
 		await _wait(0.35)
 		if i == 0:
-			await _tap("jump")
+			await _tap("interact")
 		elif i >= 3:
 			await _wait(2.6)
 			await _photo("transporte_%d" % i)
@@ -166,6 +169,82 @@ func _ready() -> void:
 		await get_tree().process_frame
 	print("RESULTADO: ", failures)
 	get_tree().quit(failures)
+
+
+func _pilot_trip() -> void:
+	var base: BaseMission = main.mission
+	base.open_map()
+	main.hud.panel.mission_chosen.emit(0, false)
+	var planner := main.hud.panel as BaseMission.Planner
+	planner._pilot.button_pressed = true
+	_press("Navio e caminhão  ·  Sul")
+	_check("caminhão desativa pilotagem", not planner.draft.pilot and not planner._pilot.visible)
+	_press("Helicóptero  ·  Oeste")
+	planner._pilot.button_pressed = true
+	await _photo("piloto")
+	planner.confirmed.emit()
+	_check("plano preserva pilotagem", base.plan.copy().pilot)
+	await _use(base._boarding.pos + Vector3(2.7, -1, 0), true)
+	Input.action_press("move_forward")
+	await _wait(0.4)
+	_check("sem avanço no solo", main.trip.flight.offset == Vector3.ZERO)
+	Input.action_press("jump")
+	await _wait(2.6)
+	Input.action_release("jump")
+	_check("decola sem pular a viagem", main.trip.flight.offset.y > 24 and main.trip.flight.offset.z < 0)
+	await _photo("decolagem")
+	await _load()
+	Input.action_release("move_forward")
+	_check("aproximação manual", main.trip.flight != null and main._time == 0)
+	await _tap("camera")
+	Input.action_press("move_right")
+	await _wait(0.6)
+	Input.action_release("move_right")
+	main._pause()
+	var before: Vector3 = main.trip.flight.offset
+	await _wait(0.3)
+	_check("pausa congela a pilotagem", before == main.trip.flight.offset and before.x > 4)
+	main._resume()
+	await _photo("vertical")
+	await _tap("camera")
+	Input.action_press("move_left")
+	await _wait(1.2)
+	Input.action_release("move_left")
+	await _wait(0.8)
+	_check("corrige o desvio lateral", absf(main.trip.flight.offset.x) < 4)
+	Input.action_press("move_forward")
+	await _wait(6.5)
+	Input.action_release("move_forward")
+	_check("aguarda descida sobre a zona", main.trip.flight.distance <= 4 and main._time == 0)
+	Input.action_press("crouch")
+	await _wait(2.3)
+	await _tap("camera")
+	await _photo("pouso")
+	await _disembark()
+	Input.action_release("crouch")
+	_check("desembarque manual a oeste com equipe", main.player.position.x < -45 and main.squad.members.size() == 3)
+	main._to_base()
+	await _load()
+	base = main.mission
+	base.open_map()
+	main.hud.panel.mission_chosen.emit(0, true)
+	main.hud.panel._pilot.button_pressed = true
+	main.hud.panel.confirmed.emit()
+	await _use(base._boarding.pos + Vector3(2.7, -1, 0), true)
+	Input.action_press("jump")
+	Input.action_press("move_forward")
+	await _load()
+	Input.action_release("jump")
+	Input.action_release("move_forward")
+	Input.action_press("crouch")
+	await _wait(4.0)
+	Input.action_release("crouch")
+	_check("não pousa fora da zona", main.trip.flight.offset.y >= 8 and main._time == 0)
+	await _tap("interact")
+	await _disembark()
+	_check("pular a aproximação manual mantém o destino", Game.night and main.player.position.x < -45)
+	main._to_base()
+	await _load()
 
 
 func _wait(seconds: float) -> void:

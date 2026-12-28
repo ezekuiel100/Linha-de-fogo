@@ -253,7 +253,7 @@ func _start() -> void:
 func _pause() -> void:
 	get_tree().paused = true
 	Game.capture_mouse(false)
-	hud.show_pause()
+	hud.show_pause(trip.skip_action if trip else "jump")
 
 
 func _resume() -> void:

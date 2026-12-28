@@ -143,13 +143,15 @@ func _header(page: Control, title: String) -> void:
 
 
 ## Rodapé da tela cheia: uma explicação à esquerda e o botão de fechar à direita.
-func _footer(page: Control, text: String) -> void:
+func _footer(page: Control, text: String) -> Label:
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 30)
 	page.add_child(foot)
-	_label(foot, text, 17, DIM, true).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var hint := _label(foot, text, 17, DIM, true)
+	hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_close_button(foot)
 	foot.get_child(-1).custom_minimum_size.x = 300
+	return hint
 
 
 ## Foto da missão, a mesma do cartão da tela inicial.

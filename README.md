@@ -61,9 +61,15 @@ Escolha **Começar a campanha** ou **Continuar a campanha** para entrar na ilha.
 
 ### Viagem e retorno
 
-Ao embarcar, acompanhe a partida em 3D e o trajeto abreviado no mapa. Use **V** para mudar a câmera e **Espaço** para pular a viagem. No helicóptero, a segunda câmera permite olhar em volta com o mouse. **Esc** pausa o deslocamento. Se você remapeou os controles, siga as teclas indicadas na tela.
+Como passageiro, acompanhe a partida em 3D e o trajeto abreviado no mapa. Use **V** para mudar a câmera e **Espaço** para pular a viagem. No helicóptero, a segunda câmera permite olhar em volta com o mouse. **Esc** pausa o deslocamento. Se você remapeou os controles, siga as teclas indicadas na tela.
 
-No **Deserto**, o helicóptero deixa a equipe a oeste. Pela rota **Navio e caminhão**, embarque na garagem. O navio leva o caminhão até o continente e você acompanha a chegada por terra ao sul do acampamento. Use **E** para dirigir após o desembarque. O combate e o cronômetro só começam quando você assume o controle. Pular a viagem preserva o ponto de chegada, a equipe e a carga.
+No **Deserto**, o helicóptero deixa a equipe a oeste. Para assumir os comandos, marque **Pilotar o helicóptero** no plano da missão. O rumo é fixo e a travessia de 185 km continua abreviada. Use **V** para alternar entre a câmera traseira e a vista de cima. Para pular a viagem como piloto, pressione **E** novamente.
+
+1. Segure **Espaço** para subir até pelo menos 24 m e **W** para avançar até a saída da ilha. O voo horizontal é liberado a partir de 16 m.
+2. No Deserto, use **WASD** para levar a seta até o círculo do indicador de pouso. Luzes verdes delimitam a zona no chão. O helicóptero reduz a velocidade ao se aproximar e se estabiliza sobre o centro.
+3. Segure **Ctrl** ou **C** para descer até o desembarque. A assistência impede o pouso fora da zona.
+
+Pela rota **Navio e caminhão**, embarque na garagem. O navio leva o caminhão até o continente e você acompanha a chegada por terra ao sul do acampamento. Use **E** para dirigir após o desembarque. Nas duas rotas, o combate e o cronômetro só começam após desembarcar. Pular a viagem preserva o ponto de chegada, a equipe e a carga.
 
 Após vencer no Deserto pela campanha, escolha **Voltar à base** para acompanhar o pouso no heliponto da ilha com os sobreviventes. A retirada usa o helicóptero nas duas rotas. Se você abandonar a missão ou voltar após uma derrota, o retorno é direto.
 
@@ -408,6 +414,7 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/island_base.gd` | Praça, instalações, transporte e pessoal da ilha |
 | `scripts/operation_plan.gd` e `operation_panel.gd` | Escolhas do jogador e tela de preparação |
 | `scripts/mission_trip.gd` e `trip_overlay.gd` | Transporte em 3D, câmeras e mapa do trajeto |
+| `scripts/transport_flight.gd` | Pilotagem assistida na partida da ilha e no pouso no Deserto |
 | `scripts/base_carrier.gd`, `base_interior.gd`, `hangar.gd` e `deck_lift.gd` | Convés com aberturas, salas, veículos em exposição e elevador |
 | `scripts/deck_traffic.gd`, `deck_jet.gd` e `crew.gd` | Movimento do convés: helicópteros, caças e tripulação |
 | `scripts/training_range.gd` e `practice_target.gd` | Desafio do treino e alvos |

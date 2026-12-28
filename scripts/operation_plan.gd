@@ -16,6 +16,7 @@ const NOTES := [
 var index: int
 var night: bool
 var route: Route
+var pilot := false
 var roles: Array[int] = []
 var weapon := 0
 var difficulty := 1
@@ -37,12 +38,15 @@ func _init(mission: int, at_night: bool) -> void:
 func note() -> String:
 	if index == 0 and route == Route.TRUCK:
 		return "Travessia por navio até a base avançada. Você recebe o caminhão ao sul do acampamento e pode dirigir com a equipe."
+	if pilot:
+		return "Decole da ilha e pouse a oeste do acampamento. O mapa abrevia a travessia. A extração continua a cargo da tripulação."
 	return NOTES[index]
 
 
 func copy() -> RefCounted:
 	var draft := new(index, night)
 	draft.route = route
+	draft.pilot = pilot
 	draft.roles.assign(roles)
 	draft.weapon = weapon
 	draft.difficulty = difficulty

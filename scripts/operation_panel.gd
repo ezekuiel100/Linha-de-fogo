@@ -9,6 +9,8 @@ var draft: Plan
 var _route_note: Label
 var _manifest: Label
 var _confirm: Button
+var _pilot: CheckButton
+var _travel_hint: Label
 
 
 func _init(plan: Plan) -> void:
@@ -64,13 +66,20 @@ func _init(plan: Plan) -> void:
 	_label(right, "DESLOCAMENTO   /   185 km" if plan.index == 0 else "DESLOCAMENTO", 18, AMBER)
 	if plan.index == 0:
 		_choices(right, ["Helicóptero  ·  Oeste", "Navio e caminhão  ·  Sul"], plan.route, _route)
+		_pilot = CheckButton.new()
+		_pilot.text = "Pilotar o helicóptero"
+		_pilot.button_pressed = draft.pilot
+		_pilot.toggled.connect(func(on: bool) -> void:
+			draft.pilot = on
+			_update())
+		right.add_child(_pilot)
 	_route_note = _label(right, "", 19, INK, true)
 	_gap(right, 0, true)
 	_manifest = _label(right, "", 19, GOOD, true)
 	_confirm = _button(right, "", confirmed.emit, true)
 	_button(right, "Voltar ao mapa", back.emit)
+	_travel_hint = _footer(page, "")
 	_update()
-	_footer(page, Settings.hint("Confirme e siga o marcador de embarque na ilha. Durante a viagem, use {camera+} para trocar a câmera ou {jump+} para pular."))
 
 
 func _section(parent: Control) -> VBoxContainer:
@@ -91,10 +100,17 @@ func _toggle(on: bool, role: int) -> void:
 
 func _route(i: int) -> void:
 	draft.route = i as Plan.Route
+	if draft.route != Plan.Route.HELI:
+		_pilot.button_pressed = false
 	_update()
 
 
 func _update() -> void:
+	if _pilot:
+		_pilot.visible = draft.route == Plan.Route.HELI
+	_travel_hint.text = Settings.hint("Confirme e siga o marcador de embarque na ilha. " + (
+		"{move}  Voar     {jump+}  Subir     {crouch+}  Descer     {camera+}  Câmera     {interact+}  Pular viagem"
+		if draft.pilot else "{camera+}  Trocar câmera     {jump+}  Pular viagem"))
 	_route_note.text = draft.note()
 	var size_text := ["Você vai sozinho", "Você e 1 aliado", "Você e 2 aliados", "Você e 3 aliados"]
 	_manifest.text = size_text[draft.roles.size()]

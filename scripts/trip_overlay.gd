@@ -2,6 +2,7 @@ extends Control
 ## Faixa de navegação e trecho abreviado da rota, na mesma escala da mesa de operações.
 
 const Plan := preload("res://scripts/operation_plan.gd")
+const Flight := preload("res://scripts/transport_flight.gd")
 const INK := Color("f6f3e8")
 const AMBER := Color("f6b63e")
 const DARK := Color("101a20")
@@ -15,15 +16,21 @@ var _vehicle: String
 var _keys: String
 var _standard_keys: String
 var _map: OpsMap
+var _flight: Flight
+var _pilot_keys: String
 var _shade := ColorRect.new()
 
 
-func setup(plan: Plan, departing: bool, home: bool) -> void:
+func setup(plan: Plan, departing: bool, home: bool, flight: Flight) -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	_outbound = departing
 	_home = home
 	_standard_keys = Settings.hint("{camera+}  Câmera     {jump+}  Pular viagem")
+	_flight = flight
+	if flight:
+		_standard_keys = Settings.hint("{interact+}  Pular viagem")
+		_pilot_keys = Settings.hint("{move}  Voar     {jump+}  Subir     {crouch+}  Descer     {camera+}  Câmera     ") + _standard_keys
 	_title = MissionList.ALL[plan.index].title.to_upper()
 	_vehicle = MODES[plan.route]
 	if home:
@@ -47,7 +54,10 @@ func setup(plan: Plan, departing: bool, home: bool) -> void:
 func update_route(t: float, alternate: bool, skip_delay: float) -> void:
 	_t = t
 	_keys = _standard_keys
-	if alternate and _vehicle.begins_with("HELICÓPTERO"):
+	if _flight:
+		if not _flight.complete:
+			_keys = _pilot_keys
+	elif alternate and _vehicle.begins_with("HELICÓPTERO"):
 		_keys = "Mouse  Olhar em volta      " + _keys
 	if _map:
 		_map.route_progress = 1.0 - smoothstep(0.06, 0.29, t) if _home else smoothstep(0.65, 0.92, t)
@@ -69,8 +79,29 @@ func _draw() -> void:
 	draw_rect(Rect2(0, h - 110, w * _t, 4), AMBER)
 	var font := ThemeDB.fallback_font
 	var phase := "PARTIDA" if _outbound else "CHEGADA"
+	if _flight and not _flight.complete:
+		phase = "PILOTAGEM"
+		_guidance(font, Vector2(w / 2, 38))
 	if _map and _map.visible:
 		phase = "EM TRÂNSITO"
 	draw_string(font, Vector2(52, h - 70), phase + "    /    " + _vehicle, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, AMBER)
 	draw_string(font, Vector2(52, h - 28), _title, HORIZONTAL_ALIGNMENT_LEFT, -1, 29, INK)
-	draw_string(font, Vector2(w - 810, h - 44), _keys, HORIZONTAL_ALIGNMENT_RIGHT, 758, 19, INK)
+	draw_string(font, Vector2(480, h - 44), _keys, HORIZONTAL_ALIGNMENT_RIGHT, w - 532, 19, INK)
+
+
+func _guidance(font: Font, top: Vector2) -> void:
+	draw_rect(Rect2(top + Vector2(-240, 0), Vector2(480, 90)), Color(DARK, 0.9))
+	draw_rect(Rect2(top + Vector2(-240, 0), Vector2(480, 3)), AMBER)
+	draw_string(font, top + Vector2(-240, 37), _flight.instruction(), HORIZONTAL_ALIGNMENT_CENTER, 480, 24, INK)
+	var info := "ALTURA  %02d m      /      DISTÂNCIA  %03d m" % [floori(_flight.offset.y), ceili(_flight.distance)]
+	draw_string(font, top + Vector2(-240, 69), info, HORIZONTAL_ALIGNMENT_CENTER, 480, 17, AMBER)
+	if _outbound:
+		return
+	# Indicador visto de cima, com a zona fixa no centro e o nariz para o norte.
+	var center := Vector2(size.x - 144, 144)
+	draw_circle(center, 91, Color(DARK, 0.86))
+	draw_circle(center, 80, Color(INK, 0.35), false, 1.5, true)
+	draw_circle(center, Flight.RADIUS * 3, AMBER, false, 2, true)
+	var pos := center + (Vector2(_flight.offset.x, _flight.offset.z) * 3).limit_length(77)
+	draw_colored_polygon(PackedVector2Array([pos + Vector2(0, -9), pos + Vector2(7, 7),
+		pos + Vector2(0, 4), pos + Vector2(-7, 7)]), INK)
