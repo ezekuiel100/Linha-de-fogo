@@ -37,7 +37,7 @@ func _fill(page: int) -> void:
 	_side_panel(WIDE)
 	add_child(_voice)
 	_column.add_theme_constant_override("separation", 14)
-	_label(_column, "OPÇÕES", 34, AMBER)
+	_heading(_column, "OPÇÕES", 34)
 	_choices(_column, PAGES, page, func(i: int) -> void: _fill.call_deferred(i), 20)
 	_gap(_column, 4)
 	match page:

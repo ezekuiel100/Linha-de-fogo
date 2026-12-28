@@ -3259,6 +3259,15 @@ func fresh_career() -> void:
 	Progress.cash = 0
 
 
+func _hover_at(at: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = at
+	e.global_position = at
+	get_viewport().push_input(e, true)
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
 func _click_at(at: Vector2) -> void:
 	for down: bool in [true, false]:
 		var e := InputEventMouseButton.new()
@@ -3402,6 +3411,24 @@ func _career() -> void:
 			picked.clear()
 			await _click_at(spot[0])
 			check("clique no cartão %d em %s" % [i, spot[0]], picked == [[i, spot[1]]], str(picked))
+	var card: Rect2 = hud.screen.cards.get_child(1).get_global_rect()
+	# Tempo real: o som usa o relógio do sistema, e o teste roda acelerado.
+	OS.delay_msec(200)
+	await _hover_at(Vector2(800, 300))
+	Sfx.last_ui = ""
+	await _hover_at(card.position + Vector2(40, 60))
+	check("som ao passar o mouse", Sfx.last_ui == "ui_hover", Sfx.last_ui)
+	await _click_at(card.position + Vector2(40, 60))
+	check("som ao clicar", Sfx.last_ui == "ui_press", Sfx.last_ui)
+	hud.screen.campaign.grab_focus()
+	# Tempo real: o som usa o relógio do sistema, e o teste roda acelerado.
+	OS.delay_msec(200)
+	Sfx.last_ui = ""
+	press("ui_down")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	release("ui_down")
+	check("som ao andar pelo teclado", Sfx.last_ui == "ui_hover" and hud.screen.base.has_focus(), Sfx.last_ui)
 	hud.mission_chosen.disconnect(note)
 	hud.mission_chosen.connect(main._choose)
 	for night: bool in [false, true]:
@@ -3810,6 +3837,8 @@ func _title_views() -> void:
 		image = image.get_region(Rect2i(0, (size.y - tall) / 2, size.x, tall))
 		image.resize(700, 280, Image.INTERPOLATE_LANCZOS)
 		image.save_jpg("res://images/missions/%d.jpg" % i, 0.9)
+	for sound: String in ["ui_hover", "ui_press"]:
+		Sfx.stream(sound).save_to_wav("res://tests/out/%s.wav" % sound)
 	Game.mission = Game.BASE
 	Game.night = false
 	fresh_career()

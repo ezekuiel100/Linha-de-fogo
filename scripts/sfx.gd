@@ -7,6 +7,12 @@ const ROOM_BUS := &"Interior"
 const LOCAL_FX := ["shot", "shot_heavy", "shot_long", "shot_silenced", "machine_gun",
 	"rocket", "reload", "reload_heavy", "pump", "shell", "swap", "click", "throw", "step", "impact"]
 
+## Teclas que andam entre os botões dos menus.
+const UI_MOVES := [&"ui_up", &"ui_down", &"ui_left", &"ui_right", &"ui_focus_next", &"ui_focus_prev"]
+
+## Último som de menu tocado, para os testes.
+var last_ui := ""
+var _ui_time := -1000
 var _wind_player := AudioStreamPlayer.new()
 var _sounds: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
@@ -49,6 +55,10 @@ func _ready() -> void:
 	_sounds["pump"] = _clicks([0.0, 0.02, 0.17, 0.19], 0.3)
 	_sounds["shell"] = _clicks([0.2, 0.26], 0.4)
 	_sounds["reload_heavy"] = _clicks([0.2, 0.9, 1.0, 1.9, 2.6, 2.7, 3.5, 3.6], 4.2)
+	_sounds["ui_hover"] = _latch([0.0], 2100.0, 0.03, 0.2)
+	_sounds["ui_press"] = _latch([0.0, 0.045], 520.0, 0.16, 0.6)
+	# Vale para qualquer botão, de qualquer menu.
+	get_tree().node_added.connect(_watch_button)
 
 	# Reflexões curtas das paredes, com a cauda abafada pelas superfícies.
 	var index := AudioServer.bus_count
@@ -67,6 +77,29 @@ func _ready() -> void:
 	_wind_player.volume_db = -22.0
 	add_child(_wind_player)
 	_wind_player.play()
+
+
+func _watch_button(node: Node) -> void:
+	if node is BaseButton and not node.has_meta("ui_sound"):
+		node.set_meta("ui_sound", true)
+		node.mouse_entered.connect(_ui_hover.bind(node))
+		node.focus_entered.connect(func() -> void:
+			# O foco também muda com o clique e ao abrir o menu, que não pedem este som.
+			if UI_MOVES.any(func(move: StringName) -> bool: return Input.is_action_pressed(move)):
+				_ui_hover(node))
+		node.pressed.connect(func() -> void: _ui("ui_press", -8.0))
+
+
+func _ui_hover(button: BaseButton) -> void:
+	# Um clique que refaz a tela põe outro botão sob o mouse, e uma passada rápida cruza vários.
+	if not button.disabled and Time.get_ticks_msec() - _ui_time > (150 if last_ui == "ui_press" else 40):
+		_ui("ui_hover", -14.0)
+
+
+func _ui(sound: String, volume_db: float) -> void:
+	last_ui = sound
+	_ui_time = Time.get_ticks_msec()
+	play(sound, volume_db, 0.03)
 
 
 ## Volumes locais acompanham a rotação da casa e saem junto com o mapa.
@@ -174,6 +207,20 @@ func _clicks(times: Array, dur: float) -> AudioStreamWAV:
 				break
 			var t := float(k) / RATE
 			out[first + k] += (_rng.randf_range(-0.4, 0.4) + sin(TAU * 1900.0 * t) * 0.3) * exp(-t * 110.0)
+	return _wav(out)
+
+
+## Trava de metal: um estalo curto de ruído com um corpo grave ou agudo, uma vez em cada tempo.
+func _latch(times: Array, hz: float, dur: float, gain: float) -> AudioStreamWAV:
+	var out := PackedFloat32Array()
+	out.resize(int(dur * RATE))
+	for n in times.size():
+		var first := int(times[n] * RATE)
+		for i in range(first, out.size()):
+			var t := float(i - first) / RATE
+			var body := sin(TAU * hz * t) * exp(-t * 60.0) + sin(TAU * hz * 2.76 * t) * exp(-t * 95.0) * 0.5
+			var snap := _rng.randf_range(-1.0, 1.0) * exp(-t * 420.0)
+			out[i] += (body * 0.7 + snap * 0.6) * gain * (1.0 if n == 0 else 0.65) * clampf((dur - i / float(RATE)) * 200.0, 0.0, 1.0)
 	return _wav(out)
 
 

@@ -3,6 +3,8 @@ extends Control
 ## Base dos menus sobre o jogo parado: a coluna à esquerda, um painel à direita e as peças que todos usam.
 ## O cenário aparece no resto da tela; só escurece onde há texto.
 
+## Letra de estêncil dos títulos. O resto usa a fonte padrão, mais fácil de ler em tamanho pequeno.
+const TITLE_FONT := "res://fonts/BlackOpsOne-Regular.ttf"
 const INK := Hud.INK
 const ACCENT := Hud.ACCENT
 const FRIEND := Hud.FRIEND
@@ -125,6 +127,12 @@ func _label(parent: Control, text: String, font_size: int, color: Color, wrap :=
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_fill(l)
 	parent.add_child(l)
+	return l
+
+
+func _heading(parent: Control, text: String, font_size: int, color := ACCENT) -> Label:
+	var l := _label(parent, text, font_size, color)
+	l.add_theme_font_override("font", load(TITLE_FONT))
 	return l
 
 

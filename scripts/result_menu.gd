@@ -24,7 +24,7 @@ func _init(title: String, won: bool, summary: String, stats: String, report: Dic
 func _ready() -> void:
 	_backdrop()
 	_add_column(640)
-	_label(column, _title, 54, ACCENT if _won else Color("ef7a5c"))
+	_heading(column, _title, 50, ACCENT if _won else Color("ef7a5c"))
 	_label(column, _summary, 22, INK, true)
 	_label(column, _stats, 18, DIM, true)
 	_gap(column, 10)

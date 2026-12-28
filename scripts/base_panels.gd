@@ -98,6 +98,12 @@ func _label(parent: Control, text: String, font_size: int, color := INK, wrap :=
 	return l
 
 
+func _heading(parent: Control, text: String, font_size: int) -> Label:
+	var l := _label(parent, text, font_size, AMBER)
+	l.add_theme_font_override("font", load(MenuScreen.TITLE_FONT))
+	return l
+
+
 func _gap(parent: Control, tall: float, grow := false) -> void:
 	var c := Control.new()
 	c.custom_minimum_size.y = tall
@@ -131,7 +137,7 @@ func _header(page: Control, title: String) -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 30)
 	page.add_child(top)
-	_label(top, title, 38, AMBER).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_heading(top, title, 36).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_label(top, Progress.rank_title(), 24)
 	_label(top, Career.cash(Progress.cash), 30, GOOD)
 
@@ -224,7 +230,7 @@ func _fill_bench() -> void:
 	_clear(_column)
 	var top := HBoxContainer.new()
 	_column.add_child(top)
-	_label(top, "BANCADA", 34, AMBER).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_heading(top, "BANCADA", 34).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_label(top, Career.cash(Progress.cash), 26, GOOD)
 	_label(_column, "As peças valem no treino e nas missões. O $ marca o que falta comprar.", 14, DIM, true)
 	_choices(_column, range(Gun.PRIMARIES.size()).map(func(i: int) -> String:
@@ -397,7 +403,7 @@ func _store_item(column: Control, title: String, about: String) -> Control:
 func _fill_card(info: Dictionary) -> void:
 	var numbers := Hangar.numbers(info)
 	_label(_column, "FICHA TÉCNICA", 16, DIM)
-	_label(_column, info.name.to_upper(), 40, AMBER)
+	_heading(_column, info.name.to_upper(), 36)
 	_label(_column, info.about, 19, INK, true)
 	_gap(_column, 8)
 	_bar(_column, "Velocidade", "%d km/h" % roundi(numbers.x), sqrt(numbers.x / Hangar.TOP_SPEED))
@@ -429,7 +435,7 @@ func _fill_map() -> void:
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.add_theme_constant_override("separation", 14)
 	row.add_child(left)
-	_label(left, "SALA DE OPERAÇÕES", 38, AMBER)
+	_heading(left, "SALA DE OPERAÇÕES", 36)
 	_label(left, "Escolha um ponto do mapa. Verde: missão já cumprida.", 17, DIM)
 	var frame := AspectRatioContainer.new()
 	frame.ratio = OpsMap.SIZE.x / OpsMap.SIZE.y
@@ -448,7 +454,6 @@ func _fill_map() -> void:
 			map.selected = i
 			break
 	map.picked.connect(func(i: int) -> void:
-		Sfx.play("beep", -14.0, 0.0)
 		_fill_order.call_deferred(i))
 	_fill_order(map.selected)
 

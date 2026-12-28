@@ -25,7 +25,7 @@ func _ready() -> void:
 	var m := MissionList.ALL[_index]
 	_add_column(640)
 	_label(column, "Noite  ·  " + m.weather.title if Game.night else "Dia", 20, MOON if Game.night else ACCENT)
-	_label(column, m.title.to_upper(), 54, ACCENT)
+	_heading(column, m.title.to_upper(), 50)
 	_label(column, m.text, 20, INK, true)
 	_gap(column, 8)
 	_tip(m.night_hint if Game.night else m.hint)

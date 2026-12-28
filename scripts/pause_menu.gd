@@ -29,7 +29,7 @@ func _init(where: String, items: Array, facts: Array, goals: Array[Dictionary], 
 func _ready() -> void:
 	_backdrop()
 	_add_column(560)
-	_label(column, "PAUSADO", 64, ACCENT)
+	_heading(column, "PAUSADO", 62)
 	_label(column, _where, 20, INK, true)
 	_gap(column, 14)
 	_actions(_items)[0].grab_focus(true)

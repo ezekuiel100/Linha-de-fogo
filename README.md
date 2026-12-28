@@ -437,6 +437,8 @@ Para mudar o equilíbrio de todas as dificuldades, ajuste no início de `scripts
 
 O tempo até o grito (`SHOUT_DELAY`) e o alcance dele (`SHOUT_RANGE`) também ficam no início de `scripts/enemy.gd`.
 
+Os títulos usam a fonte Black Ops One, com a licença livre OFL em `fonts/OFL.txt`. Os sons dos botões são gerados em `scripts/sfx.gd` e valem para qualquer botão novo.
+
 As vozes foram geradas por computador, com o Chatterbox (licença MIT) sobre um timbre sintético do Kokoro (licença Apache). Para trocar uma fala, substitua o `.ogg` de mesmo nome em `audio/voices`, ajuste a legenda em `LINES`, no início de `scripts/voices.gd`, e abra o projeto uma vez no editor para importar o arquivo. A frase número 1 de cada situação é o arquivo que termina em `_1`.
 
 Na planície, ajuste em `scripts/armor_ai.gd` o `VOLLEY_GAP` (intervalo entre tiros inimigos) e o `error_rate` (quanto maior, pior a mira). A vida e o dano dos tanques estão em `scripts/plains_mission.gd`.

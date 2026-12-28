@@ -41,8 +41,8 @@ func _ready() -> void:
 
 func _build_column(next: int) -> void:
 	_add_column(430)
-	var title := _label(column, "LINHA\nDE FOGO", 76, ACCENT)
-	title.add_theme_constant_override("line_spacing", -26)
+	var title := _heading(column, "LINHA\nDE FOGO", 76)
+	title.add_theme_constant_override("line_spacing", -12)
 
 	campaign = _button(column, "", 22, ACCENT, DARK, func() -> void:
 		mission_chosen.emit(next, MissionList.ALL[next].get("night_only", false)))
