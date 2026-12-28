@@ -32,6 +32,7 @@ func _configure() -> void:
 	view_distance = 800.0
 	player_spawn = Vector3(-16, 0, 194)
 	dirt = MUD
+	sea_level = WATER
 	_noise.seed = 23
 	_noise.frequency = 0.0075
 	_noise.fractal_octaves = 3
@@ -96,6 +97,8 @@ func _build() -> void:
 		_build_site(s)
 	_build_pickup()
 	_build_jungle()
+	_grass(PAD, 8.3, GRASS)
+	_grass(PICKUP, 5.5, MOSS)
 
 
 func _build_water() -> void:
@@ -262,6 +265,7 @@ func _draw_block(shape: Mesh, places: Array, low: bool) -> void:
 		mm.set_instance_color(i, leaf.darkened(_rng.randf() * 0.2))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
+	mi.extra_cull_margin = 1.5
 	mi.position = center
 	if low:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -304,10 +308,7 @@ func _collide_trees(kinds: Array, scales: Array[float]) -> void:
 
 func _tree_mesh(trunk: Array, leaves: Array) -> ArrayMesh:
 	var bark := Kit.mat(Color(0.34, 0.26, 0.18))
-	var leaf := StandardMaterial3D.new()
-	leaf.vertex_color_use_as_albedo = true
-	leaf.vertex_color_is_srgb = true
-	leaf.roughness = 1.0
+	var leaf := _leaf_material()
 	var out := ArrayMesh.new()
 	for part: Array in [[trunk, bark], [leaves, leaf]]:
 		if part[0].is_empty():

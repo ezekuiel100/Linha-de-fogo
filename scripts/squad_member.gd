@@ -177,11 +177,12 @@ func _fire() -> void:
 		Shell.launch(from, dir * 85.0, 140.0, self, Shell.Kind.ROCKET).thin_trail()
 		Sfx.play_at("rocket", from, 1.0, 200.0)
 	else:
+		Fx.root.soldier_casing(_body.muzzle, velocity)
 		var sniper := role == Role.SNIPER
 		var hit := randf() < (0.85 if sniper else 0.55)
 		if hit:
 			_focus.take_damage(75.0 if sniper else 18.0, from)
-			Fx.root.impact(_point, -dir, Color(0.5, 0.08, 0.06), false)
+			Fx.root.impact(_point, -dir, Color(0.5, 0.08, 0.06))
 		Fx.root.tracer(_body.muzzle.global_position, _point if hit else _point + Vector3.RIGHT, Color("8ddeff"))
 		Sfx.play_at("sniper_shot" if sniper else "enemy_shot", from, -4.0)
 	_shot_cd = INTERVAL[role]

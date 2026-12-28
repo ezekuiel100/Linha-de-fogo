@@ -3,6 +3,7 @@ extends NavigationRegion3D
 ## Base dos mapas: céu, terreno, limites, navegação e construções reaproveitáveis.
 ## Cada missão tem seu mapa no arquivo *_world.gd correspondente.
 
+const WallSection := preload("res://scripts/wall_section.gd")
 const Night := preload("res://scripts/night.gd")
 
 const SAND := Color(0.8, 0.62, 0.39)
@@ -52,6 +53,7 @@ var enemy_spawns: Array[Dictionary] = []
 ## Navegação à parte para os tanques, que são largos demais para a da infantaria.
 var tank_map := RID()
 
+var _foliage: ShaderMaterial
 var _noise := FastNoiseLite.new()
 var _rng := RandomNumberGenerator.new()
 
@@ -67,6 +69,59 @@ func _ready() -> void:
 	_build_limits()
 	_define_enemies()
 	_bake()
+
+
+## Um material para todas as folhas do mapa. A selva tem no máximo dois helicópteros.
+func _leaf_material() -> ShaderMaterial:
+	if not _foliage:
+		_foliage = ShaderMaterial.new()
+		_foliage.shader = preload("res://scripts/foliage.gdshader")
+	return _foliage
+
+
+func _process(_delta: float) -> void:
+	if not _foliage:
+		return
+	var aircraft := get_tree().get_nodes_in_group("airframes")
+	for i in 2:
+		var wind := Vector4.ZERO
+		if i < aircraft.size():
+			var model: Airframe = aircraft[i]
+			var p := model.rotor.global_position
+			wind = Vector4(p.x, p.y, p.z, model.rotor_power)
+		_foliage.set_shader_parameter("rotor_a" if i == 0 else "rotor_b", wind)
+
+
+## Tufos ao redor da área de pouso. Um único lote, sem colisões.
+func _grass(center: Vector2, radius: float, tint: Color) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 88
+	var blade := PrismMesh.new()
+	blade.size = Vector3(0.16, 0.72, 0.058)
+	# A origem de cada instância fica na raiz para que só a ponta se curve.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.append_from(blade, 0, Transform3D(Basis.IDENTITY, Vector3.UP * 0.36))
+	st.set_material(_leaf_material())
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.use_colors = true
+	batch.mesh = st.commit()
+	batch.instance_count = 48 * 9
+	for i in 48:
+		var p := center + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(radius, radius + 4.0)
+		for j in 9:
+			var turn := Basis(Vector3.UP, TAU * j / 9.0)
+			var tilt := turn * Basis(Vector3.RIGHT, rng.randf_range(0.2, 1.0))
+			var shape := tilt.scaled(Vector3.ONE * rng.randf_range(0.65, 1.25))
+			var at := ground(p.x, p.y, -0.06) + turn.z * 0.14
+			batch.set_instance_transform(i * 9 + j, Transform3D(shape, at))
+			batch.set_instance_color(i * 9 + j, tint.lightened(rng.randf() * 0.16))
+	var patch := MultiMeshInstance3D.new()
+	patch.multimesh = batch
+	patch.extra_cull_margin = 1.0
+	patch.visibility_range_end = 120.0
+	add_child(patch)
 
 
 func _exit_tree() -> void:
@@ -253,25 +308,36 @@ func _bake() -> void:
 
 # --- Construções -----------------------------------------------------------
 
+func _section(target: Node3D, size: Vector3, center: Vector3, yaw: float, tint: Color) -> void:
+	var panel := WallSection.new()
+	panel.position = center
+	panel.rotation.y = yaw
+	target.add_child(panel)
+	panel.build(size, tint)
+
+
+## A viga contínua e os cantos sustentam o telhado mesmo depois de uma explosão.
 func _wall(target: Node3D, center: Vector3, length: float, h: float, yaw: float,
-		open_w := 0.0, open_low := 0.0, open_high := 0.0) -> void:
+		open_w: float, open_low: float, open_high: float) -> void:
 	const T := 0.3
+	const POST := 0.48
 	var b := Basis(Vector3.UP, yaw)
 	var rot := Vector3(0, yaw, 0)
-	if open_w <= 0.0:
-		Kit.solid_box(target, Vector3(length, h, T), center + Vector3(0, h / 2.0, 0), CLAY, rot)
-		return
-	var side := (length - open_w) / 2.0
+	Kit.solid_box(target, Vector3(length, h - open_high, T), center + Vector3.UP * (h + open_high) / 2, CLAY, rot)
+	var side := (length - open_w) / 2.0 - POST
 	for s: float in [-1.0, 1.0]:
-		Kit.solid_box(target, Vector3(side, h, T), center + b * Vector3(s * (open_w + side) / 2.0, h / 2.0, 0), CLAY, rot)
-	Kit.solid_box(target, Vector3(open_w, h - open_high, T), center + Vector3(0, (h + open_high) / 2.0, 0), CLAY, rot)
+		var corner := center + b * Vector3(s * (length - POST) / 2, open_high / 2, 0)
+		Kit.solid_box(target, Vector3(POST, open_high, T), corner, CLAY_DARK, rot)
+		var at := center + b * Vector3(s * (open_w + side) / 2, open_high / 2, 0)
+		_section(target, Vector3(side, open_high, T), at, yaw, CLAY)
 	if open_low > 0.0:
-		Kit.solid_box(target, Vector3(open_w, open_low, T), center + Vector3(0, open_low / 2.0, 0), CLAY, rot)
+		_section(target, Vector3(open_w, open_low, T), center + Vector3.UP * open_low / 2, yaw, CLAY)
 
 
 func _house(pos: Vector3, yaw: float, w: float, d: float) -> Vector3:
 	const H := 3.1
 	var b := Kit.body(self, pos, yaw)
+	Sfx.room(b, AABB(Vector3(-w / 2, 0, -d / 2), Vector3(w, H, d)))
 	_wall(b, Vector3(0, 0, d / 2.0), w, H, 0.0, 1.6, 0.0, 2.3)
 	_wall(b, Vector3(0, 0, -d / 2.0), w, H, 0.0, 1.4, 1.0, 2.1)
 	_wall(b, Vector3(-w / 2.0, 0, 0), d, H, PI / 2.0, 1.4, 1.0, 2.1)
@@ -371,7 +437,7 @@ func _wall_ruin(pos: Vector3, yaw: float) -> void:
 	var heights := [1.2, 2.1, 1.5, 0.8]
 	for i in 4:
 		var h: float = heights[i]
-		Kit.solid_box(b, Vector3(1.5, h + 1.0, 0.4), Vector3(-2.25 + i * 1.5, h / 2.0 - 0.5, 0), CLAY.darkened(i * 0.03))
+		_section(b, Vector3(1.5, h + 1.0, 0.4), Vector3(-2.25 + i * 1.5, h / 2.0 - 0.5, 0), 0.0, CLAY.darkened(i * 0.03))
 
 
 func _cactus(pos: Vector3) -> void:

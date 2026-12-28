@@ -515,11 +515,12 @@ func _fire_bullet(from: Vector3, aim: Vector3, damage: float) -> void:
 			hit.collider.take_damage(damage)
 		elif hit.collider is Armor:
 			hit.collider.take_bullet(damage * 0.5, global_position, hit.position)
-			Fx.root.impact(to, hit.normal, Color(1.0, 0.8, 0.4), false)
+			Fx.root.impact(to, hit.normal, Color(1.0, 0.8, 0.4))
 			Sfx.play_at("ping", to, -10.0)
 		else:
-			Fx.root.impact(to, hit.normal, World.dirt)
+			Fx.root.impact(to, hit.normal, World.dirt, hit.collider)
 			Sfx.play_at("impact", to, -6.0)
+	Fx.root.soldier_casing(_muzzle, velocity)
 	Fx.root.tracer(from, to, Color(1.0, 0.45, 0.25))
 	Fx.root.flash(from)
 

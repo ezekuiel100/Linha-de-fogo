@@ -8,6 +8,7 @@ var paint := Color(0.29, 0.34, 0.27)
 var armed := false
 ## Nariz e cabine do piloto: somem na visão em primeira pessoa.
 var nose := Node3D.new()
+var rotor_power := 0.0
 var rotor := Node3D.new()
 var tail := Node3D.new()
 var stripe := Color(0.85, 0.83, 0.75)
@@ -21,6 +22,7 @@ func _init(color := Color(0.29, 0.34, 0.27), with_weapons := false) -> void:
 
 
 func _ready() -> void:
+	add_to_group("airframes")
 	var dark := Color(0.14, 0.15, 0.15)
 	var glass := Color(0.12, 0.17, 0.21)
 	# Cabine aberta dos lados, para se ver a paisagem de dentro.
@@ -81,6 +83,7 @@ func _ready() -> void:
 
 
 func spin(delta: float, power := 1.0) -> void:
+	rotor_power = power
 	rotor.rotation.y = fposmod(rotor.rotation.y + delta * 24.0 * power, TAU)
 	tail.rotation.x = fposmod(tail.rotation.x + delta * 34.0 * power, TAU)
 
@@ -92,4 +95,5 @@ func wash(ground_y: float, reach := 14.0) -> void:
 
 
 func still() -> void:
+	rotor_power = 0.0
 	_dust.emitting = false

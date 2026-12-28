@@ -87,7 +87,7 @@ func _valid(body: CollisionObject3D) -> bool:
 		return body.is_alive()
 	if body is Armor:
 		return body.alive and body.team == Armor.Team.ENEMY
-	return body is Crushable and body.is_in_group("crushable")
+	return body.is_in_group("masonry") or body.is_in_group("crushable")
 
 
 func _mark() -> void:

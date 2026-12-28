@@ -27,6 +27,7 @@ func _configure() -> void:
 func _build() -> void:
 	_build_camp()
 	_build_approach()
+	_grass(LANDING, 5.0, Color("997637"))
 	if not weather.is_empty():
 		for p: Vector3 in [Vector3(-21, 4.9, 2.5), Vector3(21, 4.9, 0.5)]:
 			Night.beacon(self, p, ACCENT)
@@ -58,7 +59,7 @@ func drop_mast() -> void:
 	tw.tween_callback(func() -> void:
 		Sfx.play_at("explosion", _mast.global_position + Vector3(0, 0, -6), -4.0, 200.0)
 		for i in 5:
-			Fx.root.impact(_mast.global_position + Vector3(0, 0, -2.0 - i * 2.4), Vector3.UP, SAND, false))
+			Fx.root.impact(_mast.global_position + Vector3(0, 0, -2.0 - i * 2.4), Vector3.UP, SAND))
 
 
 func _build_camp() -> void:

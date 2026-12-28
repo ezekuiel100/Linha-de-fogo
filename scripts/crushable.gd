@@ -26,7 +26,7 @@ func crush(dir: Vector3) -> void:
 	_down = true
 	collision_layer = 0
 	remove_from_group("crushable")
-	Fx.root.impact(global_position + Vector3(0, 0.6, 0), Vector3.UP, World.dirt, false)
+	Fx.root.impact(global_position + Vector3(0, 0.6, 0), Vector3.UP, World.dirt)
 	Sfx.play_at("crack", global_position, 0.0)
 	var tw := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	if tall:

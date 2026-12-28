@@ -23,7 +23,7 @@ func _ready() -> void:
 				Progress.owned.append(Career.part_id(i, slot, k))
 	var parts := {
 		"career": _career, "secrets": _secrets, "dossiers": _dossiers, "career_views": _career_views, "weather": _weather, "shadow": _shadow, "squad": _squad,
-		"movement": _movement, "views": _views, "shooting": _shooting,
+		"effects": _effects, "movement": _movement, "views": _views, "shooting": _shooting,
 		"pistol": _pistol, "arsenal": _arsenal, "hands": _hands, "grenade": _grenade, "mission": _mission,
 		"stealth": _stealth_and_patrol, "combat": _combat_and_defeat, "kinds": _kinds, "kinds_views": _kinds_views, "voices": _voices,
 		"patrol": _patrol, "boat": _patrol, "tank": _tank, "plains": _plains, "chopper": _chopper, "missile": _missile,
@@ -41,14 +41,13 @@ func _ready() -> void:
 			await parts[key].call()
 	# Em tempo acelerado, o áudio ainda pode estar tocando ao terminar a cena.
 	# Dê tempo ao mixer para liberar as vozes antes de encerrar o Godot.
-	if DisplayServer.get_name() == "headless":
-		for kind in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
-			for sound in get_tree().root.find_children("*", kind, true, false):
-				sound.stop()
-		get_tree().paused = true
-		for i in 6:
-			OS.delay_msec(20)
-			await get_tree().process_frame
+	for kind in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
+		for sound in get_tree().root.find_children("*", kind, true, false):
+			sound.stop()
+	get_tree().paused = true
+	for i in 6:
+		OS.delay_msec(20)
+		await get_tree().process_frame
 	print("RESULTADO: ", "OK" if failures == 0 else "%d FALHA(S)" % failures)
 	get_tree().quit(failures)
 
@@ -111,6 +110,68 @@ func aim_at(target: Vector3) -> void:
 func freeze(on: bool) -> void:
 	for e: Enemy in main.enemies:
 		e.set_physics_process(not on)
+
+
+func _effects() -> void:
+	freeze(true)
+	main.squad.anchor = player.global_position
+	main.squad.holding = true
+	var fx := Fx.root
+	var at := Vector3(-10.5, 1.5, -27.5)
+	place(Vector3(-10.5, 0.1, -24), at)
+	await wait(0.3)
+	var outside := Sfx.play("shot", -30.0)
+	check("tiro ao ar livre", outside.bus == &"Master")
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.BACK, at + Vector3.FORWARD, Game.LAYER_WORLD)
+	var space := player.get_world_3d().direct_space_state
+	var wall: Node3D = space.intersect_ray(q).collider
+	check("F4 aceita a parede como alvo", main.squad._valid(wall))
+	check("alvenaria protege o interior", wall.is_in_group("masonry")
+		and Blast._damage_at(q.from, q.to, 7, 165) == 0)
+	press("fire")
+	await wait(0.05)
+	release("fire")
+	check("marca presa à parede", not fx._holes.is_empty() and fx._holes.back().get_parent() == wall)
+	check("ejeção de cápsula", not fx._casings.is_empty())
+	await shot("fx_disparo")
+	if fx._casings.is_empty() or fx._holes.is_empty():
+		return
+	var casing: RigidBody3D = fx._casings.back()
+	await wait(1.5)
+	check("cápsula fica no piso", absf(casing.global_position.y) < 0.08, str(casing.global_position))
+	await shot("fx_parede")
+	place(Vector3(-10.5, 0.1, -20), at)
+	await wait(0.2)
+	var mark: Node3D = fx._holes.back()
+	Blast.at(at + Vector3.BACK * 0.4, Grenade.RADIUS, Grenade.DAMAGE)
+	await wait(0.24)
+	await shot("fx_explosao")
+	check("brecha remove colisão e marca", space.intersect_ray(q).is_empty() and not is_instance_valid(mark))
+	check("tiro e explosão atravessam a brecha", Blast._damage_at(q.from, q.to, 7, 165) > 0)
+	check("destroços e onda de poeira", not fx._debris.is_empty() and fx.get_children().any(func(p: Node) -> bool:
+		return p is CPUParticles3D and p.emission_shape == CPUParticles3D.EMISSION_SHAPE_RING))
+	var roof := PhysicsRayQueryParameters3D.create(q.to, q.to + Vector3.UP * 4, Game.LAYER_WORLD)
+	check("telhado preservado", not space.intersect_ray(roof).is_empty())
+	await wait(2.4)
+	await shot("fx_brecha")
+	var route := NavigationServer3D.map_get_path(player.get_world_3d().navigation_map,
+		Vector3(-10.6, 0, -25), Vector3(-10.6, 0, -30), true)
+	var direct := not route.is_empty()
+	for point in route:
+		direct = direct and absf(point.x + 10.6) < 0.7
+	check("rota da infantaria pela abertura", direct, str(route))
+	check("jogador atravessa a brecha", await walk_to(Vector3(-10.5, 0, -30), 3.0))
+	await wait(0.6)
+	var inside := Sfx.play("shot", -30.0)
+	check("reverberação na casa", inside.bus == Sfx.ROOM_BUS and Sfx._wind_player.volume_db < -34)
+	check("casa girada e área externa", Sfx.indoors(Vector3(13, 1, -33)) and not Sfx.indoors(Vector3(0, 1, -33)))
+	await wait(4.2)
+	check("fragmentos temporários", not is_instance_valid(casing) and not is_instance_valid(fx._debris.back()))
+	# A rajada ultrapassa o limite da fila quando a primeira cápsula já expirou.
+	for i in Fx.MAX_CASINGS + 1:
+		fx.casing(at, Vector3.UP, false)
+	await wait(0.1)
+	check("limite de cápsulas", fx._casings.size() == Fx.MAX_CASINGS and is_instance_valid(fx._casings.front()))
 
 
 func _squad() -> void:
@@ -1579,6 +1640,9 @@ func _chopper() -> void:
 	await tap("interact")
 	await wait(0.4)
 	check("jogador no helicóptero", player.vehicle == c and m.step == JungleMission.Step.RADARS)
+	await wait(0.4) # O vento começa na metade da rotação de voo.
+	var rotor: Vector4 = w._foliage.get_shader_parameter("rotor_a")
+	check("vento do rotor na folhagem", rotor.w > 0 and Vector3(rotor.x, rotor.y, rotor.z).distance_to(c._airframe.rotor.global_position) < 0.5)
 	await shot("55_cabine_no_chao")
 	press("move_forward")
 	await wait(1.0)
@@ -2549,6 +2613,7 @@ func _base() -> void:
 	var m: BaseMission = main.mission
 	var w: BaseWorld = main.world
 	var hud: Hud = main.hud
+	check("acústica do treino e do convés", Sfx.indoors(Vector3(0, 7, 3)) and not Sfx.indoors(player.camera.global_position))
 	check("começa no convés, desarmado", m.place == "Convés" and player.weapon.holstered and not player.weapon.visible)
 	await tap("fire")
 	check("não atira fora do treino", player.weapon.ammo == 30 and player.weapon.shots == 0)

@@ -194,19 +194,19 @@ func _fire_machine_gun(delta: float) -> void:
 		to = hit.position
 		if hit.collider is Enemy:
 			hit.collider.take_damage(mg_damage, global_position)
-			Fx.root.impact(to, hit.normal, Color(0.5, 0.08, 0.06), false)
+			Fx.root.impact(to, hit.normal, Color(0.5, 0.08, 0.06))
 			var kills: Array[bool] = [not hit.collider.is_alive()]
 			hit_result.emit(kills)
 		elif hit.collider is Player:
 			hit.collider.take_damage(7.0, global_position)
 		elif hit.collider is Armor:
-			Fx.root.impact(to, hit.normal, Color(1.0, 0.8, 0.4), false)
+			Fx.root.impact(to, hit.normal, Color(1.0, 0.8, 0.4))
 			Sfx.play_at("ping", to, -8.0)
 			if hit.collider.team != team and hit.collider.take_bullet(mg_armor_damage, global_position, to):
 				var kills: Array[bool] = [not hit.collider.alive]
 				hit_result.emit(kills)
 		else:
-			Fx.root.impact(to, hit.normal, World.dirt)
+			Fx.root.impact(to, hit.normal, World.dirt, hit.collider)
 	Fx.root.tracer(from, to, Color(1.0, 0.8, 0.45), mg_tracer.x, mg_tracer.y)
 	Fx.root.flash(from)
 	Sfx.play_at("machine_gun", from, 0.0)

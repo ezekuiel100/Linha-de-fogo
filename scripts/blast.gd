@@ -47,6 +47,16 @@ static func at(pos: Vector3, radius: float, damage: float, skip: Armor = null, a
 		var amount := _damage_at(pos, player.chest(), radius, damage) * PLAYER_SCALE
 		if amount > 0.0:
 			player.take_damage(amount, pos, true)
+	# Primeiro calcula a proteção de todas as paredes intactas. Uma brecha
+	# só deixa passar os próximos disparos e explosões.
+	var origin := pos + Vector3.UP * 0.2
+	var reach := minf(radius * 0.48, damage / 55.0)
+	var broken := tree.get_nodes_in_group("masonry").filter(func(panel: Node) -> bool:
+		return panel.exposed(origin, reach))
+	for panel in broken:
+		panel.collapse(origin)
+	if not broken.is_empty():
+		Sfx.play_at("crack", pos, 1.0)
 	return kills
 
 

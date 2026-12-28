@@ -104,7 +104,7 @@ func _land(hit: Dictionary) -> void:
 	if kind == Kind.FLAK:
 		if hit.collider is Player:
 			hit.collider.take_damage(damage * 0.5, _origin)
-		Fx.root.impact(hit.position, hit.normal, Color(1.0, 0.6, 0.3), false)
+		Fx.root.impact(hit.position, hit.normal, Color(1.0, 0.6, 0.3))
 		Sfx.play_at("impact", hit.position, -4.0)
 	else:
 		kills.append_array(Blast.at(hit.position + hit.normal * 0.2, radius, splash, target, 0.25))

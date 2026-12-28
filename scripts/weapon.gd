@@ -309,12 +309,12 @@ func _fire() -> void:
 
 ## Nas armas manuais a cápsula só sai quando a ação abre.
 func _eject() -> void:
-	if scoped() or not hands_free():
+	if not hands_free():
 		return
 	var port := Vector3(0.034, 0.021, 0.012)
 	if gun.kind == Gun.Kind.PISTOL:
 		port = Vector3(0.018, 0.01, -0.012)
-	var velocity := player.velocity + gun.global_basis * Vector3(2.0, 1.25, 0.55)
+	var velocity := player.velocity + gun.global_basis * Vector3(1.65, 1.45, -0.35)
 	Fx.root.casing(gun.to_global(port), velocity, gun.shell_by_shell)
 
 
@@ -351,7 +351,7 @@ func _fire_bullets() -> void:
 					amount *= gun.head_mult
 					head_hurt[target] = head_hurt.get(target, 0.0) + amount
 				hurt[target] = hurt.get(target, 0.0) + amount
-				Fx.root.impact(to, hit.normal, Color(0.85, 0.8, 0.7), false)
+				Fx.root.impact(to, hit.normal, Color(0.85, 0.8, 0.7))
 			elif target is Enemy:
 				var head: bool = target.is_head(to)
 				var plated: bool = target.is_plated(from, head)
@@ -359,16 +359,16 @@ func _fire_bullets() -> void:
 					amount *= gun.head_mult
 					head_hurt[target] = head_hurt.get(target, 0.0) + amount
 				hurt[target] = hurt.get(target, 0.0) + amount
-				Fx.root.impact(to, hit.normal, Color(1.0, 0.8, 0.4) if plated else Color(0.5, 0.08, 0.06), false)
+				Fx.root.impact(to, hit.normal, Color(1.0, 0.8, 0.4) if plated else Color(0.5, 0.08, 0.06))
 				sound = "ping" if plated else "body"
 			elif target is Armor:
 				# Blindagem só solta faísca; equipamento comum estraga aos poucos.
 				impacts[target] = to
 				hurt[target] = hurt.get(target, 0.0) + amount * 0.2
-				Fx.root.impact(to, hit.normal, Color(1.0, 0.8, 0.4), false)
+				Fx.root.impact(to, hit.normal, Color(1.0, 0.8, 0.4))
 				sound = "ping"
 			else:
-				Fx.root.impact(to, hit.normal, World.dirt)
+				Fx.root.impact(to, hit.normal, World.dirt, hit.collider)
 			if not heard.has(sound):
 				heard[sound] = true
 				Sfx.play_at(sound, to, {"impact": -4.0, "ping": -6.0}.get(sound, 0.0))

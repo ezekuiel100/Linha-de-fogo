@@ -3,7 +3,11 @@ extends Node
 ## Para trocar por gravações, basta colocar outro AudioStream em `_sounds`.
 
 const RATE := 22050
+const ROOM_BUS := &"Interior"
+const LOCAL_FX := ["shot", "shot_heavy", "shot_long", "shot_silenced", "machine_gun",
+	"rocket", "reload", "reload_heavy", "pump", "shell", "swap", "click", "throw", "step", "impact"]
 
+var _wind_player := AudioStreamPlayer.new()
 var _sounds: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
 
@@ -46,11 +50,45 @@ func _ready() -> void:
 	_sounds["shell"] = _clicks([0.2, 0.26], 0.4)
 	_sounds["reload_heavy"] = _clicks([0.2, 0.9, 1.0, 1.9, 2.6, 2.7, 3.5, 3.6], 4.2)
 
-	var wind := AudioStreamPlayer.new()
-	wind.stream = _sounds["wind"]
-	wind.volume_db = -22.0
-	add_child(wind)
-	wind.play()
+	# Reflexões curtas das paredes, com a cauda abafada pelas superfícies.
+	var index := AudioServer.bus_count
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(index, ROOM_BUS)
+	var reverb := AudioEffectReverb.new()
+	reverb.predelay_msec = 19.0
+	reverb.room_size = 0.58
+	reverb.damping = 0.54
+	reverb.wet = 0.46
+	reverb.dry = 0.88
+	AudioServer.add_bus_effect(index, reverb)
+	_wind_player.stream = _sounds["wind"]
+	_wind_player.volume_db = -22.0
+	add_child(_wind_player)
+	_wind_player.play()
+
+
+## Volumes locais acompanham a rotação da casa e saem junto com o mapa.
+func room(node: Node3D, bounds: AABB) -> void:
+	node.set_meta("room_bounds", bounds)
+	node.add_to_group("rooms")
+
+
+func indoors(pos: Vector3) -> bool:
+	for node: Node3D in get_tree().get_nodes_in_group("rooms"):
+		var bounds: AABB = node.get_meta("room_bounds")
+		if bounds.has_point(node.to_local(pos)):
+			return true
+	return false
+
+
+func _listener_inside() -> bool:
+	var camera := get_viewport().get_camera_3d()
+	return camera != null and indoors(camera.global_position)
+
+
+func _process(delta: float) -> void:
+	var target := -37.0 if _listener_inside() else -22.0
+	_wind_player.volume_db = move_toward(_wind_player.volume_db, target, delta * 32.0)
 
 
 func stream(sound: String) -> AudioStream:
@@ -59,6 +97,8 @@ func stream(sound: String) -> AudioStream:
 
 func play(sound: String, volume_db := 0.0, pitch_var := 0.05, pitch := 1.0) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
+	if sound in LOCAL_FX and _listener_inside():
+		p.bus = ROOM_BUS
 	p.stream = _sounds[sound]
 	p.volume_db = volume_db
 	p.pitch_scale = pitch * randf_range(1.0 - pitch_var, 1.0 + pitch_var)
@@ -70,6 +110,8 @@ func play(sound: String, volume_db := 0.0, pitch_var := 0.05, pitch := 1.0) -> A
 
 func play_at(sound: String, pos: Vector3, volume_db := 0.0, max_dist := 120.0) -> void:
 	var p := AudioStreamPlayer3D.new()
+	if indoors(pos):
+		p.bus = ROOM_BUS
 	p.stream = _sounds[sound]
 	p.volume_db = volume_db
 	p.unit_size = 12.0

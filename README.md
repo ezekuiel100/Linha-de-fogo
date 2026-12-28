@@ -89,7 +89,7 @@ No **Deserto** e na **Planície**, de dia ou à noite, três aliados acompanham 
 
 - O **médico** procura quem está mais ferido por perto, inclusive você. Recupera até 30 de vida a cada 9 segundos e precisa chegar a 4,5 m, sem obstáculos no caminho.
 - O **atirador de elite** cobre a equipe a até 135 m. Ele e o médico revidam quando o inimigo dá o alarme.
-- O **especialista em explosivos** lança foguetes contra alvos marcados. Use F4 nos sacos de areia da entrada do acampamento, em cercas, canhões ou blindados. Mantenha a equipe a pelo menos 9 m do alvo. Para sabotar a antena, use E como antes.
+- O **especialista em explosivos** lança foguetes contra alvos marcados. Use F4 nos sacos de areia da entrada do acampamento, em paredes de alvenaria, cercas, canhões ou blindados. Mantenha a equipe a pelo menos 9 m do alvo. Para sabotar a antena, use E como antes.
 
 **F1** reúne o grupo. **F2** fixa a defesa onde você está. **F4** dá prioridade ao alvo na mira por até 20 segundos. Quando ele cai, os soldados voltam à ordem anterior. F1 e F2 também cancelam o ataque.
 
@@ -196,6 +196,14 @@ Para ver o ferrolho do rifle de precisão, solte a mira logo depois de atirar. A
 | Rifle de precisão | 5 + 25 | 90 m | Luneta, e um tiro no corpo derruba todos, menos o blindado pesado de frente; lento, e impreciso sem a luneta |
 | Metralhadora | 100 + 100 | 80 m | Fogo contínuo; pesada, com recarga de 4,4 s |
 | Lança-foguete | 1 + 5 | 75 m | Grupos, veículos e canhões; o estouro também fere quem atira |
+
+### Combate e cobertura
+
+- Granadas, foguetes e tiros de canhão abrem brechas nas casas de alvenaria do Deserto e da Planície e nas ruínas do Deserto e da Selva. Mire entre o canto e a porta ou janela. O teto e os pilares ficam de pé.
+- A parede ainda protege da explosão que a derruba. Depois, tiros e soldados podem atravessar a abertura. Com o esquadrão, use **F4** para pedir ao especialista que abra a passagem.
+- Tiros deixam marcas na superfície atingida. As armas do jogador e dos soldados próximos ejetam cápsulas que quicam no chão. Explosões perto do solo lançam destroços e levantam uma onda de poeira.
+- Nas casas e abaixo do convés, os disparos e os passos reverberam e o vento fica mais baixo. Isso não muda o alcance da audição dos guardas.
+- Quando o helicóptero voa baixo, o vento das pás inclina o capim das zonas de pouso, as samambaias e as copas da selva.
 
 ### Missão 1: deserto
 
@@ -400,7 +408,9 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/hud.gd` | Interface e menus |
 | `scripts/game.gd` | Teclas e preferências |
 | `scripts/kit.gd` | Peças low poly usadas no cenário |
-| `scripts/fx.gd` | Efeitos visuais: tiros, explosões e fumaça |
+| `scripts/fx.gd` | Marcas de tiro, cápsulas, destroços, poeira, explosões e fumaça |
+| `scripts/wall_section.gd` | Destruição de paredes e rotas de infantaria pelas brechas |
+| `scripts/foliage.gdshader` | Movimento da vegetação sob os rotores |
 | `scripts/sfx.gd` | Sons |
 | `scripts/voices.gd` e `audio/voices` | Falas dos inimigos: frases, prioridade e gravações |
 
@@ -437,6 +447,8 @@ GODOT=/caminho/do/Godot_console.exe tests/run.sh
 Os testes rodam sem abrir janela e gravam os registros em `tests/out`.
 
 A suíte inclui as missões, o esquadrão e os veículos nos dois períodos. Use `--part=squad` para testar as ordens, os áudios, a cura e o combate no Deserto e na Planície. Para repetir só a missão da selva à noite, use `godot --headless --fixed-fps 60 --path . res://tests/smoke.tscn -- --test --part=jungle --night`.
+
+Use `--part=effects` para verificar a ejeção, a marca de tiro, a explosão, a passagem pela brecha e a acústica da casa. Com vídeo, esse teste salva as imagens `fx_*.png` em `tests/out`. O teste `--part=chopper` confere se a posição e a potência do rotor chegam ao material da vegetação.
 
 Use `--part=base` para percorrer as salas a pé e conferir a bancada, o treino, o mapa, as fichas, o elevador e o convés. Com vídeo, `--part=base_views` fotografa cada lugar e cada tela, e `--view=` limita a um grupo (`salas`, `movimento` ou `telas`) ou a uma sala, como `--view=hangar`.
 

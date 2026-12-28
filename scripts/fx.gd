@@ -2,11 +2,18 @@ class_name Fx
 extends Node3D
 ## Efeitos visuais: traçantes, faíscas, marcas de tiro, explosões e fumaça.
 
-const MAX_HOLES := 80
+const MAX_HOLES := 100
+const MAX_CASINGS := 48
+const MAX_DEBRIS := 40
 
 static var root: Fx
 
 var _holes: Array[Node3D] = []
+var _casings: Array[Node3D] = []
+var _debris: Array[Node3D] = []
+var _scorches: Array[Node3D] = []
+var _rng := RandomNumberGenerator.new()
+var _dust_mesh: QuadMesh
 
 
 func _ready() -> void:
@@ -31,22 +38,60 @@ func tracer(from: Vector3, to: Vector3, color: Color, speed := 260.0, thick := 0
 	tw.tween_callback(mi.queue_free)
 
 
-## Ejeção puramente visual. A cápsula segue em queda livre mesmo se a câmera virar.
-func casing(pos: Vector3, velocity: Vector3, shell: bool) -> void:
-	var r := 0.011 if shell else 0.006
-	var length := 0.06 if shell else 0.036
-	var body := Kit.cylinder(self, r, r, length, pos, Color("ab3021") if shell else Gun.BRASS)
-	var rim := Kit.cylinder(body, r * 1.1, r * 1.1, 0.009, Vector3.UP * length * 0.45, Gun.BRASS.darkened(0.18))
-	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+## As peças só colidem com o cenário. Não bloqueiam tiros, pessoas ou veículos.
+func _fragment(pos: Vector3, velocity: Vector3, size: Vector3, brass: bool) -> RigidBody3D:
+	var body := RigidBody3D.new()
+	body.collision_layer = 0
+	body.collision_mask = Game.LAYER_WORLD
+	body.continuous_cd = brass
+	body.physics_material_override = PhysicsMaterial.new()
+	body.physics_material_override.bounce = 0.42 if brass else 0.24
+	body.physics_material_override.friction = 0.75
+	body.linear_velocity = velocity
+	body.angular_velocity = Vector3(11, _rng.randf_range(-19, 19), 8)
+	body.position = pos
+	body.rotation = Vector3(PI / 2, _rng.randf_range(-0.3, 0.3), 0)
+	var shape := BoxShape3D.new()
+	shape.size = size
+	Kit.collider(body, shape, Vector3.ZERO)
+	add_child(body)
+	_retain(_casings if brass else _debris, body, MAX_CASINGS if brass else MAX_DEBRIS)
 	var tw := body.create_tween()
-	tw.tween_method(func(t: float) -> void:
-		body.global_position = pos + velocity * t + Vector3.DOWN * 4.9 * t * t
-		body.rotation = Vector3(1.57 + t * 13.0, t * 21.0, 0.0), 0.0, 0.45, 0.45)
+	tw.tween_interval(5.0 if brass else 7.0)
 	tw.tween_callback(body.queue_free)
+	return body
 
 
-func impact(pos: Vector3, normal: Vector3, color: Color, hole := true) -> void:
+## A superfície que recebeu a marca pode ter caído antes de chegar sua vez na fila.
+func _retain(queue: Array[Node3D], item: Node3D, limit: int) -> void:
+	queue.append(item)
+	if queue.size() > limit:
+		var oldest: Variant = queue.pop_front()
+		if is_instance_valid(oldest):
+			oldest.queue_free()
+
+
+func casing(pos: Vector3, velocity: Vector3, shell: bool) -> void:
+	var r := 0.012 if shell else 0.007
+	var length := 0.06 if shell else 0.04
+	var body := _fragment(pos, velocity * _rng.randf_range(0.88, 1.12), Vector3(2 * r, length, 2 * r), true)
+	var tube := Kit.cylinder(body, r, r, length, Vector3.ZERO, Color("ab3021") if shell else Gun.BRASS)
+	var rim := Kit.cylinder(body, r * 1.1, r * 1.1, 0.009, Vector3.UP * length * 0.45, Gun.BRASS.darkened(0.18))
+	tube.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func soldier_casing(muzzle: Marker3D, speed: Vector3) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam and cam.global_position.distance_squared_to(muzzle.global_position) > 30.0 * 30.0:
+		return
+	var port := muzzle.position
+	port.x += 0.05
+	port.z = -0.42
+	casing(muzzle.get_parent_node_3d().to_global(port), speed + muzzle.global_basis * Vector3(2, 1.4, 0.5), false)
+
+
+func impact(pos: Vector3, normal: Vector3, color: Color, surface: Node3D = null) -> void:
 	var p := CPUParticles3D.new()
 	var m := BoxMesh.new()
 	m.size = Vector3.ONE * 0.06
@@ -67,15 +112,23 @@ func impact(pos: Vector3, normal: Vector3, color: Color, hole := true) -> void:
 	p.global_position = pos
 	p.emitting = true
 
-	if not hole or pos.y < World.sea_level + 0.6:
+	if not surface is StaticBody3D or not (surface.collision_layer & Game.LAYER_WORLD):
 		return
-	var h := Kit.box(self, Vector3(0.07, 0.07, 0.01), Vector3.ZERO, Color(0.08, 0.07, 0.06))
-	h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if pos.y < World.sea_level + 0.1 or normal.is_zero_approx():
+		return
+	# Borda lascada com miolo escuro, no plano da face atingida.
+	var h := Node3D.new()
+	surface.add_child(h)
 	var up := Vector3.RIGHT if absf(normal.y) > 0.99 else Vector3.UP
-	h.look_at_from_position(pos, pos + normal, up)
-	_holes.append(h)
-	if _holes.size() > MAX_HOLES:
-		_holes.pop_front().queue_free()
+	h.look_at_from_position(pos + normal * 0.003, pos + normal, up)
+	h.rotate_object_local(Vector3.BACK, _rng.randf() * TAU)
+	var r := _rng.randf_range(0.038, 0.058)
+	var edge := Kit.cylinder(h, r, r, 0.003, Vector3.ZERO, color.lightened(0.24), Vector3(PI / 2, 0, 0), 7)
+	var core := Kit.cylinder(h, r * 0.67, r * 0.61, 0.005, Vector3(0, 0, -0.003), Color("231d19"), Vector3(PI / 2, 0, 0), 8)
+	edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	h.scale.x = _rng.randf_range(0.78, 1.12)
+	_retain(_holes, h, MAX_HOLES)
 
 
 ## `power` 1.0 equivale a uma granada.
@@ -142,7 +195,20 @@ func explosion(pos: Vector3, power := 1.0) -> void:
 	add_child(chips)
 	chips.global_position = pos + Vector3(0, 0.2, 0)
 	chips.emitting = true
-	_scorch(pos, 1.7 * power)
+	_ground_burst(pos, power)
+
+
+## A alvenaria também usa estes fragmentos, com a cor e a direção do trecho atingido.
+func rubble(pos: Vector3, direction: Vector3, tint: Color, power: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam and cam.global_position.distance_squared_to(pos) > 110.0 * 110.0:
+		return
+	for i in 6:
+		var a := (i + _rng.randf()) * TAU / 6
+		var velocity := Vector3(cos(a), _rng.randf_range(0.65, 1.6), sin(a)) + direction
+		var size := Vector3(0.31, 0.16, 0.22) * _rng.randf_range(0.55, 1.4) * power
+		var body := _fragment(pos + velocity * 0.16, velocity * _rng.randf_range(3.0, 6.0) * power, size, false)
+		Kit.box(body, size, Vector3.ZERO, tint.darkened((i % 3) * 0.11))
 
 
 ## Iscas: pontos brilhantes que caem devagar. Devolve o que os mísseis vão perseguir.
@@ -296,19 +362,71 @@ static func puffs(color: Color, amount: int, life: float) -> CPUParticles3D:
 	return p
 
 
-## Mancha escura no chão, inclinada conforme o terreno.
-func _scorch(pos: Vector3, radius: float) -> void:
-	if pos.y < World.sea_level + 2.0:
-		return
-	var q := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.6, 0), pos - Vector3(0, 1.5, 0), Game.LAYER_WORLD)
+## Só o contato com o chão levanta a onda. A base acompanha a inclinação local.
+func _ground_burst(pos: Vector3, power: float) -> void:
+	var q := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 0.4, pos - Vector3.UP * (2.2 * power), Game.LAYER_WORLD)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	if hit.is_empty():
+	if hit.is_empty() or hit.position.y <= World.sea_level or hit.normal.y < 0.55:
 		return
 	var n: Vector3 = hit.normal
-	var side := n.cross(Vector3.RIGHT if absf(n.x) < 0.9 else Vector3.UP).normalized()
-	var disc := Kit.cylinder(self, radius, radius, 0.03, Vector3.ZERO, Color(0.2, 0.15, 0.11), Vector3.ZERO, 9)
+	var side := n.cross(Vector3.RIGHT).normalized()
+	var plane := Basis(side, n, side.cross(n))
+	var radius := 1.7 * power
+	var disc := Kit.cylinder(hit.collider, radius, radius, 0.025, Vector3.ZERO, Color(0.2, 0.15, 0.11), Vector3.ZERO, 11)
 	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	disc.global_transform = Transform3D(Basis(side, n, side.cross(n)).orthonormalized(), hit.position)
+	disc.global_transform = Transform3D(plane, hit.position)
+	_retain(_scorches, disc, 28)
+	rubble(hit.position + n * 0.15, Vector3.ZERO, World.dirt, power)
+
+	var wave := puffs(World.dirt.lightened(0.17), 80, 1.15)
+	wave.mesh = _dust_cloud()
+	wave.color_ramp.set_color(1, Color(World.dirt.lightened(0.35), 0.0))
+	wave.scale_amount_curve.clear_points()
+	wave.scale_amount_curve.add_point(Vector2(0, 0.55))
+	wave.scale_amount_curve.add_point(Vector2(0.45, 0.9))
+	wave.scale_amount_curve.add_point(Vector2(1, 1))
+	wave.local_coords = true
+	wave.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	wave.emission_ring_axis = Vector3.UP
+	wave.emission_ring_radius = 5.2
+	wave.emission_ring_inner_radius = 4.4
+	wave.emission_ring_height = 0.42
+	wave.gravity = Vector3.UP * 1.2
+	wave.one_shot = true
+	wave.explosiveness = 1.0
+	wave.scale_amount_min = 0.55
+	wave.scale_amount_max = 1.5
+	wave.finished.connect(wave.queue_free)
+	add_child(wave)
+	wave.global_transform = Transform3D(plane, hit.position + n * 0.14)
+	wave.scale = Vector3(0.12, 0.35, 0.12) * power
+	wave.emitting = true
+	var tw := wave.create_tween()
+	tw.tween_property(wave, "scale", Vector3(1.3, 0.84, 1.3) * power, 0.92).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+## Nuvens translúcidas com bordas suaves compartilham a mesma textura radial.
+func _dust_cloud() -> QuadMesh:
+	if not _dust_mesh:
+		var falloff := GradientTexture2D.new()
+		falloff.fill = GradientTexture2D.FILL_RADIAL
+		falloff.fill_from = Vector2(0.5, 0.5)
+		falloff.fill_to = Vector2(1.0, 0.5)
+		falloff.gradient = Gradient.new()
+		falloff.gradient.set_color(0, Color(1, 1, 1, 0.78))
+		falloff.gradient.set_color(1, Color(1, 1, 1, 0))
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = falloff
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		m.billboard_keep_scale = true
+		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true
+		m.roughness = 1.0
+		_dust_mesh = QuadMesh.new()
+		_dust_mesh.size = Vector2(2.25, 1.85)
+		_dust_mesh.material = m
+	return _dust_mesh
 
 
 func flash(pos: Vector3) -> void:

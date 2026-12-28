@@ -47,6 +47,7 @@ var _stats: Label3D
 
 func _ready() -> void:
 	_shell = Kit.body(self, Vector3.ZERO)
+	Sfx.room(_shell, AABB(Vector3(-14.5, FLOOR - 0.1, -64), Vector3(29, ROOF - FLOOR + 0.1, 164)))
 	_build_shell()
 	_build_stairs()
 	_build_corridor()

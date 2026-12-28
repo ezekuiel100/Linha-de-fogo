@@ -103,9 +103,10 @@ func _cover(delta: float) -> void:
 		_shot_cd = 0.14
 	if randf() < HIT_CHANCE:
 		best.take_damage(DAMAGE, global_position)
-		Fx.root.impact(target, -to.normalized(), Color(0.5, 0.08, 0.06), false)
+		Fx.root.impact(target, -to.normalized(), Color(0.5, 0.08, 0.06))
 	else:
 		target += Vector3(randfn(0, 0.6), randfn(0, 0.4), randfn(0, 0.6))
 	Fx.root.tracer(_body.muzzle.global_position, target, Color(0.7, 0.9, 1.0))
+	Fx.root.soldier_casing(_body.muzzle, velocity)
 	Fx.root.flash(_body.muzzle.global_position)
 	Sfx.play_at("enemy_shot", from, -2.0)
