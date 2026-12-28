@@ -1921,7 +1921,8 @@ func _jungle() -> void:
 	check("hora do resgate", m.step == JungleMission.Step.PICKUP)
 	fly_at(c, m.pickup(22), m.pickup(22) + Vector3(0, -4, -20))
 	await calm_wait(0.5)
-	check("emboscada começa", main.enemies.size() == 16, str(main.enemies.size()))
+	# A equipe cercada revida na hora e pode já ter abatido alguém: conte também os mortos.
+	check("emboscada começa", main.enemies.size() + main._kills == 16, "%d vivos e %d abatidos" % [main.enemies.size(), main._kills])
 	await shot("68_resgate_do_alto")
 	press("crouch")
 	await calm_wait(4.0)
