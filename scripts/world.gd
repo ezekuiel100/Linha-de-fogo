@@ -27,6 +27,8 @@ var half := 100.0
 var limit := 76.0
 var step := 2.0
 var nav_cell := 0.25
+## Folga entre o caminho da infantaria e as paredes.
+var nav_radius := 0.5
 ## Em mapas com tanques, os sacos de areia cedem ao peso e às explosões.
 var weak_sandbags := false
 var player_spawn := Vector3.ZERO
@@ -308,7 +310,7 @@ func _bake() -> void:
 	nm.cell_size = nav_cell
 	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	nm.geometry_collision_mask = Game.LAYER_WORLD
-	nm.agent_radius = maxf(0.5, nav_cell)
+	nm.agent_radius = maxf(nav_radius, nav_cell)
 	nm.agent_height = 1.75
 	nm.agent_max_climb = 0.25
 	nm.agent_max_slope = 40.0

@@ -23,7 +23,9 @@ func _configure() -> void:
 	dirt = SAND_DARK
 	weak_sandbags = true
 	# Evita sobreposição de arestas na malha de navegação da infantaria.
-	nav_cell = 0.5
+	# Com 0,5 a malha fecha as portas das casas, e ninguém entra nem sai.
+	nav_cell = 0.4
+	nav_radius = 0.4
 	player_spawn = Vector3(0, 0, 60)
 	_south_route = Game.operation != null and Game.operation.route == Game.Plan.Route.FERRY
 	if _south_route and Game.operation.drive:

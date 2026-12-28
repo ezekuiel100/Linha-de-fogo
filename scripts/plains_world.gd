@@ -29,7 +29,9 @@ func _configure() -> void:
 	half = 195.0
 	limit = 162.0
 	step = 3.0
-	nav_cell = 0.5
+	# Com 0,5 a malha fecha as portas das casas das fazendas.
+	nav_cell = 0.4
+	nav_radius = 0.4
 	weak_sandbags = true
 	player_spawn = Vector3(0, 0, 146)
 	dirt = SOIL

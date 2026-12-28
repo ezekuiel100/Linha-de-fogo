@@ -1009,7 +1009,18 @@ func _antenna() -> void:
 	check("contagem não explode de novo", m._fuse <= 0.0 and m.radio_down)
 
 
+## A malha de caminhos precisa ligar o interior das casas ao resto do mapa.
+func _check_doors(houses: Array[Vector3]) -> void:
+	var nav := player.get_world_3d().navigation_map
+	for house in houses:
+		var inside := NavigationServer3D.map_get_closest_point(nav, house)
+		var way := NavigationServer3D.map_get_path(nav, player.global_position, inside, true)
+		check("infantaria passa pela porta da casa", Vector2(inside.x - house.x, inside.z - house.z).length() < 1.0
+			and not way.is_empty() and way[-1].distance_to(inside) < 0.6, str(house.round()))
+
+
 func _stealth_and_patrol() -> void:
+	_check_doors([Vector3(-13, 0, -31), Vector3(13, 0, -33), Vector3(17, 0, -14)])
 	var starts: Array[Vector3] = []
 	for e: Enemy in main.enemies:
 		starts.append(e.global_position)
@@ -1896,6 +1907,11 @@ func aim_from_hatch(target: Vector3) -> void:
 func _plains() -> void:
 	var m: PlainsMission = main.mission
 	var w: PlainsWorld = main.world
+	var houses: Array[Vector3] = []
+	for i in PlainsWorld.FARMS.size():
+		var p: Vector2 = PlainsWorld.FARMS[i] + Vector2(-6, -4).rotated(-i * 0.7)
+		houses.append(w.ground(p.x, p.y))
+	_check_doors(houses)
 	check("seis canhões, dois blindados e o posto", m.guns.size() == 6 and m.tanks.size() == 2 and m.bunker.alive)
 	await wait(0.2)
 	# Parte do campo ao sul, entre 30 e 110 m, que cada canhão enxerga.
