@@ -3260,6 +3260,17 @@ func fresh_career() -> void:
 	Progress.cash = 0
 
 
+func _click_at(at: Vector2) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = at
+		e.global_position = at
+		get_viewport().push_input(e, true)
+		await get_tree().process_frame
+
+
 ## Altura do menu aberto; a tela tem 900.
 func menu_height() -> float:
 	await get_tree().process_frame
@@ -3375,6 +3386,25 @@ func _career() -> void:
 	var cards := hud.title.cards.get_global_rect()
 	check("tela inicial cabe", menu.end.y + cards.size.y + 40.0 <= 890.0 and cards.end.x <= 1600.0, "%s %s" % [menu, cards])
 	check("oferece a campanha", hud.title.campaign.text.contains("COMEÇAR A CAMPANHA"), hud.title.campaign.text)
+	# Cliques de verdade: a foto, o título e a linha das estrelas abrem a missão; Dia e Noite, o período.
+	var picked := []
+	var note := func(i: int, at_night: bool) -> void: picked.append([i, at_night])
+	hud.mission_chosen.disconnect(main._choose)
+	hud.mission_chosen.connect(note)
+	for i in MissionList.ALL.size():
+		var only_night: bool = MissionList.ALL[i].get("night_only", false)
+		var area: Rect2 = hud.title.cards.get_child(i).get_global_rect()
+		var starts: Dictionary = hud.title.starts[i]
+		var spots := [[area.position + Vector2(40, 60), only_night], [area.position + Vector2(40, 142), only_night],
+			[area.position + Vector2(area.size.x - 40, 170), only_night]]
+		for at_night: bool in starts:
+			spots.append([starts[at_night].get_global_rect().get_center(), at_night])
+		for spot: Array in spots:
+			picked.clear()
+			await _click_at(spot[0])
+			check("clique no cartão %d em %s" % [i, spot[0]], picked == [[i, spot[1]]], str(picked))
+	hud.mission_chosen.disconnect(note)
+	hud.mission_chosen.connect(main._choose)
 	for night: bool in [false, true]:
 		for i in MissionList.ALL.size():
 			if not night and MissionList.ALL[i].get("night_only", false):
@@ -3769,6 +3799,10 @@ func _title_views() -> void:
 		main.mission.title_view()
 		await _snap("inicio_" + ("cheia" if full else "nova"))
 		if full:
+			var over := InputEventMouseMotion.new()
+			over.position = main.hud.title.cards.get_child(3).get_global_rect().position + Vector2(60, 60)
+			over.global_position = over.position
+			get_viewport().push_input(over, true)
 			main.hud.title.starts[2][false].grab_focus()
 			await _snap("inicio_foco")
 			main.hud.show_briefing(2)

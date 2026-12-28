@@ -147,7 +147,12 @@ func _card(index: int, next: bool) -> void:
 	# Todos com a mesma largura, seja qual for o texto.
 	card.custom_minimum_size.x = 1
 	cards.add_child(card)
+	# Fica atrás de tudo: os cliques fora de Dia e Noite caem nele. No teclado, bastam os dois.
+	var whole := _button(card, "", 18, Color(1, 1, 1, 0.0), INK, mission_chosen.emit.bind(index, only_night))
+	whole.focus_mode = FOCUS_NONE
+	whole.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	var parts := VBoxContainer.new()
+	parts.mouse_filter = MOUSE_FILTER_IGNORE
 	parts.add_theme_constant_override("separation", 0)
 	card.add_child(parts)
 
@@ -158,13 +163,24 @@ func _card(index: int, next: bool) -> void:
 	picture.size_flags_vertical = SIZE_EXPAND_FILL
 	picture.mouse_filter = MOUSE_FILTER_IGNORE
 	parts.add_child(picture)
+	whole.mouse_entered.connect(picture.set_modulate.bind(Color(1.25, 1.25, 1.25)))
+	whole.mouse_exited.connect(picture.set_modulate.bind(Color.WHITE))
+	if next:
+		var tag := _label(picture, "Próxima", 15, DARK)
+		var paper := _box(ACCENT)
+		paper.content_margin_left = 8
+		paper.content_margin_right = 8
+		tag.add_theme_stylebox_override("normal", paper)
+		tag.position = Vector2(8, 8)
 
 	var margin := MarginContainer.new()
+	margin.mouse_filter = MOUSE_FILTER_IGNORE
 	for side: String in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 8 if side in ["top", "bottom"] else 12)
 	parts.add_child(margin)
 	var lines := VBoxContainer.new()
 	lines.add_theme_constant_override("separation", 4)
+	lines.mouse_filter = MOUSE_FILTER_IGNORE
 	margin.add_child(lines)
 	_label(lines, m.title, 20, INK)
 	var row := _row(lines)
@@ -187,6 +203,7 @@ func _card(index: int, next: bool) -> void:
 func _row(parent: Control) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
+	row.mouse_filter = MOUSE_FILTER_IGNORE
 	parent.add_child(row)
 	return row
 
