@@ -97,6 +97,7 @@ var _wait := 0.0
 var _last_seen := Vector3.ZERO
 var _lost_time := 0.0
 var _sees := false
+var _player_visible := false
 var _opponent: SquadMember
 var _flee_t := 0.0
 var _track_cd := 0.0
@@ -118,6 +119,7 @@ var _shout_t := 0.0
 var _model: SoldierBody
 var _arms: Node3D
 var _muzzle: Marker3D
+var tactics := preload("res://scripts/infantry_tactics.gd").new()
 
 
 func _ready() -> void:
@@ -130,8 +132,9 @@ func _ready() -> void:
 	cap.height = 1.8
 	Kit.collider(self, cap, Vector3(0, 0.9, 0))
 	_agent = NavigationAgent3D.new()
-	_agent.path_desired_distance = 0.6
-	_agent.target_desired_distance = 0.8
+	# Nos declives a malha pode ficar mais de 60 cm acima dos pés.
+	_agent.path_desired_distance = 1.0
+	_agent.target_desired_distance = 1.0
 	add_child(_agent)
 	_build_model()
 	if kind == Kind.HEAVY:
@@ -221,6 +224,10 @@ func hear(pos: Vector3, radius: float) -> void:
 func warned(pos: Vector3) -> void:
 	if state == State.DEAD or state == State.COMBAT or state == State.CALL:
 		return
+	if state == State.PATROL:
+		tactics.cancel()
+	elif tactics.on_maneuver():
+		return
 	# Quanto mais longe, menos precisa é a noção de onde veio o som.
 	var error := global_position.distance_to(pos) * 0.15
 	_last_seen = pos + Vector3(randf_range(-error, error), 0, randf_range(-error, error))
@@ -243,6 +250,7 @@ func flee_grenade(pos: Vector3) -> void:
 func _flee(pos: Vector3) -> void:
 	if stationary:
 		return
+	tactics.cancel()
 	var away := global_position - pos
 	away.y = 0.0
 	away = away.normalized() if away.length() > 0.1 else Vector3.RIGHT
@@ -260,6 +268,8 @@ func _physics_process(delta: float) -> void:
 		_look(0.12)
 		if kind == Kind.OFFICER:
 			_check_alarm()
+		elif kind == Kind.SOLDIER and not stationary:
+			tactics.think(self, 0.12)
 	_call_cd = maxf(_call_cd - delta, 0.0)
 	if _shout_t > 0.0:
 		_shout_t -= delta
@@ -270,6 +280,10 @@ func _physics_process(delta: float) -> void:
 	var speed := PATROL_SPEED if state == State.PATROL else _run
 	if _flee_t > 0.0:
 		_flee_t -= delta
+		dir = _follow()
+		speed = FLEE_SPEED
+	elif tactics.retreating():
+		_firing = false
 		dir = _follow()
 		speed = FLEE_SPEED
 	else:
@@ -300,6 +314,7 @@ func _physics_process(delta: float) -> void:
 
 func _look(step: float) -> void:
 	_sees = false
+	_player_visible = false
 	_opponent = null
 	if player.alive:
 		var to := player.chest() - _eye_pos()
@@ -312,6 +327,7 @@ func _look(step: float) -> void:
 		sight *= 2.0 if player.vehicle else sight_factor
 		if dist < sight and (facing or state == State.COMBAT or dist < 2.5):
 			_sees = _clear_line(_eye_pos(), player.chest()) or _clear_line(_eye_pos(), player.eyes())
+			_player_visible = _sees
 		# Quem abre fogo pode atrair a resposta mesmo quando o jogador está em cobertura.
 		if state in [State.SEARCH, State.COMBAT] and not (player.vehicle and kind == Kind.ROCKET):
 			var nearest := minf(dist, sight) if _sees else sight
@@ -362,6 +378,8 @@ func _shout() -> void:
 	for e: Enemy in get_tree().get_nodes_in_group("enemies"):
 		if e != self and e.global_position.distance_to(global_position) < SHOUT_RANGE:
 			e.warned(_last_seen)
+	if not player.vehicle and not _opponent:
+		tactics.coordinate(self)
 
 
 func _patrol(delta: float) -> Vector3:
@@ -382,6 +400,10 @@ func _patrol(delta: float) -> Vector3:
 
 
 func _search(delta: float) -> Vector3:
+	if tactics.on_maneuver():
+		var to := _last_seen - global_position
+		_face = atan2(-to.x, -to.z)
+		return _follow()
 	if hunter:
 		_track_cd -= delta
 		if _track_cd <= 0.0 and player.alive:
@@ -406,14 +428,15 @@ func _combat(delta: float) -> Vector3:
 		state = State.SEARCH
 		_firing = false
 		_wait = randf_range(6.0, 10.0)
-		_go(_last_seen)
+		if not tactics.on_maneuver():
+			_go(_last_seen)
 		Voices.root.say(self, Voices.Line.LOST)
 		return Vector3.ZERO
 
 	var dir := Vector3.ZERO
 	if not stationary:
 		_move_cd -= delta
-		if _move_cd <= 0.0:
+		if _move_cd <= 0.0 and not tactics.on_maneuver():
 			_move_cd = randf_range(7.0, 11.0) if kind == Kind.SNIPER else randf_range(2.2, 4.5)
 			_go(_pick_position())
 		if not _agent.is_navigation_finished():
@@ -713,7 +736,7 @@ func _follow() -> Vector3:
 	if to.length() < 0.05:
 		return Vector3.ZERO
 	to = to.normalized()
-	if state != State.COMBAT or _flee_t > 0.0:
+	if (state != State.COMBAT and not tactics.on_maneuver()) or _flee_t > 0.0 or tactics.retreating():
 		_face = atan2(-to.x, -to.z)
 	return to
 

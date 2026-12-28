@@ -419,6 +419,9 @@ func _draw_hud() -> void:
 		_string(Vector2(66, y), _goals[i].text, 21, Color(INK, 0.55) if done else INK)
 	_marker_labels.clear()
 	_marker_labels.append(Rect2(c - Vector2(30, 19), Vector2(60, 38)))
+	for g: Grenade in get_tree().get_nodes_in_group("hostile_grenades"):
+		if player.global_position.distance_to(g.global_position) < 22.0:
+			_draw_marker(g.global_position, "GRANADA!", DANGER, g.fuse_progress())
 	var locking := player.vehicle as Jet
 	for m in markers:
 		# O alvo dos mísseis já tem os colchetes em volta.

@@ -232,13 +232,21 @@ Não é preciso eliminar todos. O fuzil é ouvido a 65 m, e a pistola silenciada
 
 | Tipo | Como reconhecer | O que faz | Como vencer |
 |---|---|---|---|
-| Soldado | Faixa vermelha e fuzil | Patrulha e atira em rajadas curtas | Qualquer arma |
+| Soldado | Faixa vermelha e fuzil | Patrulha, atira em rajadas e coordena ataques pelos flancos | Mude de cobertura e vigie os lados |
 | Lança-foguete | Tubo no ombro | Ameaça tanques e helicópteros | Acerte antes que ele mire |
 | Atirador de elite | Capa cor de areia, fuzil longo e laser vermelho | Um tiro forte, de até 110 m | Ande de lado ou se esconda enquanto o laser estiver em você; acertá-lo desfaz a mira |
 | Blindado pesado | Placas de aço, capacete e metralhadora | Avança devagar com rajadas longas e não foge de granada | Cabeça, lados ou costas: a placa da frente corta o dano pela metade |
 | Oficial | Boina vermelha e antena nas costas | Com combate por perto, se esconde e chama reforços pelo rádio, até duas vezes | Mate-o antes do alarme, ou siga o marcador vermelho: a chamada leva 7 s, e feri-lo a faz recomeçar |
 
 No deserto, o atirador fica na torre da direita, o blindado ronda a antena e o oficial guarda os documentos; outro blindado vem com os reforços da zona de pouso. Na planície, há um oficial no posto de comando. A selva ainda usa só os dois primeiros tipos.
+
+### Táticas da infantaria
+
+Depois do grito de alerta, dois soldados podem abrir pelos lados e tentar fechar o cerco por trás. Se perderem você de vista, podem preparar uma emboscada nas saídas da sua última posição conhecida. Evite voltar pelo mesmo caminho.
+
+Se você se esconder perto de onde foi visto, um soldado pode jogar uma granada por cima da cobertura. O marcador vermelho **GRANADA!** mostra a distância e o anel se completa no momento da explosão. Cada soldado leva uma granada. O grupo espera pelo menos 10 segundos entre lançamentos.
+
+Feridos ou em desvantagem numérica, os soldados recuam e procuram abrigo. Pelo rádio, cada um pode chamar até dois patrulheiros próximos uma vez. Os oficiais continuam podendo trazer reforços de fora.
 
 ### Falas dos inimigos
 
@@ -416,6 +424,7 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/shell.gd` | Projéteis de canhão, foguetes e balas antiaéreas |
 | `scripts/crushable.gd` | O que o tanque derruba |
 | `scripts/enemy.gd` | Comportamento dos inimigos |
+| `scripts/infantry_tactics.gd` | Cerco, emboscada, recuo, apoio local e uso de granadas |
 | `scripts/ally.gd` | Movimento e modelo dos aliados e comportamento da equipe de resgate |
 | `scripts/squad.gd` e `scripts/squad_member.gd` | Formação, ordens, combate, cura e baixas |
 | `scripts/squad_radio.gd` e `audio/radio` | Falas do esquadrão geradas com Kokoro em português brasileiro, com filtro de rádio |

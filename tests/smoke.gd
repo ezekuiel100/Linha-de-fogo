@@ -22,6 +22,7 @@ func _ready() -> void:
 			for k in range(1, Career.PARTS[slot].size()):
 				Progress.owned.append(Career.part_id(i, slot, k))
 	var parts := {
+		"tactics": _tactics,
 		"career": _career, "secrets": _secrets, "dossiers": _dossiers, "career_views": _career_views, "title_views": _title_views, "weather": _weather, "shadow": _shadow, "squad": _squad,
 		"effects": _effects, "movement": _movement, "views": _views, "shooting": _shooting,
 		"pistol": _pistol, "arsenal": _arsenal, "hands": _hands, "grenade": _grenade, "mission": _mission,
@@ -986,6 +987,93 @@ func _stealth_and_patrol() -> void:
 	for e: Enemy in main.enemies:
 		close = minf(close, e.global_position.distance_to(Vector3(0, 0, 20)))
 	check("investigam barulho", close < 11.0, "mais próximo a %.1f m" % close)
+
+
+func _tactics() -> void:
+	freeze(true)
+	main.squad.stand_down()
+	var soldiers: Array[Enemy] = []
+	for e: Enemy in main.enemies:
+		calm_at(e, 60.0)
+		if e.kind == Enemy.Kind.SOLDIER and not e.stationary:
+			soldiers.append(e)
+	var left := soldiers[0]
+	var right := soldiers[1]
+	place(Vector3(0, 0.1, 14), Vector3(0, 1, 0))
+	# Um aliado que acaba de abrir fogo é uma segunda ameaça, mesmo se virar o alvo principal.
+	var member: SquadMember = main.squad.members[0]
+	member.add_to_group("squad")
+	member.global_position = Vector3(1, 0, 7)
+	member.exposed = 3.0
+	calm_at(left, 0.0)
+	left._enter_combat(player.global_position)
+	left._look(0.12)
+	check("soldado isolado reconhece desvantagem numérica", left.tactics._outmatched(left))
+	member.remove_from_group("squad")
+	calm_at(left, -3.0)
+	calm_at(right, 3.0)
+	for e in [left, right]:
+		e._enter_combat(player.global_position)
+		e._shot_cd = 30.0
+		e._move_cd = 30.0
+		e._go(e.global_position)
+		e.velocity = Vector3.ZERO
+		e.set_physics_process(true)
+	await wait(1.2)
+	check("flancos opostos depois do grito", left._agent.target_position.x < -8.0 and right._agent.target_position.x > 8.0)
+	await wait(4.0)
+	check("dupla avança pelos lados e fecha por trás", left.global_position.x < -8.0 and right.global_position.x > 8.0
+		and left._agent.target_position.z > 14.0 and right._agent.target_position.z > 14.0,
+		str([left.global_position, right.global_position, left._agent.target_position, right._agent.target_position]))
+	place(Vector3(0, 1, 80), Vector3.ZERO)
+	await wait(4.5)
+	check("emboscada nas duas saídas após perder contato", left.tactics.order == left.tactics.Order.AMBUSH
+		and right.tactics.order == right.tactics.Order.AMBUSH, str([left.tactics.order, right.tactics.order]))
+	freeze(true)
+	var reserve := soldiers[2]
+	calm_at(reserve, 40.0)
+	calm_at(left, 0.0)
+	left.tactics.cancel()
+	left.velocity = Vector3.ZERO
+	left._go(left.global_position)
+	place(Vector3(0, 0.1, 14), Vector3(0, 1, 0))
+	left.take_damage(70.0, player.global_position)
+	left._move_cd = 10.0
+	left.set_physics_process(true)
+	await wait(2.0)
+	check("ferido recua e chama patrulha além do grito", left.tactics.retreating() and left.global_position.z < -2.0
+		and reserve.state == Enemy.State.SEARCH and left.tactics._sent_request)
+	await wait(3.0)
+	check("recuo temporário", not left.tactics.retreating())
+	freeze(true)
+	for e in soldiers:
+		calm_at(e, 60.0)
+	var thrower := soldiers[3]
+	calm_at(thrower, 0.0)
+	thrower.tactics._grenade_cd = 0.0
+	thrower._enter_combat(player.global_position)
+	thrower._go(thrower.global_position)
+	thrower._move_cd = 30.0
+	thrower._shot_cd = 30.0
+	thrower.set_physics_process(true)
+	await wait(1.6)
+	check("sem granada em campo aberto", thrower.sees_player() and get_tree().get_first_node_in_group("hostile_grenades") == null)
+	var wall := Kit.body(main.world, Vector3(0, 1, 9))
+	Kit.solid_box(wall, Vector3(6, 2, 0.4), Vector3.ZERO, Color.GRAY)
+	reserve.global_position = player.global_position + Vector3.RIGHT * 2.0
+	await wait(1.5)
+	check("evita lançar perto de um companheiro", get_tree().get_first_node_in_group("hostile_grenades") == null)
+	calm_at(reserve, 60.0)
+	await wait(1.2)
+	var g := get_tree().get_first_node_in_group("hostile_grenades") as Grenade
+	check("granada após perder a linha de tiro", is_instance_valid(g) and not thrower.sees_player())
+	if g:
+		await wait(1.7)
+		check("granada passa sobre a parede e cai perto do alvo", g.global_position.z > 9.0
+			and g.global_position.distance_to(player.global_position) < Grenade.RADIUS, str(g.global_position))
+		var before := player.health
+		await wait(Grenade.FUSE * (1.0 - g.fuse_progress()) + 0.2)
+		check("explosão fere quem ficou na cobertura", player.health < before and not is_instance_valid(g))
 
 
 func _combat_and_defeat() -> void:

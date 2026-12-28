@@ -13,6 +13,38 @@ const NOTICE := 1.3
 
 var _t := 0.0
 var _noticed := false
+var hostile := false
+
+
+## Mira um pouco antes do alvo para compensar o primeiro quique.
+static func throw_at(soldier: Enemy, target: Vector3) -> bool:
+	var origin := soldier.mouth()
+	var end := target.move_toward(soldier.global_position, 1.4) + Vector3.UP * 0.15
+	var gravity := Vector3.DOWN * float(ProjectSettings.get_setting("physics/3d/default_gravity"))
+	var flight := 1.65
+	var launch := (end - origin) / flight - gravity * flight * 0.5
+	var space := soldier.get_world_3d().direct_space_state
+	var previous := origin
+	for i in range(1, 17):
+		var t := flight * i / 16.0
+		var point := origin + launch * t + gravity * t * t * 0.5
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(previous, point, Game.LAYER_WORLD)):
+			return false
+		previous = point
+	var g := Grenade.new()
+	g.hostile = true
+	g.position = origin
+	g.linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	g.linear_velocity = launch
+	g.angular_velocity = Vector3(5, 2, 3)
+	Fx.root.add_child(g)
+	g.add_to_group("hostile_grenades")
+	Sfx.play_at("throw", origin, 0.0)
+	return true
+
+
+func fuse_progress() -> float:
+	return clampf(_t / FUSE, 0.0, 1.0)
 
 
 func _ready() -> void:
@@ -47,7 +79,9 @@ func _physics_process(delta: float) -> void:
 		get_tree().call_group("enemies", "flee_grenade", global_position)
 	if _t >= FUSE:
 		set_physics_process(false)
-		exploded.emit(Blast.at(global_position, RADIUS, DAMAGE))
+		var kills := Blast.at(global_position, RADIUS, 90.0 if hostile else DAMAGE)
+		if not hostile:
+			exploded.emit(kills)
 		queue_free()
 
 
