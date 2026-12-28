@@ -25,7 +25,7 @@ func _ready() -> void:
 		"tactics": _tactics,
 		"career": _career, "secrets": _secrets, "dossiers": _dossiers, "career_views": _career_views, "title_views": _title_views, "weather": _weather, "shadow": _shadow, "squad": _squad,
 		"effects": _effects, "movement": _movement, "views": _views, "shooting": _shooting,
-		"pistol": _pistol, "arsenal": _arsenal, "hands": _hands, "grenade": _grenade, "mission": _mission,
+		"pistol": _pistol, "arsenal": _arsenal, "hands": _hands, "grenade": _grenade, "mission": _mission, "antenna": _antenna,
 		"stealth": _stealth_and_patrol, "combat": _combat_and_defeat, "kinds": _kinds, "kinds_views": _kinds_views, "voices": _voices,
 		"patrol": _patrol, "boat": _patrol, "tank": _tank, "plains": _plains, "chopper": _chopper, "missile": _missile,
 		"jungle": _jungle, "jungle_views": _jungle_views,
@@ -959,6 +959,45 @@ func _mission() -> void:
 	main.hud.show_briefing(0)
 	await wait(0.2)
 	await shot("13_menu")
+
+
+func _drop_grenade(at: Vector3) -> void:
+	var g := Grenade.new()
+	Fx.root.add_child(g)
+	g.global_position = at
+	while is_instance_valid(g):
+		await calm_wait(0.05)
+
+
+## A granada derruba a antena, com ou sem o explosivo armado.
+func _antenna() -> void:
+	freeze(true)
+	var m: DesertMission = main.mission
+	var w: DesertWorld = main.world
+	check("objetivo cita a granada", main.hud._goals[0].text.contains("granada"))
+	place(Vector3(-3, 0.1, -9.5), Vector3(-3, 1.0, -29))
+	await _drop_grenade(w.mast_base() + Vector3(0, 0.3, 7))
+	check("granada longe não derruba", not m.radio_down)
+	await _drop_grenade(w.mast_base() + Vector3(0.3, 0.3, 2.2))
+	check("granada derruba a antena", m.radio_down and not m._radio.enabled)
+	check("marcador da antena some", main.hud.markers.size() == 1 or m.step != DesertMission.Step.CAMP)
+	await calm_wait(2.5)
+	check("antena no chão", w._mast.rotation.x < -1.4)
+	var count: int = main.enemies.size()
+	await _drop_grenade(w.mast_base() + Vector3(0.3, 0.3, 2.2))
+	check("segunda granada não repete", main.enemies.size() == count)
+
+	await _load_main()
+	freeze(true)
+	m = main.mission
+	w = main.world
+	m._on_charge_armed()
+	place(Vector3(-3, 0.1, -9.5), Vector3(-3, 1.0, -29))
+	await _drop_grenade(w.mast_base() + Vector3(0.3, 0.3, 2.2))
+	await calm_wait(0.2)
+	check("granada detona o explosivo armado", m.radio_down and m._fuse <= 0.0 and not is_instance_valid(m._charge))
+	await calm_wait(DesertMission.FUSE)
+	check("contagem não explode de novo", m._fuse <= 0.0 and m.radio_down)
 
 
 func _stealth_and_patrol() -> void:

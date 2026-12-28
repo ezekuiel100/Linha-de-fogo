@@ -5,6 +5,8 @@ extends Mission
 enum Step { CAMP, SIGNAL, DEFEND, BOARD, LEAVING }
 
 const FUSE := 9.0
+## Distância da base da antena em que uma granada a derruba.
+const GRENADE_REACH := 3.5
 const FLIGHT_TIME := 26.0
 ## Teto de inimigos vivos, para o fim da missão não virar uma multidão.
 const MAX_ALIVE := 14
@@ -36,6 +38,7 @@ func _begin() -> void:
 	_signal = _add(landing(1.0), 5.0, "soltar a fumaça", 1.2, _on_signal)
 	_signal.enabled = false
 	_signal.needs_sight = false
+	add_to_group("grenade_targets")
 	_refresh()
 
 
@@ -71,9 +74,18 @@ func _on_charge_armed() -> void:
 	_hud.banner("Explosivo armado: afaste-se!")
 
 
+## A granada derruba a antena sozinha; se o explosivo já estiver armado, ele vai junto.
+func grenade_blast(at: Vector3) -> void:
+	if not radio_down and at.distance_to(_world.mast_base()) <= GRENADE_REACH:
+		_blow_radio()
+
+
 func _blow_radio() -> void:
-	Blast.at(_charge.global_position + Vector3(0, 0, 0.3), 9.0, 190.0)
-	_charge.queue_free()
+	_fuse = 0.0
+	_radio.enabled = false
+	if _charge:
+		Blast.at(_charge.global_position + Vector3(0, 0, 0.3), 9.0, 190.0)
+		_charge.queue_free()
 	_world.drop_mast()
 	Fx.root.smoke_column(_world.radio_point + Vector3(0, 0.6, -0.4), Color(0.17, 0.15, 0.14), 0.7)
 	radio_down = true
@@ -183,7 +195,7 @@ func _refresh() -> void:
 	var marks: Array[Dictionary] = []
 	match step:
 		Step.CAMP:
-			var radio := "Exploda a antena de rádio"
+			var radio := "Arme o explosivo na base da antena ou use uma granada"
 			if _fuse > 0.0:
 				radio = "Afaste-se da antena: %d s" % ceili(_fuse)
 			goals = [{"text": radio, "done": radio_down},

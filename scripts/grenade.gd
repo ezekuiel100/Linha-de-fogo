@@ -82,6 +82,7 @@ func _physics_process(delta: float) -> void:
 		var kills := Blast.at(global_position, RADIUS, 90.0 if hostile else DAMAGE)
 		if not hostile:
 			exploded.emit(kills)
+			get_tree().call_group("grenade_targets", "grenade_blast", global_position)
 		queue_free()
 
 

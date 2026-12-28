@@ -44,6 +44,10 @@ func height(x: float, z: float) -> float:
 	return lerpf(LANDING_HEIGHT, h, smoothstep(9.0, 18.0, Vector2(x, z).distance_to(LANDING)))
 
 
+func mast_base() -> Vector3:
+	return _mast.global_position
+
+
 func drop_mast() -> void:
 	var burnt := Color(0.13, 0.12, 0.11)
 	var wreck := Kit.body(self, _cabinet.position)

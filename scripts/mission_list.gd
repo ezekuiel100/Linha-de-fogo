@@ -15,11 +15,11 @@ const IN_JET := "Mouse  apontar o nariz      {move_forward+}  acelerar      {mov
 const ALL: Array[Dictionary] = [
 	{
 		"title": "Missão 1 · Deserto", "feature": "Infantaria", "loadout": true,
-		"text": "Um grupo armado coordena ataques a partir de um acampamento. Exploda a antena de rádio, pegue os documentos na casa do fundo e fuja para a zona de pouso. Não é preciso eliminar todos.",
+		"text": "Um grupo armado coordena ataques a partir de um acampamento. Derrube a antena de rádio com o explosivo ou uma granada na base, pegue os documentos na casa do fundo e fuja para a zona de pouso. Não é preciso eliminar todos.",
 		"hint": "Os inimigos ouvem os tiros de longe. A pistola silenciada permite entrar sem alarde.",
 		"night_hint": "A areia reduz o alcance de visão dos guardas. Agache-se e use a pistola silenciada para evitar o alarme.",
 		"controls": ON_FOOT, "weather": Night.SAND,
-		"order": "Exploda a antena e pegue os documentos",
+		"order": "Derrube a antena e pegue os documentos",
 		"won": "Rádio destruído e documentos a salvo.",
 		"lost": "Os documentos continuam nas mãos do inimigo.",
 	},
