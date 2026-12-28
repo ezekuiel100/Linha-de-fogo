@@ -101,6 +101,11 @@ func show_inside(on: bool) -> void:
 	_airframe.nose.visible = not on
 
 
+## O soldado senta na porta por onde entrou.
+func take_aboard(ally: Ally) -> void:
+	_airframe.take_aboard(ally.give_body(), signf(to_local(ally.global_position).x))
+
+
 func leave_block() -> String:
 	return "" if landed else "Pouse para sair"
 
@@ -258,6 +263,8 @@ func _fall(delta: float) -> void:
 
 
 func _wreck() -> void:
+	for body: SoldierBody in _airframe.passengers.values():
+		body.hide()
 	_airframe.rotor.rotation = Vector3(0.12, 0.6, -0.1)
 
 

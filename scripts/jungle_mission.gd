@@ -157,6 +157,7 @@ func _pick_up(delta: float) -> void:
 
 func _on_boarded(a: Ally) -> void:
 	team.erase(a)
+	chopper.take_aboard(a)
 	aboard += 1
 	_wait = 0.5
 	Sfx.play("swap", 0.0)

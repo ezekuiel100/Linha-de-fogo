@@ -3,6 +3,10 @@ extends Node3D
 ## Modelo de helicóptero, usado pelo de resgate e pelos de combate.
 ## Quem usa chama spin() a cada passo para girar as pás.
 
+## Lugares na beira das portas, dois de cada lado, com as pernas para fora.
+const SEATS: Array[Vector3] = [Vector3(0.8, 0.875, -0.75), Vector3(-0.8, 0.875, -0.75),
+	Vector3(0.8, 0.875, 1.15), Vector3(-0.8, 0.875, 1.15)]
+
 var paint := Color(0.29, 0.34, 0.27)
 ## Asas curtas com lança-foguetes.
 var armed := false
@@ -12,6 +16,9 @@ var rotor_power := 0.0
 var rotor := Node3D.new()
 var tail := Node3D.new()
 var stripe := Color(0.85, 0.83, 0.75)
+
+## Soldados a bordo, pelo índice do lugar.
+var passengers: Dictionary[int, SoldierBody] = {}
 
 var _dust: CPUParticles3D
 
@@ -80,6 +87,22 @@ func _ready() -> void:
 	_dust.scale_amount_min = 0.2
 	_dust.scale_amount_max = 0.7
 	add_child(_dust)
+
+
+## Senta um soldado, de preferência na porta do lado pedido (-1 ou 1).
+func take_aboard(body: SoldierBody, side: float) -> void:
+	var free := range(SEATS.size()).filter(func(i: int) -> bool: return not passengers.has(i))
+	if free.is_empty():
+		body.queue_free()
+		return
+	var near := free.filter(func(i: int) -> bool: return SEATS[i].x * side > 0.0)
+	var pick: int = free[0] if near.is_empty() else near[0]
+	passengers[pick] = body
+	add_child(body)
+	body.position = SEATS[pick]
+	body.rotation = Vector3(0, -signf(SEATS[pick].x) * PI / 2.0, 0)
+	body.sit()
+	body.reset_physics_interpolation()
 
 
 func spin(delta: float, power := 1.0) -> void:

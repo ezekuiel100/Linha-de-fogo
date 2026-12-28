@@ -944,6 +944,8 @@ func _mission() -> void:
 	await tap("interact")
 	await calm_wait(0.1)
 	check("a bordo", player.seat != null and m.step == DesertMission.Step.LEAVING)
+	var alive: int = main.squad.members.filter(func(b: SquadMember) -> bool: return b.health > 0.0).size()
+	check("esquadrão sentado no helicóptero", m.helicopter._model.passengers.size() == alive, "%d a bordo" % alive)
 	player.take_damage(500.0, Vector3.ZERO, true)
 	check("a bordo não leva dano", player.alive)
 	await calm_wait(1.0)
@@ -1932,6 +1934,18 @@ func _jungle() -> void:
 	check("embarcam um de cada vez", m.aboard < 4, "%d a bordo" % m.aboard)
 	await calm_wait(8.0)
 	check("equipe a bordo", m.aboard == 4 and m.step == JungleMission.Step.RETURN, str(m.aboard))
+	check("equipe sentada nas portas", c._airframe.passengers.size() == 4
+		and c._airframe.passengers.values().all(func(b: SoldierBody) -> bool: return b.is_visible_in_tree()))
+	if DisplayServer.get_name() != "headless":
+		var over := Camera3D.new()
+		main.add_child(over)
+		over.make_current()
+		for s: float in [-1.0, 1.0]:
+			over.look_at_from_position(c.to_global(Vector3(s * 5.0, 2.4, -3.0)), c.to_global(Vector3(0, 1.5, 0.2)))
+			await calm_wait(0.2)
+			await shot("69_equipe_a_bordo_%s" % ("esquerda" if s < 0.0 else "direita"))
+		player.camera.make_current()
+		over.queue_free()
 	press("jump")
 	await calm_wait(3.0)
 	release("jump")

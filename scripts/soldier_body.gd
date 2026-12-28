@@ -13,6 +13,7 @@ var torso := Node3D.new()
 var arms := Node3D.new()
 var muzzle := Marker3D.new()
 
+var _pants: Color
 var _walk_t := 0.0
 ## Braço esquerdo do oficial, que leva o rádio ao ouvido.
 var _radio_arm: Node3D
@@ -21,6 +22,7 @@ var _radio_light: MeshInstance3D
 
 ## `band` é a cor da faixa na cabeça, que diz de que lado ele está.
 func _init(cloth: Color, pants: Color, vest: Color, band: Color, kind := Enemy.Kind.SOLDIER) -> void:
+	_pants = pants
 	var boot := Color(0.12, 0.1, 0.09)
 	for s: float in [-1.0, 1.0]:
 		var leg := Node3D.new()
@@ -147,6 +149,20 @@ func _build_officer(cloth: Color, band: Color) -> void:
 func use_radio(on: bool, delta: float) -> void:
 	_radio_arm.rotation.x = lerp_angle(_radio_arm.rotation.x, 0.0 if on else -1.4, 1.0 - exp(-8.0 * delta))
 	_radio_light.visible = on and Engine.get_physics_frames() / 12 % 2 == 0
+
+
+## Senta com os joelhos dobrados e a arma baixa. A origem passa a ser o assento.
+func sit() -> void:
+	for leg in legs:
+		for part in leg.get_children():
+			part.queue_free()
+		leg.position.y = 0.09
+		leg.rotation = Vector3.ZERO
+		Kit.box(leg, Vector3(0.18, 0.18, 0.5), Vector3(0, 0, -0.2), _pants)
+		Kit.box(leg, Vector3(0.17, 0.42, 0.18), Vector3(0, -0.24, -0.38), _pants)
+		Kit.box(leg, Vector3(0.19, 0.13, 0.3), Vector3(0, -0.48, -0.43), Color(0.12, 0.1, 0.09))
+	torso.position.y = 0.06
+	arms.rotation.x = -0.6
 
 
 ## Passada conforme a velocidade; os braços vão para o ângulo pedido.

@@ -43,6 +43,13 @@ func arrive(from: Vector3, to: Vector3, seconds: float) -> void:
 		landed.emit())
 
 
+## Os sobreviventes do esquadrão sentam nas portas, dois deles do lado do jogador.
+func take_aboard(squad: Squad) -> void:
+	for member in squad.members:
+		if member.health > 0.0:
+			_model.take_aboard(member.give_body(), 1.0)
+
+
 func take_off() -> void:
 	_waiting = false
 	_body.collision_layer = 0
@@ -79,7 +86,7 @@ func _approach(t: float) -> void:
 
 func _build_model() -> void:
 	add_child(_model)
-	seat.position = Vector3(0.45, 1.8, 0.35)
+	seat.position = Vector3(-0.3, 1.85, 0.25)
 	add_child(seat)
 
 	_body = Kit.body(self, Vector3.ZERO)
