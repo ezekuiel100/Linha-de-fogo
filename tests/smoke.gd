@@ -2815,6 +2815,8 @@ func _restart() -> void:
 			base.hud.panel.confirmed.emit()
 			check("Sombra parte da pista", base.mission.plan.route == Game.Plan.Route.RUNWAY)
 			base.mission._boarding.used.emit()
+			await wait(0.15)
+			await tap("jump")
 			await wait(0.5)
 			while not tree.current_scene.ready_to_play:
 				await tree.process_frame

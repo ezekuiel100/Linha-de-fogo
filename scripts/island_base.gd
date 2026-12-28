@@ -19,6 +19,9 @@ const WHITE := Color("eee9d5")
 const OLIVE := Color("545e49")
 
 var heli := Airframe.new()
+var jet := PlaneBody.new(Color("637780"), GOLD)
+var boat: PatrolVehicle
+var truck: PatrolVehicle
 var radar := Node3D.new()
 var team := Node3D.new()
 var _ground: StaticBody3D
@@ -122,7 +125,6 @@ func _aviation() -> void:
 	for z in [-88, 88]:
 		for x in range(40, 60, 2):
 			_paint(x, z, 1, 6, WHITE, 0.05)
-	var jet := PlaneBody.new(Color("637780"), GOLD)
 	jet.position = STRIP + Vector3(8, PlaneBody.STANCE, 0)
 	add_child(jet)
 	jet.burn(0)
@@ -154,14 +156,14 @@ func _motor_pool() -> void:
 		for z in [-4, 6]:
 			Kit.solid_box(_ground, Vector3(0.4, 5, 0.4), GARAGE + Vector3(x, 2.5, z), STEEL)
 	add_child(BaseInterior.sign_board("04    /    GARAGEM", GARAGE + Vector3(0, 4.45, -5), PI, 1.1))
-	_park(PatrolVehicle.Kind.TRUCK, GARAGE)
+	truck = _park(PatrolVehicle.Kind.TRUCK, GARAGE)
 	_park(PatrolVehicle.Kind.JEEP, GARAGE + Vector3(-7, 0, 0))
 	_park(PatrolVehicle.Kind.APC, GARAGE + Vector3(7, 0, 0))
 	_crew(GARAGE + Vector3(-8.6, 0, -1), Crew.GREEN, Crew.Pose.KNEEL, -PI / 2)
 
 
 func _port() -> void:
-	_park(PatrolVehicle.Kind.BOAT, PORT + Vector3(-7, -3.1, 0))
+	boat = _park(PatrolVehicle.Kind.BOAT, PORT + Vector3(-7, -3.8, 0))
 	for z in [-3, 3]:
 		Kit.solid_box(_ground, Vector3(0.4, 4, 0.4), PORT + Vector3(0, 2, z), STEEL)
 	add_child(BaseInterior.sign_board("05    /    PORTO", PORT + Vector3(0, 3.6, 0), PI / 2, 0.9))
@@ -170,13 +172,18 @@ func _port() -> void:
 	_crew(PORT + Vector3(0, 0, 2), Crew.BLUE, Crew.Pose.GUARD, -PI / 2)
 
 
-func _park(kind: PatrolVehicle.Kind, at: Vector3) -> void:
+func _park(kind: PatrolVehicle.Kind, at: Vector3) -> PatrolVehicle:
 	var v := PatrolVehicle.new()
 	v.position = at
 	v.kind = kind
 	add_child(v)
 	v.set_physics_process(false)
 	v.remove_from_group("armor")
+	return v
+
+
+static func soldier(role: int) -> SoldierBody:
+	return SoldierBody.new(OLIVE, Crew.KHAKI, STEEL, Crew.BLUE, SquadMember.KINDS[role])
 
 
 func _crate(at: Vector3) -> void:

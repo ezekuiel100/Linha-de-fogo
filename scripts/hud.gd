@@ -21,6 +21,7 @@ const DANGER := Color(0.9, 0.2, 0.15)
 const FRIEND := Color("85dfff")
 
 var squad: Squad
+var in_transit := false
 var player: Player
 var enemies: Array[Enemy] = []
 ## Setas de objetivo no mundo: {pos, text}, com "armor" opcional para quem pode ser travado
@@ -145,7 +146,7 @@ func lower_banner(on: bool) -> void:
 
 
 func hide_menu() -> void:
-	_canvas.visible = true
+	_canvas.visible = not in_transit
 	_menu.visible = false
 	_drop_panel()
 
@@ -237,6 +238,11 @@ func _show_base_pause() -> void:
 
 
 func show_pause() -> void:
+	if in_transit:
+		_open(PauseMenu.new("Em trânsito", [["Continuar", resume_pressed.emit],
+			["Tela inicial", title_pressed.emit], ["Sair do jogo", get_tree().quit]],
+			[], [], "A viagem está pausada.", Settings.hint("{jump+}  pular viagem     {camera+}  mudar câmera")))
+		return
 	if Game.at_base():
 		_show_base_pause()
 		return

@@ -6,6 +6,8 @@ const CAMP := Vector2(0, -20)
 ## Zona de pouso do helicóptero: o terreno é aplainado em volta.
 const LANDING := Vector2(-54, -6)
 const LANDING_HEIGHT := 0.7
+const TRUCK_STOP := Vector2(4.4, 60)
+var _truck_route := false
 
 ## Pontos da missão (lidos por desert_mission.gd).
 var radio_point := Vector3.ZERO
@@ -22,6 +24,7 @@ func _configure() -> void:
 	# Evita sobreposição de arestas na malha de navegação da infantaria.
 	nav_cell = 0.5
 	player_spawn = Vector3(0, 0, 60)
+	_truck_route = Game.operation != null and Game.operation.route == Game.Plan.Route.TRUCK
 	if Game.operation and Game.operation.route == Game.Plan.Route.HELI:
 		player_spawn = Vector3(LANDING.x + 4, 0, LANDING.y)
 	_noise.seed = 11
@@ -45,6 +48,12 @@ func height(x: float, z: float) -> float:
 	var h := (_noise.get_noise_2d(x, z) + 0.25) * 3.2 * smoothstep(30.0, 48.0, camp_dist)
 	var edge := maxf(absf(x), absf(z))
 	h += smoothstep(66.0, 96.0, edge) * (13.0 + _noise.get_noise_2d(x * 2.0, z * 2.0) * 12.0)
+	# A pista de terra sobe suavemente até a passagem entre as dunas. A faixa
+	# inclui os vértices vizinhos, para as rodas assentarem nos triângulos do piso.
+	if _truck_route and z > 48:
+		var away := maxf(absf(x - TRUCK_STOP.x), maxf(58 - z, z - 76))
+		var road := 0.75 + maxf(z - TRUCK_STOP.y, 0.0) * 0.065
+		h = lerpf(road, h, smoothstep(4.5, 10.0, away))
 	return lerpf(LANDING_HEIGHT, h, smoothstep(9.0, 18.0, Vector2(x, z).distance_to(LANDING)))
 
 
@@ -132,6 +141,8 @@ func _build_approach() -> void:
 		var z := _rng.randf_range(-72, 72)
 		if Vector2(x, z).distance_to(CAMP) < 34.0 or Vector2(x, z).distance_to(Vector2(0, 60)) < 7.0 \
 				or Vector2(x, z).distance_to(LANDING) < 14.0:
+			continue
+		if _truck_route and absf(x - TRUCK_STOP.x) < 4 and z >= 56:
 			continue
 		if i % 3 == 0:
 			_cactus(ground(x, z, -0.1))

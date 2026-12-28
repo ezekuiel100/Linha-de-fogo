@@ -9,6 +9,8 @@ const BASE := -1
 const Plan := preload("res://scripts/operation_plan.gd")
 ## Só existe durante uma missão preparada na base e suas tentativas.
 var operation: Plan
+## Consumido na primeira carga do destino. Recomeçar a missão não repete a viagem.
+var arrival: Plan
 var start_on_carrier := false
 
 const LAYER_WORLD := 1

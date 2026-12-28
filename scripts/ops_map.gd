@@ -26,6 +26,8 @@ const AMBER := Color(0.95, 0.65, 0.2)
 const DONE := Color("57d98b")
 
 var selected := 0
+## Em trânsito o mapa mostra só a rota em curso, sem botões ou prévias.
+var route_progress := -1.0
 var _pins: Array[Button] = []
 var _t := 0.0
 
@@ -36,6 +38,9 @@ static func place(index: int) -> Vector2:
 
 func _ready() -> void:
 	clip_contents = true
+	if route_progress >= 0.0:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		return
 	for i in MissionList.ALL.size():
 		var b := Button.new()
 		b.flat = true
@@ -86,14 +91,21 @@ func _draw() -> void:
 	var island := _to_screen(CARRIER)
 	var goal := _to_screen(place(selected))
 	draw_dashed_line(island, goal, Color(INK, 0.8), 2.5, 11.0)
-	var way := fposmod(_t * 0.35, 1.0)
-	draw_circle(island.lerp(goal, way), 4.5, INK)
+	var way := route_progress if route_progress >= 0 else fposmod(_t * 0.35, 1.0)
 	draw_rect(Rect2(island - Vector2(18, 24), Vector2(36, 48)), Color("7e905d"))
 	draw_rect(Rect2(island + Vector2(7, -21), Vector2(6, 42)), Color("303d43"))
 	for y in [-13, 1, 9]:
 		draw_rect(Rect2(island + Vector2(-13, y), Vector2(13, 5)), INK)
 	_draw_ship(island + Vector2(-35, 0))
 	_label(island + Vector2(-10, 45), "BASE NA ILHA", 14, INK, true)
+	if route_progress >= 0:
+		_draw_pin(selected)
+		var current := island.lerp(goal, way)
+		draw_line(island, current, AMBER, 3, true)
+		draw_circle(current, 10, Color(AMBER, 0.32))
+		draw_circle(current, 5, INK)
+		return
+	draw_circle(island.lerp(goal, way), 4.5, INK)
 	for p in PLANNED:
 		var at := _to_screen(p.at)
 		draw_arc(at, 10.0, 0.0, TAU, 24, Color(0, 0, 0, 0.5), 2.5, true)
@@ -132,7 +144,7 @@ func _draw_ship(at: Vector2) -> void:
 func _draw_pin(i: int) -> void:
 	var at := _to_screen(place(i))
 	var on := i == selected
-	var hot := on or _pins[i].is_hovered() or _pins[i].has_focus()
+	var hot := on or (not _pins.is_empty() and (_pins[i].is_hovered() or _pins[i].has_focus()))
 	var color := DONE if Progress.cleared(i) else AMBER
 	if on:
 		var beat := 0.5 + 0.5 * sin(_t * 4.0)

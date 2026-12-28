@@ -133,7 +133,7 @@ func _confirm(draft: Plan) -> void:
 	for child in team.get_children():
 		child.queue_free()
 	for i in plan.roles.size():
-		var soldier := SoldierBody.new(Island.OLIVE, Crew.KHAKI, Island.STEEL, Crew.BLUE, SquadMember.KINDS[plan.roles[i]])
+		var soldier := Island.soldier(plan.roles[i])
 		soldier.position = station + Vector3(-3.3, 0, -1.3 + i * 1.3)
 		soldier.rotation.y = -PI / 2.0
 		team.add_child(soldier)
@@ -144,22 +144,26 @@ func _confirm(draft: Plan) -> void:
 func _depart() -> void:
 	_boarding.enabled = false
 	_departing = true
-	_hud.banner("A caminho  ·  " + MissionList.ALL[plan.index].title)
-	if plan.route == Plan.Route.HELI:
-		var flight := Helicopter.new()
-		flight.position = _boarding.pos - Vector3.UP
-		world.add_child(flight)
-		world.island.heli.hide()
-		for soldier in world.island.team.get_children():
-			world.island.team.remove_child(soldier)
-			flight._model.take_aboard(soldier, 1.0)
-		_player.board(flight.seat)
-		_player.yaw = PI / 2.0
-		_player.pitch = -0.22
-		flight.take_off()
-		_after(4.0, main.deploy.bind(plan))
-	else:
-		main.deploy.call_deferred(plan)
+	main.start_trip.call_deferred(plan, true)
+
+
+func welcome_back(survivors: Array[int]) -> void:
+	world.island.heli.show()
+	var pad := Island.ORIGIN + Island.PAD
+	_player.global_position = pad + Vector3(3.1, 0.1, 0)
+	_player.yaw = -0.62
+	_player.pitch = 0
+	_player.reset_physics_interpolation()
+	for i in survivors.size():
+		var c := Crew.new(Crew.KHAKI, Crew.Pose.GUARD)
+		c.position = pad + Vector3(-2.6 - i * 1.1, 0, i - 1)
+		world.add_child(c)
+		c.walk([Vector3(c.position.x, pad.y, 6), Island.ORIGIN + Vector3(14 + i, 0, 6),
+			Island.ORIGIN + Island.RECORDS + Vector3(-4 + 0.5 * i, 0, 1)])
+		c.arrived.connect(func(who: Crew) -> void: who.queue_free())
+	var messages := ["Você voltou à ilha", "Você e 1 aliado voltaram à ilha",
+		"Você e 2 aliados voltaram à ilha", "Toda a equipe voltou à ilha"]
+	_hud.banner(messages[survivors.size()])
 
 
 func _build_lift_posts() -> void:

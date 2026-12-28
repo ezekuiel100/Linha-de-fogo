@@ -70,7 +70,7 @@ func _init(plan: Plan) -> void:
 	_confirm = _button(right, "", confirmed.emit, true)
 	_button(right, "Voltar ao mapa", back.emit)
 	_update()
-	_footer(page, "Confirme o plano e vá até o ponto de embarque na ilha. É possível rever suas escolhas na mesa de operações.")
+	_footer(page, Settings.hint("Confirme e siga o marcador de embarque na ilha. Durante a viagem, use {camera+} para trocar a câmera ou {jump+} para pular."))
 
 
 func _section(parent: Control) -> VBoxContainer:

@@ -9,7 +9,7 @@ var elapsed := 0.0
 
 func _process(delta: float) -> void:
 	elapsed += delta
-	if elapsed > 65.0:
+	if elapsed > 125.0:
 		push_error("Tempo esgotado no teste de embarque")
 		get_tree().quit(2)
 
@@ -62,7 +62,25 @@ func _ready() -> void:
 	_check("cancelar preserva o plano", base.plan.night and base.plan.route == Game.Plan.Route.HELI)
 	await _photo("partida")
 	await _use(base._boarding.pos + Vector3(2.7, -1, 0), true)
+	await _wait(2.3)
+	_check("voo com o atirador", main.trip._airframe.passengers.size() == 2)
+	await _photo("voo")
+	await _tap("camera")
+	_check("câmera de passageiro", main.trip.alternate)
+	await _photo("cabine")
+	main._pause()
+	var before: float = main.trip.elapsed
+	await _wait(0.25)
+	_check("pausa congela o voo", main.trip.elapsed == before)
+	main._resume()
+	_check("retoma a bordo", main.trip._camera.is_current())
+	await _wait(3.5)
+	await _photo("rota")
 	await _load()
+	await _wait(2.2)
+	_check("chegada sem combate e sem contar tempo", main.trip != null and main._time == 0 and not main.enemies[0].can_process())
+	await _photo("aproximacao")
+	await _disembark()
 	_check("oeste à noite", Game.night and main.player.position.x < -45)
 	_check("esquadrão parcial", main.squad.members.size() == 1 and main.squad.members[0].role == SquadMember.Role.SNIPER)
 	_check("kit de granadas", main.player.weapon.grenades == 5)
@@ -71,8 +89,15 @@ func _ready() -> void:
 	await get_tree().process_frame
 	main.squad._mark()
 	_check("sem especialista", main.squad.target == null)
+	main._finish(true)
+	await _wait(0.8)
 	main._to_base()
 	await _load()
+	_check("retorno leva os sobreviventes", main.trip != null and main.trip._airframe.passengers.size() == 2)
+	await _wait(3.2)
+	await _photo("retorno")
+	await _disembark()
+	_check("desembarca no heliponto", main.player.position.distance_to(BaseWorld.Island.ORIGIN + BaseWorld.Island.PAD) < 4)
 	base = main.mission
 	_check("retorno", Game.operation == null and base.place == "Ilha" and not Game.night)
 	base.open_map()
@@ -84,11 +109,19 @@ func _ready() -> void:
 	_press("Fuzil")
 	planner._confirm.pressed.emit()
 	await _use(base._boarding.pos + Vector3(2.8, -1, 0), true)
+	await _wait(2)
+	await _photo("navio")
 	await _load()
+	await _wait(1)
+	await _photo("caminhao")
+	await _tap("jump")
+	await _wait(0.2)
+	_check("pular chegada estaciona o caminhão", not main.trip and is_equal_approx(main.mission.truck.position.z, 60.0))
 	_check("sul, solo e munição", main.player.position.z > 55 and not main.squad and main.player.weapon.reserve == 150)
 	await _use(main.player.position)
 	_check("caminhão utilizável", main.player.vehicle is PatrolVehicle and main.player.vehicle.kind == PatrolVehicle.Kind.TRUCK)
-	main.player.leave()
+	if main.player.vehicle:
+		main.player.leave()
 	var desert: DesertMission = main.mission
 	desert._on_signal()
 	desert._on_landed()
@@ -96,19 +129,31 @@ func _ready() -> void:
 	_check("extração solo", main.player.seat != null)
 	main._to_base()
 	await _load()
-	for i in range(1, 5):
+	for i in range(5):
 		base = main.mission
 		base.open_map()
 		main.hud.panel.mission_chosen.emit(i, i == 4)
 		main.hud.panel.confirmed.emit()
 		var at := base._boarding.pos - Vector3.UP
-		if i == 1 or i == 2:
+		if i <= 2:
 			at.x += 2.8
 		await _use(at, true)
+		await _wait(0.35)
+		if i == 0:
+			await _tap("jump")
+		elif i >= 3:
+			await _wait(2.6)
+			await _photo("transporte_%d" % i)
 		await _load()
-		_check("destino %d" % i, Game.mission == i and Game.night == (i == 4) and not get_tree().paused)
+		_check("destino %d" % i, Game.mission == i and Game.night == (i == 4) and not get_tree().paused and not main.trip)
+		if i == 0:
+			_check("pular a viagem preserva os aliados", main.squad.members.size() == 3 and not Game.arrival)
+			main._restart()
+			await _load()
+			_check("reinício direto", not main.trip and main.player.is_on_floor())
 		main._to_base()
 		await _load()
+		_check("abortar volta direto à ilha", not main.trip)
 	main._choose(0)
 	await _load()
 	_check("atalho mantém equipe e munição originais", main.squad.members.size() == 3 and main.player.weapon.reserve == 120)
@@ -121,6 +166,29 @@ func _ready() -> void:
 		await get_tree().process_frame
 	print("RESULTADO: ", failures)
 	get_tree().quit(failures)
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func _tap(action: String) -> void:
+	var event := InputEventAction.new()
+	event.action = action
+	event.pressed = true
+	Input.parse_input_event(event)
+	await get_tree().process_frame
+	event = event.duplicate()
+	event.pressed = false
+	Input.parse_input_event(event)
+	await get_tree().process_frame
+
+
+func _disembark() -> void:
+	while main.trip:
+		await get_tree().process_frame
+	await _wait(0.2)
+	_check("controle devolvido ao jogador", main.player.camera.is_current() and main.player.can_process() and not main.hud.in_transit)
 
 
 func _load() -> void:

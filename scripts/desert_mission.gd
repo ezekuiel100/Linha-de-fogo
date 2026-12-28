@@ -20,6 +20,7 @@ var step := Step.CAMP
 var radio_down := false
 var has_docs := false
 var helicopter: Helicopter
+var truck: PatrolVehicle
 
 var _world: DesertWorld
 var _radio: Interactable
@@ -35,19 +36,15 @@ func _begin() -> void:
 	_world = main.world
 	if Game.operation:
 		if Game.operation.route == Game.Plan.Route.TRUCK:
-			var truck := PatrolVehicle.new()
+			truck = PatrolVehicle.new()
 			truck.kind = PatrolVehicle.Kind.TRUCK
 			truck.world = _world
-			truck.position = _world.ground(4.4, 60)
+			truck.position = _world.ground(DesertWorld.TRUCK_STOP.x, DesertWorld.TRUCK_STOP.y)
 			main.add_armor(truck)
 		else:
 			_player.yaw = -PI / 2.0
-			var transport := Helicopter.new()
-			transport.position = landing()
-			transport.rotation.y = PI
-			_world.add_child(transport)
-			transport.take_off()
-			_after(9.0, transport.queue_free)
+			if Game.arrival == null:
+				clear_landing()
 	_radio = _add(_world.radio_point, 2.2, "armar o explosivo", 2.5, _on_charge_armed)
 	_docs = _add(_world.docs_point, 2.1, "pegar os documentos", 1.2, _on_docs_taken)
 	_signal = _add(landing(1.0), 5.0, "soltar a fumaça", 1.2, _on_signal)
@@ -59,6 +56,14 @@ func _begin() -> void:
 
 func landing(offset := 0.0) -> Vector3:
 	return _world.ground(DesertWorld.LANDING.x, DesertWorld.LANDING.y, offset)
+
+
+func clear_landing() -> void:
+	var transport := Helicopter.new()
+	transport.position = landing()
+	_world.add_child(transport)
+	transport.take_off()
+	_after(9.0, transport.queue_free)
 
 
 func _process(delta: float) -> void:

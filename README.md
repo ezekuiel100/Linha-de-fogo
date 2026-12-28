@@ -59,9 +59,15 @@ Escolha **Começar a campanha** ou **Continuar a campanha** para entrar na ilha.
 3. No Deserto e na Planície, marque os especialistas que vão acompanhar você. Desmarque todos para sair sozinho.
 4. Confirme o plano e siga o marcador até o embarque. Segure **E** para partir. Até lá, você pode voltar à mesa e rever as escolhas. **Esc** descarta as mudanças ainda não confirmadas.
 
-No **Deserto**, o helicóptero decola da ilha e deixa a equipe a oeste. Pela rota **Navio e caminhão**, embarque na garagem. O trajeto até o sul do acampamento é abreviado e o caminhão fica ao seu lado. Use **E** para dirigir. A retirada continua sendo de helicóptero nas duas rotas.
+### Viagem e retorno
 
-A Planície usa a garagem, a Selva usa o heliponto, o Mar usa o porto e a Operação Sombra usa a pista. Os trechos longos são pulados. **Reiniciar missão** preserva a preparação e **Voltar à base** encerra o plano e leva você à ilha.
+Ao embarcar, acompanhe a partida em 3D e o trajeto abreviado no mapa. Use **V** para mudar a câmera e **Espaço** para pular a viagem. No helicóptero, a segunda câmera permite olhar em volta com o mouse. **Esc** pausa o deslocamento. Se você remapeou os controles, siga as teclas indicadas na tela.
+
+No **Deserto**, o helicóptero deixa a equipe a oeste. Pela rota **Navio e caminhão**, embarque na garagem. O navio leva o caminhão até o continente e você acompanha a chegada por terra ao sul do acampamento. Use **E** para dirigir após o desembarque. O combate e o cronômetro só começam quando você assume o controle. Pular a viagem preserva o ponto de chegada, a equipe e a carga.
+
+Após vencer no Deserto pela campanha, escolha **Voltar à base** para acompanhar o pouso no heliponto da ilha com os sobreviventes. A retirada usa o helicóptero nas duas rotas. Se você abandonar a missão ou voltar após uma derrota, o retorno é direto.
+
+A Planície usa a garagem, a Selva usa o heliponto, o Mar usa o porto e a Operação Sombra usa a pista. Nessas quatro missões, você assume o controle logo após a partida e o mapa de viagem. **Reiniciar missão** preserva a preparação e dispensa o trajeto.
 
 ### O porta-aviões
 
@@ -401,6 +407,7 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/base_mission.gd` e `base_world.gd` | A vida na base: o que se usa em cada sala, e o mar em volta |
 | `scripts/island_base.gd` | Praça, instalações, transporte e pessoal da ilha |
 | `scripts/operation_plan.gd` e `operation_panel.gd` | Escolhas do jogador e tela de preparação |
+| `scripts/mission_trip.gd` e `trip_overlay.gd` | Transporte em 3D, câmeras e mapa do trajeto |
 | `scripts/base_carrier.gd`, `base_interior.gd`, `hangar.gd` e `deck_lift.gd` | Convés com aberturas, salas, veículos em exposição e elevador |
 | `scripts/deck_traffic.gd`, `deck_jet.gd` e `crew.gd` | Movimento do convés: helicópteros, caças e tripulação |
 | `scripts/training_range.gd` e `practice_target.gd` | Desafio do treino e alvos |

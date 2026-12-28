@@ -10,6 +10,9 @@ var squad: Squad
 var enemies: Array[Enemy] = []
 var finished := false
 var ready_to_play := false
+const Trip := preload("res://scripts/mission_trip.gd")
+var trip: Trip
+var _won := false
 
 var _level: Node3D
 var _kills := 0
@@ -100,6 +103,10 @@ func _ready() -> void:
 
 	if Game.briefing_seen or Game.testing:
 		_resume()
+		if Game.arrival:
+			var arrival := Game.arrival
+			Game.arrival = null
+			start_trip(arrival, false)
 	else:
 		get_tree().paused = true
 		Game.capture_mouse(false)
@@ -148,7 +155,7 @@ func add_armor(a: Armor, brain: ArmorAI = null) -> void:
 
 
 func _process(delta: float) -> void:
-	if not get_tree().paused and not finished:
+	if not get_tree().paused and not finished and not trip:
 		if mission and not mission.settled:
 			_time += delta
 		_watch_health()
@@ -221,7 +228,7 @@ func _watch_dossiers() -> void:
 func _input(event: InputEvent) -> void:
 	if not ready_to_play or finished:
 		return
-	if event.is_action_pressed("night_vision") and Game.night and not get_tree().paused:
+	if event.is_action_pressed("night_vision") and Game.night and not trip and not get_tree().paused:
 		hud.toggle_night_vision()
 	if event.is_action_pressed("pause") and Game.briefing_seen:
 		if get_tree().paused:
@@ -251,7 +258,7 @@ func _pause() -> void:
 
 func _resume() -> void:
 	hud.hide_menu()
-	if mission is BaseMission:
+	if mission is BaseMission and not trip:
 		mission.panel_closed()
 	get_tree().paused = false
 	Game.capture_mouse(true)
@@ -268,6 +275,14 @@ func open_panel(panel: BasePanels) -> void:
 func _to_base(carrier := false) -> void:
 	Game.show_title = false
 	Game.briefing_seen = true
+	if _won and Game.operation and mission is DesertMission and not carrier:
+		var home: Game.Plan = Game.operation.copy()
+		home.roles.clear()
+		if squad:
+			for member in squad.members:
+				if member.health > 0:
+					home.roles.append(member.role)
+		Game.arrival = home
 	Game.operation = null
 	if Game.at_base():
 		_resume()
@@ -297,6 +312,48 @@ func _to_briefing() -> void:
 func _equip(index: int) -> void:
 	Game.set_primary(index)
 	player.weapon.equip(index)
+
+
+func start_trip(plan: Game.Plan, outbound: bool) -> void:
+	trip = Trip.new()
+	hud.in_transit = true
+	hud.hide_menu()
+	player.hide()
+	# A ilha segue viva durante o voo. No Deserto nem os inimigos nem os
+	# companheiros podem se mover ou atirar antes de o jogador assumir.
+	if world is DesertWorld:
+		_level.process_mode = Node.PROCESS_MODE_DISABLED
+		if squad:
+			squad.hide()
+	else:
+		player.process_mode = Node.PROCESS_MODE_DISABLED
+	add_child(trip)
+	trip.done.connect(_end_trip.bind(plan, outbound), CONNECT_ONE_SHOT)
+	trip.begin(world, mission, plan, outbound)
+
+
+func _end_trip(skipped: bool, plan: Game.Plan, outbound: bool) -> void:
+	if outbound:
+		if not skipped and plan.index == 0:
+			Game.arrival = plan
+		deploy(plan)
+		return
+	trip.queue_free()
+	trip = null
+	_level.process_mode = Node.PROCESS_MODE_PAUSABLE
+	player.process_mode = Node.PROCESS_MODE_INHERIT
+	player.show()
+	player.camera.make_current()
+	hud.in_transit = false
+	hud.hide_menu()
+	if mission is BaseMission:
+		mission.welcome_back(plan.roles)
+	else:
+		if squad:
+			squad.show()
+		if plan.route == Game.Plan.Route.HELI:
+			mission.clear_landing()
+		hud.banner(Settings.hint(MissionList.ALL[plan.index].order))
 
 
 func deploy(plan: Game.Plan) -> void:
@@ -342,6 +399,7 @@ func _finish(won: bool) -> void:
 		mission.last_secrets()
 	var checks := star_checks(won)
 	finished = true
+	_won = won
 	if squad:
 		squad.stand_down()
 	Sfx.play("win" if won else "lose", -4.0, 0.0)
