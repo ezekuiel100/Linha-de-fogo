@@ -279,7 +279,8 @@ func open_records() -> void:
 ## Vista do navio atrás da tela inicial, que abre com o jogo ainda parado.
 func title_view() -> void:
 	_update_view()
-	_focus = Vector3(2, 19, 6)
+	# Mira ao lado do navio, para ele aparecer entre o menu e os cartões.
+	_focus = Vector3(20, 8, -6)
 	_look_at_exhibit(Vector3(-62, 48, -88), 0.16)
 
 

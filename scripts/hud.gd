@@ -18,6 +18,7 @@ const ACCENT := Color(0.95, 0.65, 0.2)
 const DANGER := Color(0.9, 0.2, 0.15)
 
 const FRIEND := Color("85dfff")
+const MENU_SHADE := Color(0.07, 0.055, 0.04, 0.82)
 
 var squad: Squad
 var player: Player
@@ -33,13 +34,15 @@ var finds: Array[Vector3] = []
 var status := Callable()
 ## Tela da base aberta por cima do jogo parado.
 var panel: Control
+## Tela inicial, enquanto for ela o menu aberto.
+var title: TitleMenu
 ## O que fazer ao fechar uma tela aberta por cima de um menu.
 var _back := Callable()
 
 var _marker_labels: Array[Rect2] = []
 var _visor: ColorRect
 var _canvas: Control
-var _menu: Control
+var _menu: ColorRect
 var _box: VBoxContainer
 var _ammo: Label
 var _reserve: Label
@@ -86,7 +89,7 @@ func _ready() -> void:
 	_banner.modulate.a = 0.0
 
 	_menu = ColorRect.new()
-	_menu.color = Color(0.07, 0.055, 0.04, 0.82)
+	_menu.color = MENU_SHADE
 	_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_menu.visible = false
 	add_child(_menu)
@@ -201,42 +204,17 @@ func night_vision_on() -> bool:
 
 
 func show_title() -> void:
-	_open("LINHA DE FOGO", "%s     %s XP     %s     %d de %d estrelas" % [Progress.rank_title(), Career.number(Progress.xp),
-		Career.cash(Progress.cash), Progress.star_count(), Secrets.star_total()])
-	_button("ENTRAR NO PORTA-AVIÕES", base_pressed.emit)
-	var next := Progress.next_mission()
-	_button("%s CAMPANHA  ·  %s" % ["COMEÇAR A" if Progress.clears.is_empty() else "CONTINUAR A", MissionList.ALL[next].title],
-		mission_chosen.emit.bind(next, MissionList.ALL[next].get("night_only", false)))
-	for i in MissionList.ALL.size():
-		var m := MissionList.ALL[i]
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		_box.add_child(row)
-		var cell := HBoxContainer.new()
-		cell.custom_minimum_size.x = 420
-		row.add_child(cell)
-		var label := Label.new()
-		label.text = "%s  ·  %s" % [m.title, m.feature]
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		label.add_theme_font_size_override("font_size", 20)
-		label.add_theme_color_override("font_color", INK)
-		cell.add_child(label)
-		cell.add_child(StarRow.new(Progress.most_stars(i)))
-		for night: bool in [false, true]:
-			if not night and m.get("night_only", false):
-				continue
-			var b := Button.new()
-			b.text = "Noite  ·  " + m.weather.title if night else "Dia"
-			b.custom_minimum_size = Vector2(270 if night else 100, 52)
-			if m.get("night_only", false):
-				b.text = "Somente à noite  ·  " + m.weather.title
-				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			b.add_theme_font_size_override("font_size", 20)
-			b.add_theme_color_override("font_color", Color("bde1ff") if night else ACCENT)
-			b.pressed.connect(mission_chosen.emit.bind(i, night))
-			row.add_child(b)
-	_pair([["Equipamentos", _open_store.bind(show_title)], ["Carreira e medalhas", _open_records.bind(show_title)],
-		["Opções", _open_options.bind(show_title)], ["Sair", get_tree().quit]])
+	_clear_menu()
+	_menu.color = Color.TRANSPARENT
+	title = TitleMenu.new()
+	title.base_pressed.connect(base_pressed.emit)
+	title.mission_chosen.connect(mission_chosen.emit)
+	title.store_pressed.connect(_open_store.bind(show_title))
+	title.records_pressed.connect(_open_records.bind(show_title))
+	title.options_pressed.connect(_open_options.bind(show_title))
+	_menu.add_child(title)
+	_menu.visible = true
+	_canvas.visible = false
 
 
 func _open_store(back: Callable) -> void:
@@ -968,13 +946,22 @@ func _label(font_size: int, anchor: Vector2, offset: Vector2, align: HorizontalA
 	return l
 
 
-func _open(title: String, subtitle: String, wide := 640.0) -> void:
+func _clear_menu() -> void:
 	_drop_panel()
-	_wide = wide
+	if title:
+		_menu.remove_child(title)
+		title.queue_free()
+		title = null
 	for child in _box.get_children():
 		_box.remove_child(child)
 		child.queue_free()
-	_text(title, 58, ACCENT)
+
+
+func _open(heading: String, subtitle: String, wide := 640.0) -> void:
+	_clear_menu()
+	_menu.color = MENU_SHADE
+	_wide = wide
+	_text(heading, 58, ACCENT)
 	if subtitle != "":
 		_text(subtitle, 22)
 	_menu.visible = true

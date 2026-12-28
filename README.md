@@ -198,7 +198,7 @@ Você é membro de uma força especial que combate uma organização terrorista 
 
 ### Armas
 
-Nas instruções das missões 1, 3 e 4 e da Operação Sombra, você escolhe a arma principal. A pistola silenciada e três granadas (cinco com o cinto) vão sempre junto. A escolha fica gravada, e a tela de resultado tem o botão "Arma e dificuldade". As armas além do fuzil precisam ser compradas.
+Nas instruções das missões 1, 2 e 3 e da Operação Sombra, você escolhe a arma principal. A pistola silenciada e três granadas (cinco com o cinto) vão sempre junto. A escolha fica gravada, e a tela de resultado tem o botão "Arma e dificuldade". As armas além do fuzil precisam ser compradas.
 
 As mãos acompanham o recuo, a troca de arma e a recarga. A barra junto à munição indica quando a recarga termina. Na escopeta, a barra vale para um cartucho. Se já houver munição, clique para interromper e atirar. Se apertar R enquanto a telha ou o ferrolho ainda estiver em movimento, o jogador termina o gesto e começa a recarga.
 
@@ -246,7 +246,7 @@ Os soldados falam em português quando ouvem um barulho, veem você, perdem voc�
 
 O alarme corre pela voz: quem vê você leva 0,8 s para gritar, e só então os companheiros a até 30 m ficam sabendo. Quem morre antes de gritar não avisa ninguém, mas o corpo ainda chama a atenção de quem está a até 8 m.
 
-### Missão 3: planície (primeira versão)
+### Missão 2: planície (primeira versão)
 
 1. Entre no tanque e destrua os seis canhões antitanque.
 2. Vença o contra-ataque dos blindados.
@@ -254,7 +254,7 @@ O alarme corre pela voz: quem vê você leva 0,8 s para gritar, e só então os 
 
 A blindagem é forte na frente e fraca atrás, e se repara sozinha depois de 6 s sem levar tiro. O tanque derruba árvores, cercas e sacos de areia, e colinas e destroços servem de cobertura. Os soldados com lança-foguete são a ameaça da infantaria.
 
-### Missão 4: selva (primeira versão)
+### Missão 3: selva (primeira versão)
 
 1. Entre no helicóptero e destrua os três radares, em qualquer ordem.
 2. Pouse junto da fumaça verde, a noroeste, e espere os quatro soldados embarcarem.
@@ -262,7 +262,7 @@ A blindagem é forte na frente e fraca atrás, e se repara sozinha depois de 6 s
 
 Solto, o helicóptero para no ar e mantém a altura, e sobe sozinho diante de morros, mas não desvia de árvores. Os radares guiam os mísseis do local: sem radar, os lançadores ficam cegos. Contra um míssil, solte iscas ou desça para trás das árvores. A fuselagem se repara depois de 6 s sem levar dano.
 
-### Missão 5: mar (primeira versão)
+### Missão 4: mar (primeira versão)
 
 1. Entre no caça e decole do porta-aviões.
 2. Derrube as três ondas de atacantes. Os bombardeiros miram o porta-aviões, e os caças miram você.
@@ -474,6 +474,8 @@ Use `--part=effects` para verificar a ejeção, a marca de tiro, a explosão, a 
 Use `--part=base` para percorrer as salas a pé e conferir a bancada, o treino, o mapa, as fichas, o elevador e o convés. Com vídeo, `--part=base_views` fotografa cada lugar e cada tela, e `--view=` limita a um grupo (`salas`, `movimento` ou `telas`) ou a uma sala, como `--view=hangar`.
 
 Use `--part=career` para conferir recompensas, compras, gravação e menus, `--part=secrets` para os objetivos secretos e `--part=dossiers` para chegar a cada dossiê. Com vídeo, `--part=career_views` fotografa as telas da carreira.
+
+Use `--part=title_views`, com vídeo, para refazer as imagens dos cartões de missão, em `images/missions`, e fotografar a tela inicial. Depois, rode `godot --headless --path . --import`.
 
 Use `--part=options` para conferir a troca de teclas, a gravação, o vídeo e os canais de som. Com vídeo, `--part=options_views` fotografa o menu e mede cada qualidade gráfica.
 

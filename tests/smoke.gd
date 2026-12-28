@@ -22,7 +22,7 @@ func _ready() -> void:
 			for k in range(1, Career.PARTS[slot].size()):
 				Progress.owned.append(Career.part_id(i, slot, k))
 	var parts := {
-		"career": _career, "secrets": _secrets, "dossiers": _dossiers, "career_views": _career_views, "weather": _weather, "shadow": _shadow, "squad": _squad,
+		"career": _career, "secrets": _secrets, "dossiers": _dossiers, "career_views": _career_views, "title_views": _title_views, "weather": _weather, "shadow": _shadow, "squad": _squad,
 		"effects": _effects, "movement": _movement, "views": _views, "shooting": _shooting,
 		"pistol": _pistol, "arsenal": _arsenal, "hands": _hands, "grenade": _grenade, "mission": _mission,
 		"stealth": _stealth_and_patrol, "combat": _combat_and_defeat, "kinds": _kinds, "kinds_views": _kinds_views, "voices": _voices,
@@ -32,7 +32,7 @@ func _ready() -> void:
 		"base": _base, "base_views": _base_views}
 	var missions := {"patrol": 1, "boat": 2, "tank": 1, "plains": 1, "chopper": 2, "missile": 2, "jungle": 2, "jungle_views": 2,
 		"jet": 3, "jet_safety": 3, "dogfight": 3, "sea": 3, "sea_views": 3, "shadow": 4,
-		"base": Game.BASE, "base_views": Game.BASE, "career_views": Game.BASE}
+		"base": Game.BASE, "base_views": Game.BASE, "career_views": Game.BASE, "title_views": Game.BASE}
 	check("parte existe", part == "" or parts.has(part), part)
 	for key: String in parts:
 		if part == "" or part == key:
@@ -807,10 +807,10 @@ func _shadow() -> void:
 	check("infiltração solo à noite", Game.night and w.weather == World.Night.STORM and main.squad == null)
 	hud.show_title()
 	await wait(0.1)
-	var row: HBoxContainer = hud._box.find_children("*", "HBoxContainer", false, false)[Game.mission]
-	check("menu oferece apenas a noite", row.get_child_count() == 2 and "noite" in row.get_child(1).text)
+	var starts: Dictionary = hud.title.starts[Game.mission]
+	check("menu oferece apenas a noite", starts.size() == 1 and "noite" in starts[true].text)
 	await shot("sombra_menu")
-	row.get_child(1).pressed.emit()
+	starts[true].pressed.emit()
 	await wait(0.1)
 	await shot("sombra_instrucoes")
 	hud.hide_menu()
@@ -2680,7 +2680,7 @@ func _restart() -> void:
 		base.hud.show_title()
 		base.mission.title_view()
 		check("tela inicial mostra o navio", not base.player.camera.is_current())
-		base.hud._box.find_children("*", "Button", false, false)[0].pressed.emit()
+		base.hud.title.base.pressed.emit()
 		check("entra no porta-aviões", not tree.paused and base.player.camera.is_current() and not base.hud._menu.visible)
 		if turn == 0:
 			base.mission.open_map()
@@ -2704,8 +2704,7 @@ func _restart() -> void:
 		var hud: Hud = tree.current_scene.hud
 		hud.show_title()
 		await tree.process_frame
-		var row: HBoxContainer = hud._box.find_children("*", "HBoxContainer", false, false)[0]
-		var button: Button = row.get_child(2 if night else 1)
+		var button: Button = hud.title.starts[0][night]
 		button.pressed.emit()
 		await tree.scene_changed
 		while not tree.current_scene.ready_to_play:
@@ -3141,7 +3140,7 @@ func _base() -> void:
 	check("medalhas de todas as missões", Progress.medals_won() == 8, str(Progress._earned()))
 	w.interior.refresh_records()
 	hud.show_title()
-	check("tela inicial tem a entrada da base", hud._box.find_children("*", "Button", false, false)[0].text.contains("PORTA-AVIÕES"))
+	check("tela inicial tem a entrada da base", hud.title.base.text.contains("porta-aviões"))
 	Game.mods = {}
 
 
@@ -3372,8 +3371,10 @@ func _career() -> void:
 	check("resultado mais cheio cabe", full <= 890.0, str(full))
 	hud.show_title()
 	var tall := await menu_height()
-	check("tela inicial cabe", tall <= 890.0, str(tall))
-	check("oferece a campanha", hud._box.get_child(3).text.contains("COMEÇAR A CAMPANHA"), hud._box.get_child(3).text)
+	var menu := hud.title.column.get_global_rect()
+	var cards := hud.title.cards.get_global_rect()
+	check("tela inicial cabe", menu.end.y + cards.size.y + 40.0 <= 890.0 and cards.end.x <= 1600.0, "%s %s" % [menu, cards])
+	check("oferece a campanha", hud.title.campaign.text.contains("COMEÇAR A CAMPANHA"), hud.title.campaign.text)
 	for night: bool in [false, true]:
 		for i in MissionList.ALL.size():
 			if not night and MissionList.ALL[i].get("night_only", false):
@@ -3708,6 +3709,70 @@ func _career_views() -> void:
 	await get_tree().create_timer(1.0, true).timeout
 	await _snap("carreira_resultado")
 	Game.difficulty = 1
+
+
+## Só com vídeo: refaz as imagens dos cartões de missão e fotografa a tela inicial.
+func _title_views() -> void:
+	for i in MissionList.ALL.size():
+		Game.mission = i
+		Game.night = MissionList.ALL[i].get("night_only", false)
+		await _load_main()
+		freeze(true)
+		if i in [1, 2, 3]:
+			freeze_armor(true)
+		var w: World = main.world
+		var from := Vector3(-6, 3.2, 6)
+		var to := Vector3(-3, 3.2, -30)
+		match i:
+			1:
+				to = main.mission.player_tank.global_position + Vector3(0, 1.6, 0)
+				from = to + Vector3(-7, 1.6, -9)
+			2:
+				main.mission.chopper.global_position = w.ground(-20, 90, 48)
+				main.mission.chopper.reset_physics_interpolation()
+				to = main.mission.chopper.global_position + Vector3(0, 0.5, 0)
+				from = to + Vector3(-11, 3, -14)
+			3:
+				to = main.mission.jet.center() + Vector3(0, 0.6, 0)
+				from = to + Vector3(-9, 2.5, -13)
+			4:
+				from = Vector3(-2, 3.4, 52)
+				to = Vector3(-1, 3.2, 0)
+		main.hud.visible = false
+		player.visible = false
+		var eye := Camera3D.new()
+		main.add_child(eye)
+		eye.far = w.view_distance
+		eye.fov = 55.0
+		eye.look_at_from_position(from, to)
+		eye.make_current()
+		await wait(0.6)
+		if DisplayServer.get_name() == "headless":
+			continue
+		await RenderingServer.frame_post_draw
+		var image := get_viewport().get_texture().get_image()
+		var size := image.get_size()
+		var tall := int(size.x * 0.4)
+		image = image.get_region(Rect2i(0, (size.y - tall) / 2, size.x, tall))
+		image.resize(700, 280, Image.INTERPOLATE_LANCZOS)
+		image.save_jpg("res://images/missions/%d.jpg" % i, 0.9)
+	Game.mission = Game.BASE
+	Game.night = false
+	fresh_career()
+	for full: bool in [false, true]:
+		await _load_main()
+		if full:
+			Progress.record_mission(0, false, true, 262.0, {"kills": 61}, {"level": 2, "stars": 3})
+			Progress.record_mission(1, false, true, 380.0, {"kills": 20}, {"level": 1, "stars": 1})
+		get_tree().paused = true
+		main.hud.show_title()
+		main.mission.title_view()
+		await _snap("inicio_" + ("cheia" if full else "nova"))
+		if full:
+			main.hud.title.starts[2][false].grab_focus()
+			await _snap("inicio_foco")
+			main.hud.show_briefing(2)
+			await _snap("inicio_instrucoes")
 
 
 func _snap(file: String) -> void:

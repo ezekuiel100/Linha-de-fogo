@@ -24,7 +24,7 @@ const ALL: Array[Dictionary] = [
 		"lost": "Os documentos continuam nas mãos do inimigo.",
 	},
 	{
-		"title": "Missão 3 · Planície", "feature": "Tanque", "loadout": true,
+		"title": "Missão 2 · Planície", "feature": "Tanque", "loadout": true,
 		"text": "O inimigo montou uma linha de canhões antitanque na planície. Assuma o tanque, destrua os canhões, resista ao contra-ataque e derrube o posto de comando ao norte.",
 		"hint": "A blindagem é forte na frente e fraca atrás. Use as colinas para esconder o casco e recarregar.",
 		"night_hint": "Use a luneta para identificar os canhões na neblina. Proteja o casco atrás das colinas enquanto recarrega.",
@@ -34,7 +34,7 @@ const ALL: Array[Dictionary] = [
 		"lost": "A linha inimiga continua de pé.",
 	},
 	{
-		"title": "Missão 4 · Selva", "feature": "Helicóptero", "loadout": true,
+		"title": "Missão 3 · Selva", "feature": "Helicóptero", "loadout": true,
 		"text": "Uma equipe nossa está cercada na selva, e três radares impedem o resgate. Assuma o helicóptero, destrua os radares, pouse para embarcar a equipe e volte para a base.",
 		"hint": "Os radares guiam os mísseis: voe baixo, atrás das árvores e dos morros, e solte iscas quando o alarme acelerar.",
 		"night_hint": "A chuva não afeta os radares. Use as iscas e procure as luzes verdes na área de resgate.",
@@ -44,7 +44,7 @@ const ALL: Array[Dictionary] = [
 		"lost": "A equipe continua cercada na selva.",
 	},
 	{
-		"title": "Missão 5 · Mar", "feature": "Caça",
+		"title": "Missão 4 · Mar", "feature": "Caça",
 		"text": "O inimigo localizou o nosso porta-aviões. Decole, derrube os bombardeiros antes que eles o alcancem, afunde o navio que comanda o ataque e pouse de volta no convés.",
 		"hint": "Os bombardeiros são a prioridade: os caças só querem distrair você. Mantenha o alvo perto da mira para travar os mísseis.",
 		"night_hint": "Priorize os bombardeiros. Na volta, alinhe-se com as luzes azuis do convés e segure {move_back} quando receber o aviso.",
