@@ -41,7 +41,7 @@ func _equip(kind: Enemy.Kind, layer: int) -> void:
 	cap.radius = 0.34
 	cap.height = 1.8
 	Kit.collider(self, cap, Vector3(0, 0.9, 0))
-	_body = SoldierBody.new(Color(0.35, 0.4, 0.28), Color(0.3, 0.33, 0.24), Color(0.24, 0.27, 0.2), Color(0.25, 0.5, 0.75), kind)
+	_body = SoldierBody.ally(kind)
 	add_child(_body)
 	_face = rotation.y
 

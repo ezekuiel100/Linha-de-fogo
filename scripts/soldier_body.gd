@@ -27,8 +27,23 @@ var _radio_arm: Node3D
 var _radio_light: MeshInstance3D
 
 
+## O capacete e as ombreiras identificam a equipe mesmo de costas ou com mochila.
+static func ally(kind: int) -> SoldierBody:
+	var blue := Color("298ed1")
+	var body := SoldierBody.new(Color("65869a"), Color("42596b"), Color("233c54"), blue, kind, true)
+	Kit.cylinder(body.torso, 0.16, 0.215, 0.16, Vector3(0, 0.92, 0), blue)
+	Kit.cylinder(body.torso, 0.23, 0.23, 0.035, Vector3(0, 0.85, 0), Color("203548"))
+	Kit.box(body.torso, Vector3(0.075, 0.035, 0.33), Vector3(0, 0.996, 0), Color("daf4ff"))
+	return body
+
+
+func _add_shoulders(color: Color) -> void:
+	for side: float in [-1.0, 1.0]:
+		Kit.box(torso, Vector3(0.13, 0.15, 0.32), Vector3(side * 0.25, 0.49, 0), color)
+
+
 ## `band` é a cor da faixa na cabeça, que diz de que lado ele está.
-func _init(cloth: Color, pants: Color, vest: Color, band: Color, kind := Enemy.Kind.SOLDIER) -> void:
+func _init(cloth: Color, pants: Color, vest: Color, band: Color, kind := Enemy.Kind.SOLDIER, allied := false) -> void:
 	_pants = pants
 	var boot := Color(0.12, 0.1, 0.09)
 	for s: float in [-1.0, 1.0]:
@@ -50,6 +65,8 @@ func _init(cloth: Color, pants: Color, vest: Color, band: Color, kind := Enemy.K
 	Kit.box(torso, Vector3(0.19, 0.06, 0.02), Vector3(0, 0.79, -0.13), Color(0.75, 0.56, 0.43))
 	Kit.box(torso, Vector3(0.26, 0.06, 0.28), Vector3(0, 0.87, 0), band)
 
+	if kind != Enemy.Kind.HEAVY:
+		_add_shoulders(band)
 	arms.position = Vector3(0, 0.5, 0)
 	torso.add_child(arms)
 	arms.add_child(muzzle)
@@ -62,7 +79,7 @@ func _init(cloth: Color, pants: Color, vest: Color, band: Color, kind := Enemy.K
 		Enemy.Kind.ROCKET:
 			_build_launcher()
 		Enemy.Kind.SNIPER:
-			_build_sniper(cloth, vest)
+			_build_sniper(cloth, vest, allied)
 		Enemy.Kind.HEAVY:
 			_build_heavy(band)
 		_:
@@ -128,8 +145,9 @@ func use_smg(on: bool) -> void:
 
 
 ## Capuz, capa de camuflagem e fuzil comprido com luneta.
-func _build_sniper(cloth: Color, vest: Color) -> void:
-	Kit.box(torso, Vector3(0.32, 0.2, 0.34), Vector3(0, 0.9, 0.02), cloth)
+func _build_sniper(cloth: Color, vest: Color, allied: bool) -> void:
+	if not allied:
+		Kit.box(torso, Vector3(0.32, 0.2, 0.34), Vector3(0, 0.9, 0.02), cloth)
 	Kit.box(torso, Vector3(0.32, 0.36, 0.1), Vector3(0, 0.74, 0.16), cloth)
 	Kit.box(torso, Vector3(0.52, 0.8, 0.07), Vector3(0, 0.2, 0.19), vest, Vector3(-0.12, 0, 0))
 	for i in 5:
@@ -150,7 +168,7 @@ func _build_heavy(band: Color) -> void:
 	Kit.box(torso, Vector3(0.5, 0.1, 0.12), Vector3(0, 0.6, -0.17), STEEL.darkened(0.15))
 	Kit.box(torso, Vector3(0.3, 0.05, 0.02), Vector3(0, 0.45, -0.26), band)
 	for s: float in [-1.0, 1.0]:
-		Kit.box(torso, Vector3(0.2, 0.16, 0.3), Vector3(s * 0.32, 0.53, -0.02), STEEL, Vector3(0, 0, -s * 0.2))
+		Kit.box(torso, Vector3(0.2, 0.16, 0.3), Vector3(s * 0.32, 0.53, -0.02), band, Vector3(0, 0, -s * 0.2))
 		Kit.box(legs[0 if s < 0.0 else 1], Vector3(0.2, 0.34, 0.06), Vector3(0, -0.2, -0.13), STEEL.darkened(0.1))
 		Kit.box(legs[0 if s < 0.0 else 1], Vector3(0.19, 0.24, 0.06), Vector3(0, -0.56, -0.13), STEEL.darkened(0.1))
 	# Tanque de munição nas costas: o ponto fraco se reconhece de longe.

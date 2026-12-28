@@ -888,7 +888,8 @@ func _build_model() -> void:
 			cloth = Color(0.3, 0.34, 0.22)
 			pants = Color(0.2, 0.22, 0.16)
 			vest = Color(0.33, 0.24, 0.15)
-	_model = SoldierBody.new(cloth, pants, vest, Color(0.65, 0.1, 0.08), kind)
+	var red := Color("cd3926")
+	_model = SoldierBody.new(cloth, pants, vest, red, kind)
 	add_child(_model)
 	_arms = _model.arms
 	_muzzle = _model.muzzle

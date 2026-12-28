@@ -183,7 +183,7 @@ func _park(kind: PatrolVehicle.Kind, at: Vector3) -> PatrolVehicle:
 
 
 static func soldier(role: int) -> SoldierBody:
-	return SoldierBody.new(OLIVE, Crew.KHAKI, STEEL, Crew.BLUE, SquadMember.KINDS[role])
+	return SoldierBody.ally(SquadMember.KINDS[role])
 
 
 func _crate(at: Vector3) -> void:
