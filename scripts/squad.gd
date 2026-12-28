@@ -42,7 +42,8 @@ func slot(index: int) -> Vector3:
 	var angle := _yaw if holding else player.yaw
 	var offset: Vector3 = OFFSETS[index]
 	if player.vehicle and not holding:
-		angle = player.vehicle.global_rotation.y
+		center = player.vehicle.exit_transform().origin
+		angle = player.vehicle.exit_transform().basis.get_euler().y
 		offset = Vector3(offset.x * 1.8, 0, 8 if index == SquadMember.Role.SNIPER else 4)
 	var point := center + Basis(Vector3.UP, angle) * offset
 	return NavigationServer3D.map_get_closest_point(get_world_3d().navigation_map, point)

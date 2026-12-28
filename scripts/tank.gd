@@ -84,7 +84,11 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	var goal := throttle * (SPEED if throttle > 0.0 else REVERSE)
 	# Girar no lugar é mais lento do que em movimento reto; frear é mais rápido que acelerar.
-	goal *= 1.0 - 0.3 * absf(steer)
+	goal *= power_factor() * (1.0 - 0.3 * absf(steer))
+	if broken_track > 0.0:
+		speed = 0.0
+		goal = 0.0
+		steer = 0.0
 	var braking := absf(goal) < absf(speed) or goal * speed < 0.0
 	speed = move_toward(speed, goal, ACCEL * (2.0 if braking else 1.0) * delta)
 	if steer != 0.0:

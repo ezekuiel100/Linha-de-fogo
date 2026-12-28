@@ -514,7 +514,7 @@ func _fire_bullet(from: Vector3, aim: Vector3, damage: float) -> void:
 		elif hit.collider is SquadMember:
 			hit.collider.take_damage(damage)
 		elif hit.collider is Armor:
-			hit.collider.take_bullet(damage * 0.5, global_position)
+			hit.collider.take_bullet(damage * 0.5, global_position, hit.position)
 			Fx.root.impact(to, hit.normal, Color(1.0, 0.8, 0.4), false)
 			Sfx.play_at("ping", to, -10.0)
 		else:

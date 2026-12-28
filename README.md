@@ -66,6 +66,19 @@ O visor começa desligado. Pressione **N** para clarear as sombras e novamente p
 
 ### Controles dos veículos
 
+Na **Planície**, procure os veículos junto ao tanque na base. Na **Selva**, siga o marcador da lancha até o rio. Use **E** para entrar ou sair, **V** para alternar a câmera e **WASD** para dirigir. Os objetivos principais continuam usando o tanque e o helicóptero.
+
+| Veículo | Uso |
+|---|---|
+| Jipe militar | Mire com o mouse e use o botão esquerdo ou Espaço para disparar a metralhadora. |
+| Caminhão | Leva até três aliados. Ao entrar, embarcam os companheiros em modo Seguir a até 22 m. Eles desembarcam quando você sai. |
+| Blindado | Transporta o esquadrão como o caminhão, resiste a armas leves e tem metralhadora. |
+| Moto | É o veículo terrestre mais rápido e tem pouca proteção. |
+| Drone | Use WASD para voar, Espaço para subir e Ctrl para descer. O visor marca contatos com linha de visão a até 155 m. E devolve o controle ao operador na base. |
+| Lancha | Siga as curvas do rio. A metralhadora usa os mesmos controles do jipe. |
+
+Impactos diretos na parte baixa das laterais do tanque podem quebrar a esteira e imobilizá-lo por cinco segundos. Acertos no motor reduzem a potência. Após seis segundos sem sofrer dano, o motor começa a se recuperar. A fumaça escurece quando o motor ou o casco está em estado crítico.
+
 No tanque:
 
 | Tecla | Ação |

@@ -319,6 +319,7 @@ func _fire_bullets() -> void:
 	var from := player.camera.global_position
 	var hurt := {}
 	var head_hurt := {}
+	var impacts := {}
 	var heard := {}
 	for i in gun.pellets:
 		var to := from + _shot_dir() * RANGE
@@ -339,6 +340,7 @@ func _fire_bullets() -> void:
 				sound = "ping" if plated else "body"
 			elif target is Armor:
 				# Blindagem só solta faísca; equipamento comum estraga aos poucos.
+				impacts[target] = to
 				hurt[target] = hurt.get(target, 0.0) + amount * 0.2
 				Fx.root.impact(to, hit.normal, Color(1.0, 0.8, 0.4), false)
 				sound = "ping"
@@ -359,7 +361,7 @@ func _fire_bullets() -> void:
 			var head: bool = head_hurt.get(target, 0.0) >= amount * 0.5
 			target.take_damage(amount, player.global_position, head)
 			_report(not target.is_alive(), head)
-		elif target.team == Armor.Team.ENEMY and target.take_bullet(amount, player.global_position):
+		elif target.team == Armor.Team.ENEMY and target.take_bullet(amount, player.global_position, impacts[target]):
 			_report(not target.alive)
 
 

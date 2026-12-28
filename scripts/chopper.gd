@@ -144,7 +144,7 @@ func _fly(delta: float) -> void:
 		wish = facing * Vector3(stick.x * SIDE, 0, -stick.y * (SPEED if stick.y > 0.0 else BACK))
 		turn = clampf(angle_difference(rotation.y, heading) * 4.0, -TURN, TURN)
 		rotate_y(turn * delta)
-	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(wish, ACCEL * (3.0 if landed else 1.0) * delta)
+	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(wish * power_factor(), ACCEL * (3.0 if landed else 1.0) * delta)
 	var climb := move.y * CLIMB
 	if climb < 0.0:
 		# Freia perto do chão: todo pouso é suave.

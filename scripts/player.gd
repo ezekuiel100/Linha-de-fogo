@@ -192,6 +192,7 @@ func add_shake(amount: float) -> void:
 func enter(v: Vehicle) -> void:
 	vehicle = v
 	v.driver = self
+	v.boarded(self)
 	v.entry.enabled = false
 	v.hit_result.connect(_on_vehicle_hit)
 	v.damaged.connect(_on_vehicle_damaged)
@@ -215,7 +216,7 @@ func leave() -> void:
 		prompt = v.leave_block()
 		return
 	for offset in v.exits:
-		var at := v.global_transform * offset
+		var at := v.exit_transform() * offset
 		at.y = world.height(at.x, at.z) + 0.25
 		var q := PhysicsShapeQueryParameters3D.new()
 		q.shape = _capsule
@@ -225,6 +226,7 @@ func leave() -> void:
 			continue
 		vehicle = null
 		v.driver = null
+		v.disembarked()
 		v.entry.enabled = true
 		v.show_inside(false)
 		v.hit_result.disconnect(_on_vehicle_hit)

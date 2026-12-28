@@ -44,6 +44,59 @@ var _coax := Marker3D.new()
 var _mg_cd := 0.0
 var _since_hit := 99.0
 var _noise_cd := 0.0
+var engine_damage := 0.0
+var broken_track := 0.0
+var engine_pos := Vector3(0, 1.5, 2.4)
+var _damage_smoke: CPUParticles3D
+var _damage_smoke_level := 0
+
+
+func direct_hit(amount: float, from: Vector3, point: Vector3) -> void:
+	if not alive:
+		return
+	if point.is_finite():
+		var p := to_local(point)
+		if self is Tank and absf(p.x) > 1.05 and p.y < 1.1:
+			broken_track = 5.0
+		elif p.z * signf(engine_pos.z) >= absf(engine_pos.z) * 0.55:
+			engine_damage = minf(1.0, engine_damage + amount / (max_health * 0.18))
+	super(amount, from, point)
+
+
+func power_factor() -> float:
+	return 1.0 - 0.65 * engine_damage
+
+
+func _condition(delta: float) -> void:
+	broken_track = maxf(0.0, broken_track - delta)
+	if _since_hit > REPAIR_DELAY:
+		engine_damage = move_toward(engine_damage, 0.0, delta * 0.25)
+	var level := 0
+	if health < max_health * 0.65 or engine_damage > 0.0:
+		level = 2 if health < max_health * 0.3 or engine_damage > 0.7 else 1
+	if level == _damage_smoke_level:
+		return
+	_damage_smoke_level = level
+	if _damage_smoke:
+		_damage_smoke.queue_free()
+		_damage_smoke = null
+	if level:
+		var color := Color("272522") if level == 2 else Color("93918a")
+		_damage_smoke = Fx.puffs(color, 9 * level, 1.7)
+		_damage_smoke.gravity = Vector3(0.3, 1.6, 0)
+		_damage_smoke.scale_amount_min = 0.12 * level
+		_damage_smoke.scale_amount_max = 0.24 * level
+		_damage_smoke.position = engine_pos
+		add_child(_damage_smoke)
+		_damage_smoke.emitting = true
+
+
+func boarded(_player: Player) -> void:
+	pass
+
+
+func disembarked() -> void:
+	pass
 
 
 func _ready() -> void:
@@ -93,6 +146,7 @@ func leave_block() -> String:
 func _physics_process(delta: float) -> void:
 	super(delta)
 	_since_hit += delta
+	_condition(delta)
 	if team == Team.PLAYER:
 		if _since_hit > REPAIR_DELAY:
 			health = minf(health + repair_rate * delta, max_health)
@@ -147,7 +201,7 @@ func _fire_machine_gun(delta: float) -> void:
 		elif hit.collider is Armor:
 			Fx.root.impact(to, hit.normal, Color(1.0, 0.8, 0.4), false)
 			Sfx.play_at("ping", to, -8.0)
-			if hit.collider.team != team and hit.collider.take_bullet(mg_armor_damage, global_position):
+			if hit.collider.team != team and hit.collider.take_bullet(mg_armor_damage, global_position, to):
 				var kills: Array[bool] = [not hit.collider.alive]
 				hit_result.emit(kills)
 		else:
@@ -166,8 +220,14 @@ func _update_gun_hit() -> void:
 
 
 func _destroy() -> void:
+	if _damage_smoke:
+		_damage_smoke.queue_free()
 	if entry:
 		entry.enabled = false
 	super()
 	if driver:
 		driver.take_damage(9999.0, global_position, true)
+
+
+func exit_transform() -> Transform3D:
+	return global_transform

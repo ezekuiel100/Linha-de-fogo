@@ -34,11 +34,18 @@ func _begin() -> void:
 		_advance())
 	main.add_armor(bunker)
 	_spawn_player_tank()
+	var parking := [Vector2(1, 134), Vector2(6, 135), Vector2(11, 135), Vector2(2, 140), Vector2(-13, 137)]
+	for i in parking.size():
+		var v := PatrolVehicle.new()
+		v.kind = i as PatrolVehicle.Kind
+		v.world = _world
+		v.position = _world.ground(parking[i].x, parking[i].y)
+		main.add_armor(v)
 	_refresh()
 
 
 func _process(_delta: float) -> void:
-	if step == Step.EMBARK and _player.vehicle:
+	if step == Step.EMBARK and _player.vehicle == player_tank:
 		step = Step.GUNS
 		_hud.banner("Destrua os canhões antitanque")
 	_refresh()
@@ -59,7 +66,7 @@ func _spawn_player_tank() -> void:
 
 ## Vazio, o tanque é reposto na base, para a missão nunca ficar sem saída.
 func _on_player_tank_destroyed(_a: Armor) -> void:
-	if not _player.alive or _player.vehicle:
+	if not _player.alive or _player.vehicle == _a:
 		return
 	_hud.banner("Tanque perdido: um reserva está na base")
 	_after(3.0, func() -> void:

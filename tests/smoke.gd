@@ -20,10 +20,10 @@ func _ready() -> void:
 		"movement": _movement, "views": _views, "shooting": _shooting,
 		"pistol": _pistol, "arsenal": _arsenal, "hands": _hands, "grenade": _grenade, "mission": _mission,
 		"stealth": _stealth_and_patrol, "combat": _combat_and_defeat, "kinds": _kinds, "kinds_views": _kinds_views, "voices": _voices,
-		"tank": _tank, "plains": _plains, "chopper": _chopper, "missile": _missile,
+		"patrol": _patrol, "boat": _patrol, "tank": _tank, "plains": _plains, "chopper": _chopper, "missile": _missile,
 		"jungle": _jungle, "jungle_views": _jungle_views,
 		"jet": _jet, "jet_safety": _jet_safety, "dogfight": _dogfight, "sea": _sea, "sea_views": _sea_views, "fps": _fps, "restart": _restart}
-	var missions := {"tank": 1, "plains": 1, "chopper": 2, "missile": 2, "jungle": 2, "jungle_views": 2,
+	var missions := {"patrol": 1, "boat": 2, "tank": 1, "plains": 1, "chopper": 2, "missile": 2, "jungle": 2, "jungle_views": 2,
 		"jet": 3, "jet_safety": 3, "dogfight": 3, "sea": 3, "sea_views": 3}
 	check("parte existe", part == "" or parts.has(part), part)
 	for key: String in parts:
@@ -2355,3 +2355,53 @@ func _hands() -> void:
 	await tap("weapon_2")
 	await wait(0.5)
 	check("troca interrompe sem gastar cartucho", w.gun == w.guns[1] and w.guns[0].ammo == 6 and w.guns[0].reserve == 35)
+
+
+func _patrol() -> void:
+	freeze(true)
+	var count := 0
+	for v in get_tree().get_nodes_in_group("armor"):
+		if not v is PatrolVehicle:
+			continue
+		count += 1
+		var start: Vector3 = v.global_position
+		for member: SquadMember in get_tree().get_nodes_in_group("squad"):
+			member.global_position = start + Vector3.RIGHT * 5
+		player.global_position = start + Vector3.RIGHT * 2
+		player.enter(v)
+		if v.kind in [PatrolVehicle.Kind.TRUCK, PatrolVehicle.Kind.APC]:
+			check("embarque", v._passengers.size() == 3)
+		if v.armed:
+			press("fire")
+		press("move_forward")
+		press("jump")
+		await wait(0.65)
+		release("move_forward")
+		release("jump")
+		release("fire")
+		if v.kind == PatrolVehicle.Kind.DRONE:
+			v.global_position = main.mission.guns[0].global_position + Vector3.UP * 30
+			await wait(0.4)
+			check("reconhecimento", v.contacts.has(main.mission.guns[0]))
+		check(v.hull_name, v.global_position.distance_to(start) > 1)
+		if v.armed:
+			check("rajada", v.heat > 0)
+		v.direct_hit(v.max_health * 0.2, start, v.to_global(v.engine_pos))
+		await wait(0.1)
+		check("motor e fumaça", v.power_factor() < 0.5 and v._damage_smoke != null)
+		player.leave()
+		check("saída", not player.vehicle and v._passengers.is_empty())
+		if v.kind == PatrolVehicle.Kind.DRONE:
+			check("retorno", player.global_position.distance_to(start) < 6)
+		await wait(0.1)
+	if main.world is JungleWorld:
+		var boat: PatrolVehicle = main.mission.boat
+		await wait(11)
+		check("motor recuperado", boat.engine_damage == 0 and boat._damage_smoke == null)
+	check("frota", count == (1 if main.world is JungleWorld else 5))
+	if main.world is PlainsWorld:
+		var tank: Tank = main.mission.player_tank
+		tank.direct_hit(80, tank.global_position, tank.to_global(Vector3(1.6, 0.6, 0)))
+		check("esteira", tank.broken_track > 0)
+		await wait(11)
+		check("reparo", tank.broken_track == 0 and tank.health == tank.max_health)

@@ -243,7 +243,7 @@ func _fly(delta: float) -> void:
 	_bank = lerpf(_bank, _rate.x / TURN * 1.15 - slide * 0.5, 1.0 - exp(-5.0 * delta))
 
 	var fast := lerpf(CRUISE, FAST if throttle > 0.0 else SLOW, absf(throttle)) * pace
-	speed = move_toward(speed, fast, (38.0 if fast > speed else 46.0) * delta)
+	speed = move_toward(speed, fast * lerpf(1.0, power_factor(), 0.45), (38.0 if fast > speed else 46.0) * delta)
 	velocity = -global_basis.z * speed + global_basis.x * slide * SLIDE
 	var before := velocity
 	move_and_slide()

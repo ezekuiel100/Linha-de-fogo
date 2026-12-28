@@ -126,11 +126,15 @@ func take_damage(amount: float, from: Vector3) -> void:
 		_destroy()
 
 
+func direct_hit(amount: float, from: Vector3, _point: Vector3) -> void:
+	take_damage(amount, from)
+
+
 ## Tiro de arma leve. Devolve se furou.
-func take_bullet(amount: float, from: Vector3) -> bool:
+func take_bullet(amount: float, from: Vector3, point := Vector3.INF) -> bool:
 	if bulletproof or not alive:
 		return false
-	take_damage(amount, from)
+	direct_hit(amount, from, point)
 	return true
 
 

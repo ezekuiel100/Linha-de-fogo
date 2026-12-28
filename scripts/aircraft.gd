@@ -74,6 +74,8 @@ func _watch_threats(delta: float) -> void:
 func _destroy() -> void:
 	alive = false
 	_falling = true
+	if _damage_smoke:
+		_damage_smoke.queue_free()
 	remove_from_group("armor")
 	if entry:
 		entry.enabled = false

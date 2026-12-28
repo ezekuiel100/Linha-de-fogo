@@ -271,8 +271,10 @@ func _draw_hud() -> void:
 				_draw_chopper_sight(player.vehicle)
 			elif player.vehicle is Jet:
 				_draw_jet_sight(player.vehicle)
-			else:
+			elif player.vehicle is Tank:
 				_draw_tank_sight(player.vehicle)
+			elif player.vehicle is PatrolVehicle:
+				_patrol_sight(player.vehicle)
 	# Mira
 	elif w.aim_amount < 0.6 and player.alive and not player.sprinting:
 		var px_per_rad := size.y / (2.0 * tan(deg_to_rad(player.camera.fov / 2.0)))
@@ -294,12 +296,21 @@ func _draw_hud() -> void:
 	_canvas.draw_rect(Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)), DANGER if ratio < 0.35 else INK)
 	_string(bar.position - Vector2(0, 12), player.vehicle.hull_name if player.vehicle else "VIDA", 16)
 
+	if player.vehicle:
+		var fault := ""
+		if player.vehicle.broken_track > 0:
+			fault = "ESTEIRA QUEBRADA  %.1fs   " % player.vehicle.broken_track
+		if player.vehicle.engine_damage > 0:
+			fault += "MOTOR DANIFICADO"
+		_string(bar.position - Vector2(0, 38), fault, 16, DANGER)
 	if player.vehicle is Chopper:
 		_draw_chopper_panel(player.vehicle)
 	elif player.vehicle is Jet:
 		_draw_jet_panel(player.vehicle)
-	elif player.vehicle:
+	elif player.vehicle is Tank:
 		_draw_tank_panel(player.vehicle)
+	elif player.vehicle is PatrolVehicle:
+		_string(bar.position + Vector2(0, 38), player.vehicle.status(), 16)
 	else:
 		_draw_infantry_panel(w)
 
@@ -379,7 +390,7 @@ func _draw_squad() -> void:
 		_string(Vector2(265, y), "%d m" % member.global_position.distance_to(player.global_position),
 			14, INK, HORIZONTAL_ALIGNMENT_RIGHT, 52)
 		var head := member.global_position + Vector3.UP * 2.1
-		if camera.is_position_in_frustum(head):
+		if member.visible and camera.is_position_in_frustum(head):
 			var p := camera.unproject_position(head)
 			_canvas.draw_polyline(PackedVector2Array([p + Vector2(-6, -4), p, p + Vector2(6, -4)]), color, 3, true)
 	if squad.notice != "":
@@ -432,6 +443,22 @@ func _draw_infantry_panel(w: Weapon) -> void:
 
 
 ## A cruz é para onde o jogador olha; o círculo é para onde o cano aponta agora.
+func _patrol_sight(v: PatrolVehicle) -> void:
+	var cam := player.camera
+	if v.armed and not cam.is_position_behind(v.gun_hit):
+		var at := cam.unproject_position(v.gun_hit)
+		_canvas.draw_arc(at, 10, 0, TAU, 32, DANGER if v.overheated else INK, 2)
+		_canvas.draw_circle(at, 2, INK)
+	for obj in v.contacts:
+		if not is_instance_valid(obj):
+			continue
+		var contact := obj.global_position
+		if not cam.is_position_behind(contact):
+			var at := cam.unproject_position(contact)
+			_canvas.draw_arc(at, 14, 0, TAU, 4, DANGER, 2)
+			_string(at + Vector2(17, 4), "%d m" % v.global_position.distance_to(contact), 14)
+
+
 func _draw_tank_sight(tank: Tank) -> void:
 	var c := _canvas.size / 2.0
 	for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:

@@ -97,7 +97,7 @@ func _land(hit: Dictionary) -> void:
 	var kills: Array[bool] = []
 	var target := hit.collider as Armor
 	if target and target.alive:
-		target.take_damage(damage, _origin)
+		target.direct_hit(damage, _origin, hit.position)
 		kills.append(not target.alive)
 	if hit.collider is Crushable and kind != Kind.FLAK:
 		hit.collider.crush(velocity)

@@ -19,6 +19,7 @@ var radars: Array[Radar] = []
 var team: Array[Ally] = []
 var aboard := 0
 var interceptor: Chopper
+var boat: PatrolVehicle
 
 var _world: JungleWorld
 var _waves := 0
@@ -40,6 +41,12 @@ func _begin() -> void:
 		team.append(a)
 		_world.add_child(a)
 	_spawn_chopper()
+	boat = PatrolVehicle.new()
+	boat.kind = PatrolVehicle.Kind.BOAT
+	boat.world = _world
+	boat.position = Vector3(_world.river_x(194), JungleWorld.WATER, 194)
+	boat.rotation.y = -atan(_world.river_x(193) - boat.position.x)
+	main.add_armor(boat)
 	_refresh()
 
 
@@ -83,7 +90,7 @@ func _spawn_chopper() -> void:
 
 ## Vazio, o helicóptero é reposto na base; com a equipe a bordo, acabou.
 func _on_chopper_destroyed(_a: Armor) -> void:
-	if not _player.alive or _player.vehicle:
+	if not _player.alive or _player.vehicle == _a:
 		return
 	if aboard > 0:
 		failed.emit()
@@ -103,7 +110,7 @@ func pad(offset := 0.0) -> Vector3:
 
 
 func _process(delta: float) -> void:
-	if step == Step.EMBARK and _player.vehicle:
+	if step == Step.EMBARK and _player.vehicle == chopper:
 		step = Step.RADARS
 		_hud.banner("Espaço: subir     Ctrl: descer")
 		_after(6.0, func() -> void:
@@ -220,5 +227,7 @@ func _refresh() -> void:
 				marks.append({"pos": interceptor.center() + Vector3(0, 4.0, 0), "text": "Inimigo"})
 	if _player.vehicle == null and chopper.alive:
 		marks.push_front({"pos": chopper.center() + Vector3(0, 3.5, 0), "text": "Helicóptero"})
+	if not _player.vehicle and boat.alive:
+		marks.append({"pos": boat.center() + Vector3.UP * 2, "text": "Lancha"})
 	_hud.set_objectives("OBJETIVO", goals)
 	_hud.markers = marks
