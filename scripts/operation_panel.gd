@@ -13,6 +13,8 @@ var _pilot: CheckButton
 var _vehicles: HBoxContainer
 var _driver: CheckButton
 var _travel_hint: Label
+var _travel: VBoxContainer
+var _equipment: VBoxContainer
 
 
 func _init(plan: Plan) -> void:
@@ -47,9 +49,14 @@ func _init(plan: Plan) -> void:
 		plan.difficulty, func(i: int) -> void: draft.difficulty = i)
 	if plan.soldiers:
 		_team(left)
-	var right := _section(row)
-	if plan.index == 0:
-		right.add_theme_constant_override("separation", 9)
+	var column := _section(row)
+	if plan.soldiers:
+		column.add_theme_constant_override("separation", 8)
+		_choices(column, ["Arma e deslocamento", "Equipar esquadrão"], 0, _page)
+	_travel = _section(column)
+	var right := _travel
+	if plan.soldiers:
+		right.add_theme_constant_override("separation", 8)
 	if m.get("loadout", false):
 		_label(right, "ARMA PRINCIPAL   /   Arsenal disponível", 18, AMBER)
 		var owned := range(Gun.PRIMARIES.size()).filter(Progress.owns_gun)
@@ -81,10 +88,13 @@ func _init(plan: Plan) -> void:
 			_update())
 		right.add_child(_driver)
 	_route_note = _label(right, "", 19, INK, true)
-	_gap(right, 0, true)
-	_manifest = _label(right, "", 19, GOOD, true)
-	_confirm = _button(right, "", confirmed.emit, true)
-	_button(right, "Voltar ao mapa", back.emit)
+	if plan.soldiers:
+		_equipment = _section(column)
+		_equipment.hide()
+	_gap(column, 0, true)
+	_manifest = _label(column, "", 18, GOOD, true)
+	_confirm = _button(column, "", confirmed.emit, true)
+	_button(column, "Voltar ao mapa", back.emit)
 	_travel_hint = _footer(page, "")
 	_update()
 
@@ -112,14 +122,53 @@ func _team(parent: Control) -> void:
 		choices.size_flags_horizontal = SIZE_EXPAND_FILL
 		for i in options.size():
 			var id: String = options[i]
-			choices.get_child(i).tooltip_text = "%s  ·  %d XP\n%s" % [Plan.Roster.NAMES[id],
-				Progress.roster.records[id].xp, SquadMember.specialty(role, Progress.roster.level(id))]
+			var button: Button = choices.get_child(i)
+			button.mouse_entered.connect(func() -> void:
+				var gear := draft.gear[id]
+				button.tooltip_text = "%s  ·  %d XP\n%s  ·  %s" % [Plan.Roster.NAMES[id],
+					Progress.roster.records[id].xp, SquadMember.specialty(role, Progress.roster.level(id), gear),
+					Plan.Roster.GEAR[gear].title])
 
 
 func _select(index: int, role: int) -> void:
 	var options: Array = Plan.Roster.BY_ROLE[role]
 	draft.soldiers[role] = options[index] if index < options.size() else ""
+	if _equipment.visible:
+		_fill_equipment()
 	_update()
+
+
+func _page(index: int) -> void:
+	_travel.visible = index == 0
+	_equipment.visible = index == 1
+	if _equipment.visible:
+		_fill_equipment()
+	_update()
+
+
+func _fill_equipment() -> void:
+	_clear(_equipment)
+	if draft.roles.is_empty():
+		_label(_equipment, "Você vai sozinho. Escolha um soldado à esquerda para equipá-lo.", 19, INK, true)
+		return
+	_label(_equipment, "Um extra grátis por soldado. Com ele, a velocidade a pé cai 10%.", 18, INK, true)
+	for role in draft.roles:
+		var id := draft.soldiers[role]
+		var group := VBoxContainer.new()
+		_equipment.add_child(group)
+		_label(group, "%s   /   %s   ·   Nv. %d" % [SquadMember.TITLES[role].to_upper(),
+			Plan.Roster.NAMES[id], Progress.roster.level(id)], 18, AMBER)
+		var options := Plan.Roster.options(role)
+		var titles := options.map(func(item: String) -> String: return Plan.Roster.GEAR[item].title)
+		var about := _label(group, Plan.Roster.GEAR[draft.gear[id]].about, 17, DIM, true)
+		var pick := func(index: int) -> void:
+			draft.gear[id] = options[index]
+			about.text = Plan.Roster.GEAR[options[index]].about
+			_update()
+		var choices := _choices(group, titles, options.find(draft.gear[id]), pick)
+		group.move_child(about, -1)
+		for i in options.size():
+			choices.get_child(i).tooltip_text = Plan.Roster.GEAR[options[i]].about
 
 
 func _route(i: int) -> void:
@@ -141,10 +190,15 @@ func _update() -> void:
 		hint = "{move}  Voar     {jump+}  Subir     {crouch+}  Descer     {camera+}  Câmera     {interact+}  Pular viagem"
 	elif draft.drive:
 		hint = "Após a travessia, a missão começa ao volante. {move}  Dirigir     {camera+}  Câmera     {interact+}  Sair"
+	if _equipment and _equipment.visible:
+		hint = "Confirmar plano salva a carga de cada escalado. Esc descarta as alterações."
 	_travel_hint.text = Settings.hint(hint)
 	_route_note.text = draft.note()
 	var size_text := ["Você vai sozinho", "Você e 1 aliado", "Você e 2 aliados", "Você e 3 aliados"]
 	_manifest.text = size_text[draft.roles.size()]
 	if draft.roles:
-		_manifest.text += "  ·  " + draft.team_names()
+		var items := PackedStringArray()
+		for role in draft.roles:
+			items.append("%s (%s)" % [Plan.Roster.surname(draft.soldiers[role]), Plan.Roster.GEAR[draft.gear_for(role)].title])
+		_manifest.text += "  ·  " + ", ".join(items)
 	_confirm.text = "Confirmar plano  ·  " + draft.station()

@@ -546,13 +546,14 @@ func _fill_roster(body: Control) -> void:
 			card.add_theme_stylebox_override("panel", _box(Color(1, 1, 1, 0.06), 20, 4))
 			group.add_child(card)
 			var lines := VBoxContainer.new()
-			lines.add_theme_constant_override("separation", 10)
+			lines.add_theme_constant_override("separation", 7)
 			card.add_child(lines)
 			var heading := HBoxContainer.new()
 			lines.add_child(heading)
 			_label(heading, Progress.Roster.NAMES[id], 25).size_flags_horizontal = SIZE_EXPAND_FILL
 			_label(heading, "Nível %d" % level, 21, AMBER)
-			_label(lines, SquadMember.specialty(role, level), 21, GOOD)
+			var gear := Progress.roster.gear[id]
+			_label(lines, SquadMember.specialty(role, level, gear), 21, GOOD)
 			var next := "Nível máximo"
 			var share := 1.0
 			if level < thresholds.size():
@@ -561,10 +562,13 @@ func _fill_roster(body: Control) -> void:
 				next = "Faltam %d XP" % (thresholds[level] - record.xp)
 			_bar(lines, next, "%d XP" % record.xp, share, AMBER)
 			if level < thresholds.size():
-				_label(lines, "Nível %d  ·  %s" % [level + 1, SquadMember.specialty(role, level + 1)], 17, DIM)
+				_label(lines, "Nível %d  ·  %s" % [level + 1, SquadMember.specialty(role, level + 1, gear)], 17, DIM)
 			else:
 				_label(lines, "Treinamento completo", 17, DIM)
-			_gap(lines, 3)
+			var item: Dictionary = Progress.Roster.GEAR[gear]
+			var loadout := _label(lines, "Carga  ·  " + item.title, 17, NIGHT)
+			loadout.mouse_filter = MOUSE_FILTER_STOP
+			loadout.tooltip_text = item.about
 			_label(lines, "Missões  %d     Vitórias  %d     Baixas  %d" % [record.missions, record.wins, record.down], 17)
 
 

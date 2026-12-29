@@ -41,6 +41,7 @@ func _ready() -> void:
 		var member := SquadMember.new()
 		member.role = i as SquadMember.Role
 		member.soldier_id = Game.operation.soldiers[i] if Game.operation else Progress.Roster.BY_ROLE[i][0]
+		member.gear = Game.operation.gear_for(i) if Game.operation else Progress.roster.gear[member.soldier_id]
 		member.level = Progress.roster.level(member.soldier_id)
 		member.squad = self
 		# A região ainda pode estar sincronizando com o mapa de navegação.

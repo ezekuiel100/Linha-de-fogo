@@ -37,6 +37,35 @@ static func ally(kind: int) -> SoldierBody:
 	return body
 
 
+## O mesmo equipamento acompanha o modelo na ilha, na viagem e em combate.
+func equip_squad(item: String, medic: bool) -> void:
+	Kit.box(arms, Vector3(0.15, 0.15, 0.105), Vector3(0.27, -0.03, -0.09), Color("359fe9"))
+	if medic:
+		Kit.box(torso, Vector3(0.36, 0.38, 0.16), Vector3(0, 0.3, 0.22), Color("37463e"))
+		for size: Vector3 in [Vector3(0.21, 0.065, 0.02), Vector3(0.065, 0.21, 0.02)]:
+			Kit.box(torso, size, Vector3(0, 0.3, 0.31), Color("83ffc2"))
+	match item:
+		"colete":
+			Kit.box(torso, Vector3(0.5, 0.42, 0.06), Vector3(0, 0.28, -0.22), Color("354752"))
+			for side: int in [-1, 1]:
+				Kit.box(torso, Vector3(0.08, 0.3, 0.34), Vector3(side * 0.25, 0.22, 0), Color("354752"))
+		"curativo", "bolsa":
+			var side := -1.0 if item == "bolsa" else 1.0
+			var pouch := Kit.box(torso, Vector3(0.12, 0.17, 0.22), Vector3(side * 0.27, 0.07, 0), Color("386055"))
+			if item == "bolsa":
+				pouch.scale *= 1.35
+			for size: Vector3 in [Vector3(0.01, 0.035, 0.12), Vector3(0.01, 0.12, 0.035)]:
+				Kit.box(pouch, size, Vector3(side * 0.065, 0, 0), Color("bdffdd"))
+		"luneta":
+			Kit.cylinder(arms, 0.055, 0.032, 0.14, SCOPE, GUN, Vector3(-PI / 2, 0, 0), 10)
+			Kit.cylinder(arms, 0.045, 0.045, 0.01, SCOPE + Vector3.FORWARD * 0.07, Color("66cada"), Vector3(PI / 2, 0, 0), 10)
+		"suporte":
+			for x: float in [-0.18, 0.18]:
+				Kit.cylinder(torso, 0.062, 0.062, 0.8, Vector3(x, 0.32, 0.24), Color("495432"))
+				for y: float in [0.1, 0.53]:
+					Kit.cylinder(torso, 0.068, 0.068, 0.055, Vector3(x, y, 0.24), DARK)
+
+
 func _add_shoulders(color: Color) -> void:
 	for side: float in [-1.0, 1.0]:
 		Kit.box(torso, Vector3(0.13, 0.15, 0.32), Vector3(side * 0.25, 0.49, 0), color)

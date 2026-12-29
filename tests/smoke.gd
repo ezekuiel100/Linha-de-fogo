@@ -187,6 +187,21 @@ func _roster() -> void:
 	Progress.roster.records.vaz.xp = 600
 	check("carreira antiga abre com seis fichas novas", Progress.load_from(path) and Progress.roster.records.size() == 6
 		and Progress.roster.level("vaz") == 1 and Progress.stats.won == 7 and Progress.xp == 1234 and Progress.cash == 560 and Progress.owns_gun(1))
+	check("carreira antiga mantém a carga leve", Progress.roster.gear.values().count("leve") == 6)
+	old.set_value("esquadrao", "lima", {"xp": 100})
+	old.set_value("carga_esquadrao", "lima", "luneta")
+	old.set_value("carga_esquadrao", "vaz", 55)
+	old.set_value("carga_esquadrao", "reis", "colete")
+	old.save(path)
+	check("carga inválida não apaga XP nem a carga de outro soldado", Progress.load_from(path)
+		and Progress.roster.gear.lima == "leve" and Progress.roster.gear.vaz == "leve"
+		and Progress.roster.level("lima") == 2 and Progress.roster.gear.reis == "colete")
+	var loadout := Game.Plan.new(0, false)
+	loadout.gear.lima = "bolsa"
+	loadout.gear.vaz = "luneta"
+	loadout.gear.cruz = "suporte"
+	Progress.equip_squad(loadout)
+	check("itens da equipe são gratuitos", Progress.cash == 560 and not Progress.has_gear("colete"))
 	for i in 6:
 		var team := {"lima": true}
 		if i < 3:
@@ -195,10 +210,13 @@ func _roster() -> void:
 			team.cruz = true
 		Progress.record_mission(i % 2, false, true, 300, {}, {"squad": team})
 	var kept := Progress.roster.records.duplicate(true)
+	var equipment := Progress.roster.gear.duplicate()
 	check("grava fichas e cópia", Progress.save_to(path) and Progress.save_to(path))
 	fresh_career()
 	check("recupera titulares e reservas", Progress.load_from(path) and Progress.roster.records == kept and Progress.roster.records.reis.missions == 0)
-	check("cópia recupera o esquadrão", Progress.load_from(path + Progress.BACKUP) and Progress.roster.records == kept)
+	check("carga por nome depois de reabrir", Progress.roster.gear == equipment)
+	fresh_career()
+	check("cópia recupera o esquadrão", Progress.load_from(path + Progress.BACKUP) and Progress.roster.records == kept and Progress.roster.gear == equipment)
 	for file: String in [path, path + Progress.BACKUP]:
 		DirAccess.remove_absolute(file)
 	await _load_main()
@@ -210,8 +228,13 @@ func _roster() -> void:
 	player.take_damage(50, player.global_position)
 	await wait(0.5)
 	check("médico veterano cura 39", player.health == 89.0, str(player.health))
+	check("bolsa encurta o intervalo sem aumentar a cura", members[0]._heal_cd > 6 and members[0]._heal_cd <= 7)
+	check("cartão usa a luneta da ficha", members[1].gear == "luneta" and members[1].reach() == 160.0)
 	check("rádio identifica quem curou", main.squad.radio.caption.begins_with("Lima"))
 	await shot("efetivo_hud")
+	members[2]._point = members[2].chest() + Vector3.UP * 50
+	members[2]._fire()
+	check("porta-foguetes soma com o nível e mantém intervalo automático", members[2]._shot_cd == 4.0 and members[2]._rocket_gap == SquadMember.GROUP_GAP)
 	members[1].take_damage(100)
 	main._finish(true)
 	await wait(0.9)
@@ -226,10 +249,44 @@ func _roster() -> void:
 	plan.route = Game.Plan.Route.FERRY
 	plan.vehicle = PatrolVehicle.Kind.APC
 	plan.drive = true
-	main.hud.open_panel(BaseMission.Planner.new(plan))
+	var planner := BaseMission.Planner.new(plan)
+	main.hud.open_panel(planner)
 	await _snap("efetivo_mesa")
+	for b: Button in planner.find_children("*", "Button", true, false):
+		if b.text == "Equipar esquadrão":
+			await _hover_at(b.get_global_rect().get_center())
+			await _click_at(b.get_global_rect().get_center())
+			break
+	await _snap("efetivo_equipar")
+	var bounds: Rect2 = planner.get_child(0).get_global_rect()
+	check("aba de equipamento abre e cabe na tela", planner._equipment.is_visible_in_tree() and bounds.end.y <= planner.size.y and bounds.end.x <= planner.size.x,
+		"%s %s %s" % [planner._equipment.visible, bounds, planner.size])
+	for b: Button in planner._equipment.find_children("*", "Button", true, false):
+		if b.text == "Colete":
+			await _hover_at(b.get_global_rect().get_center())
+			await _click_at(b.get_global_rect().get_center())
+			break
+	check("clique troca só o item do médico", plan.gear.lima == "colete" and plan.gear.vaz == "luneta"
+		and plan.gear.cruz == "suporte" and Progress.roster.gear.lima == "bolsa" and "Lima (Colete)" in planner._manifest.text)
 	main.hud.hide_menu()
 	get_tree().paused = false
+	var protection := Game.Plan.new(0, false)
+	protection.gear.lima = "colete"
+	protection.gear.vaz = "curativo"
+	protection.gear.cruz = "curativo"
+	Progress.equip_squad(protection)
+	await _load_main()
+	freeze(true)
+	members = main.squad.members
+	members[0].take_damage(50)
+	check("colete absorve 20% do dano", members[0].health == 60)
+	members[1].take_damage(59)
+	check("curativo espera o limite", members[1].health == 41 and not members[1].dressing_used)
+	members[1].take_damage(1)
+	members[1].take_damage(35)
+	check("curativo só é usado uma vez", members[1].health == 40 and members[1].dressing_used)
+	members[2].take_damage(100)
+	check("curativo não reanima o abatido", members[2].health == 0 and not members[2].dressing_used)
 	fresh_career()
 
 

@@ -155,6 +155,19 @@ func has_gear(id: String) -> bool:
 	return id in owned
 
 
+## Só os escalados têm a preferência gravada, uma vez por confirmação.
+func equip_squad(plan: Game.Plan) -> void:
+	var changed := false
+	for role in plan.roles:
+		var id := plan.soldiers[role]
+		var item := plan.gear_for(role)
+		if item in Roster.options(role) and roster.gear[id] != item:
+			roster.gear[id] = item
+			changed = true
+	if changed:
+		save()
+
+
 ## Motivo para não poder comprar, ou "" quando pode.
 func buy_block(price: int, min_rank := 0) -> String:
 	if rank() < min_rank:

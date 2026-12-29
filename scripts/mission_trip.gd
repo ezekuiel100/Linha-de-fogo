@@ -51,7 +51,7 @@ func begin(world: World, mission: Mission, plan: Plan, departing: bool) -> void:
 				world.island.heli.hide()
 				_origin = world.island.heli.global_position
 			Plan.Route.FERRY:
-				_load_ferry(world.island.garage[plan.vehicle], plan.roles)
+				_load_ferry(world.island.garage[plan.vehicle], plan)
 			Plan.Route.PORT:
 				_craft = world.island.boat
 				_origin = _craft.global_position
@@ -85,7 +85,7 @@ func begin(world: World, mission: Mission, plan: Plan, departing: bool) -> void:
 		_passenger = Island.soldier(SquadMember.Role.MEDIC)
 		_airframe.take_aboard(_passenger, side)
 		for role in plan.roles:
-			_airframe.take_aboard(Island.soldier(role), -side)
+			_airframe.take_aboard(Island.soldier(role, plan.gear_for(role)), -side)
 	elif _route in [Plan.Route.PORT, Plan.Route.FERRY]:
 		_add_trail()
 	_craft.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -269,7 +269,7 @@ func _launch(t: float) -> void:
 
 
 ## Navio de desembarque com a carga que sai da garagem, no canal ao lado da ilha.
-func _load_ferry(vehicle: PatrolVehicle, roles: Array[int]) -> void:
+func _load_ferry(vehicle: PatrolVehicle, plan: Plan) -> void:
 	_origin = Vector3(46, 0.45, 15)
 	_craft = Node3D.new()
 	add_child(_craft)
@@ -290,7 +290,8 @@ func _load_ferry(vehicle: PatrolVehicle, roles: Array[int]) -> void:
 	var passenger := Island.soldier(SquadMember.Role.MEDIC)
 	passenger.position = Vector3(-2.45, 1.2, 2.0)
 	_craft.add_child(passenger)
+	var roles := plan.roles
 	for i in roles.size():
-		var soldier := Island.soldier(roles[i])
+		var soldier := Island.soldier(roles[i], plan.gear_for(roles[i]))
 		soldier.position = Vector3(-2.45, 1.2, i * 1.4 - 2.7)
 		_craft.add_child(soldier)

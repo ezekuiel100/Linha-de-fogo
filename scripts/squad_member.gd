@@ -26,6 +26,8 @@ const HEAL_RANGE := 4.5
 var squad: Squad
 var role := Role.MEDIC
 var soldier_id: String
+var gear := "leve"
+var dressing_used := false
 var level := 1
 var health := 100.0
 var exposed := 0.0
@@ -45,18 +47,13 @@ var _point := Vector3.ZERO
 func _ready() -> void:
 	add_to_group("squad")
 	_equip(KINDS[role], Game.LAYER_SQUAD)
+	_body.equip_squad(gear, role == Role.MEDIC)
 	# A 8 m/s o soldado precisa de 1,33 m para frear antes de uma curva.
 	_agent.path_desired_distance = 1.5
 	_agent.target_desired_distance = 0.8
 	add_child(_agent)
 	_think = role * 0.06
 	_shot_cd = 1.0
-	# Faixa azul no braço, visível mesmo com o capuz do atirador.
-	Kit.box(_body.arms, Vector3(0.15, 0.15, 0.105), Vector3(0.27, -0.03, -0.09), Color("359fe9"))
-	if role == Role.MEDIC:
-		Kit.box(_body.torso, Vector3(0.36, 0.38, 0.16), Vector3(0, 0.3, 0.22), Color("37463e"))
-		for size: Vector3 in [Vector3(0.21, 0.065, 0.02), Vector3(0.065, 0.21, 0.02)]:
-			Kit.box(_body.torso, size, Vector3(0, 0.3, 0.31), Color("83ffc2"))
 
 
 func title() -> String:
@@ -71,18 +68,22 @@ static func accuracy(rank: int) -> int:
 	return 85 + 3 * (rank - 1)
 
 
-static func reload_time(rank: int) -> float:
-	return INTERVAL[Role.DEMO] - 0.5 * (rank - 1)
+static func reload_time(rank: int, item := "leve") -> float:
+	return INTERVAL[Role.DEMO] - 0.5 * (rank - 1) - (1.0 if item == "suporte" else 0.0)
 
 
-static func specialty(role_index: int, rank: int) -> String:
+static func specialty(role_index: int, rank: int, item := "leve") -> String:
 	match role_index:
 		Role.MEDIC:
 			return "Cura até %d de vida" % healing(rank)
 		Role.SNIPER:
 			return "%d%% de precisão" % accuracy(rank)
 		_:
-			return ("Recarga em %.1f s" % reload_time(rank)).replace(".", ",")
+			return ("Recarga em %.1f s" % reload_time(rank, item)).replace(".", ",")
+
+
+func reach() -> float:
+	return REACH[role] + (25.0 if gear == "luneta" else 0.0)
 
 
 func chest() -> Vector3:
@@ -90,8 +91,13 @@ func chest() -> Vector3:
 
 
 func take_damage(amount: float) -> void:
-	health = maxf(0.0, health - amount)
+	if health <= 0.0:
+		return
+	health = maxf(0.0, health - amount * (0.8 if gear == "colete" else 1.0))
 	if health > 0.0:
+		if gear == "curativo" and not dressing_used and health <= 40.0:
+			dressing_used = true
+			health += 35.0
 		return
 	remove_from_group("squad")
 	collision_layer = 0
@@ -125,7 +131,7 @@ func _physics_process(delta: float) -> void:
 		_face = atan2(-dir.x, -dir.z) if dir != Vector3.ZERO else squad.player.yaw
 		_aim = -0.45
 	var speed := 8.0 if global_position.distance_to(_agent.target_position) > 5.0 else 4.8
-	_move(dir, speed, delta)
+	_move(dir, speed if gear == "leve" else speed * 0.9, delta)
 
 
 func _decide() -> void:
@@ -138,7 +144,7 @@ func _decide() -> void:
 		if patient:
 			if global_position.distance_to(patient.global_position) <= HEAL_RANGE and _clear(patient.chest()):
 				patient.health = minf(100.0, patient.health + healing(level))
-				_heal_cd = 9.0
+				_heal_cd = 7.0 if gear == "bolsa" else 9.0
 				if not squad.quiet:
 					squad.radio.say("heal", self)
 			else:
@@ -154,7 +160,7 @@ func _decide() -> void:
 			elif role == Role.DEMO and dist < SAFE_DISTANCE:
 				squad.notify_order("Especialista recuando para disparar")
 				goal = global_position + point.direction_to(chest()) * 4.0
-			elif dist <= REACH[role] and _clear(point, marked):
+			elif dist <= reach() and _clear(point, marked):
 				_focus = marked
 				_point = point
 				goal = global_position
@@ -163,7 +169,7 @@ func _decide() -> void:
 			else:
 				# Fecha a distância até conseguir linha de tiro.
 				if role == Role.DEMO:
-					squad.notify_order("Especialista fora de alcance" if dist > REACH[role] else "Especialista sem linha de tiro")
+					squad.notify_order("Especialista fora de alcance" if dist > reach() else "Especialista sem linha de tiro")
 				goal = point
 		elif role == Role.DEMO and _pick_rocket_target():
 			if lined == 0.0:
@@ -216,7 +222,7 @@ func _clear(point: Vector3, intended: CollisionObject3D = null) -> bool:
 
 ## O primeiro contato não quebra a furtividade. Só reage a quem já entrou em combate.
 func _watch() -> void:
-	var nearest: float = REACH[role]
+	var nearest := reach()
 	for enemy: Enemy in get_tree().get_nodes_in_group("enemies"):
 		var point := enemy.global_position + Vector3.UP * 1.2
 		var dist := chest().distance_to(point)
@@ -311,7 +317,7 @@ func _fire() -> void:
 		squad.rocket_launched()
 		Shell.launch(from, dir * ROCKET_SPEED, 140.0, self, Shell.Kind.ROCKET).thin_trail()
 		Sfx.play_at("rocket", from, 1.0, 200.0)
-		_shot_cd = reload_time(level)
+		_shot_cd = reload_time(level, gear)
 		_rocket_gap = TANK_GAP if _focus is Tank else GROUP_GAP
 	else:
 		Fx.root.soldier_casing(_body.muzzle, velocity)

@@ -119,6 +119,10 @@ func _prepare(index: int, night: bool) -> void:
 
 func _confirm(draft: Plan) -> void:
 	plan = draft
+	if plan.soldiers:
+		Progress.equip_squad(plan)
+		# Descarte alterações de quem ficou na reserva ao fechar o rascunho.
+		plan.gear.assign(Progress.roster.gear)
 	main._resume()
 	if not _on_island():
 		transfer(false)
@@ -141,7 +145,7 @@ func _confirm(draft: Plan) -> void:
 	var space := 2.25 if plan.route == Plan.Route.FERRY else 3.3
 	var roles := plan.roles
 	for i in roles.size():
-		var soldier := Island.soldier(roles[i])
+		var soldier := Island.soldier(roles[i], plan.gear_for(roles[i]))
 		soldier.position = station + Vector3(side * space, 0, -1.3 + i * 1.3)
 		soldier.rotation.y = side * PI / 2.0
 		team.add_child(soldier)

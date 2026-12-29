@@ -182,8 +182,11 @@ func _park(kind: PatrolVehicle.Kind, at: Vector3) -> PatrolVehicle:
 	return v
 
 
-static func soldier(role: int) -> SoldierBody:
-	return SoldierBody.ally(SquadMember.KINDS[role])
+static func soldier(role: int, gear := "") -> SoldierBody:
+	var body := SoldierBody.ally(SquadMember.KINDS[role])
+	if not gear.is_empty():
+		body.equip_squad(gear, role == SquadMember.Role.MEDIC)
+	return body
 
 
 func _crate(at: Vector3) -> void:

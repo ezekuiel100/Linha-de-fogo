@@ -11,8 +11,19 @@ const THRESHOLDS := [0, 100, 300, 600]
 const WIN_XP := 75
 const SURVIVAL_XP := 25
 const EMPTY := {"xp": 0, "missions": 0, "wins": 0, "down": 0}
+## Uma escolha por soldado. As chaves também identificam os itens na gravação.
+const GEAR := {
+	"leve": {"title": "Leve", "about": "Sem carga extra. Mantém a velocidade normal."},
+	"colete": {"title": "Colete", "about": "Reduz em 20% o dano de tiros e explosões."},
+	"curativo": {"title": "Curativo", "about": "Recupera 35 de vida ao cair para 40 ou menos sem ser abatido. Uso único."},
+	"bolsa": {"title": "Bolsa médica", "about": "O intervalo entre curas passa de 9 para 7 segundos."},
+	"luneta": {"title": "Luneta", "about": "O alcance do fuzil aumenta de 135 para 160 metros."},
+	"suporte": {"title": "Porta-foguetes", "about": "Recarga 1 s mais rápida. Mantém as pausas dos disparos automáticos."},
+}
+const SPECIAL := ["bolsa", "luneta", "suporte"]
 
 var records := {}
+var gear: Dictionary[String, String] = {}
 
 
 func _init() -> void:
@@ -23,7 +34,15 @@ static func surname(id: String) -> String:
 	return NAMES[id].get_slice(" ", 1)
 
 
+static func options(role: int) -> Array[String]:
+	return ["leve", "colete", "curativo", SPECIAL[role]]
+
+
 func read(cfg: ConfigFile) -> void:
+	for role in BY_ROLE.size():
+		for id: String in BY_ROLE[role]:
+			var item = cfg.get_value("carga_esquadrao", id, "leve")
+			gear[id] = item if item is String and item in options(role) else "leve"
 	for id: String in NAMES:
 		var data = cfg.get_value("esquadrao", id, {})
 		var file := EMPTY.duplicate()
@@ -38,6 +57,7 @@ func read(cfg: ConfigFile) -> void:
 func write(cfg: ConfigFile) -> void:
 	for id: String in NAMES:
 		cfg.set_value("esquadrao", id, records[id])
+		cfg.set_value("carga_esquadrao", id, gear[id])
 
 
 func level(id: String) -> int:

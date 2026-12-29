@@ -52,14 +52,25 @@ func _ready() -> void:
 	_press("Luz  ·  Nv. 1")
 	_press("+2 granadas")
 	_press("Escopeta")
+	_press("Equipar esquadrão")
+	_press("Luneta")
+	_press("Vaz  ·  Nv. 1")
+	_press("Colete")
+	_press("Luz  ·  Nv. 1")
+	_check("a carga segue o nome no rascunho", planner.draft.gear_for(1) == "luneta" and planner.draft.gear.vaz == "colete" and Progress.roster.gear.luz == "leve")
+	_press("Arma e deslocamento")
 	await _photo("plano")
 	planner._confirm.pressed.emit()
+	_check("confirmar salva só o escalado", Progress.roster.gear.luz == "luneta" and Progress.roster.gear.vaz == "leve" and base.plan.gear.vaz == "leve")
 	_check("só atirador no heliponto", base.world.island.team.get_child_count() == 1 and base.plan.roles == [1])
 	base.open_map()
 	main.hud.panel.mission_chosen.emit(0, false)
 	main.hud.panel._route(1)
+	_press("Equipar esquadrão")
+	_press("Curativo")
 	_press("Vaz  ·  Nv. 1")
 	main.hud.panel.closed.emit()
+	_check("cancelar preserva a carga", base.plan.gear_for(1) == "luneta" and Progress.roster.gear.luz == "luneta")
 	_check("cancelar preserva o plano", base.plan.night and base.plan.route == Game.Plan.Route.HELI and base.plan.soldiers == ["", "luz", ""])
 	await _photo("partida")
 	await _use(base._boarding.pos + Vector3(2.7, -1, 0), true)
@@ -85,6 +96,7 @@ func _ready() -> void:
 	_check("oeste à noite", Game.night and main.player.position.x < -100)
 	_check("esquadrão parcial", main.squad.members.size() == 1 and main.squad.members[0].role == SquadMember.Role.SNIPER)
 	_check("identidade no destino", main.squad.members[0].title() == "Luz · Atirador")
+	_check("luneta na chegada", main.squad.members[0].reach() == 160.0)
 	await _photo("equipe")
 	_check("kit de granadas", main.player.weapon.grenades == 5)
 	_check("escopeta equipada", main.player.weapon.gun.shell_by_shell)
@@ -114,6 +126,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_check("ficha no alojamento", main.hud.panel.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == "Tiago Luz"))
+	_check("carga no alojamento", main.hud.panel.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == "Carga  ·  Luneta"))
 	await _photo("alojamento")
 	main.hud.panel.closed.emit()
 	base.open_map()
@@ -121,6 +134,9 @@ func _ready() -> void:
 	planner = main.hud.panel
 	for role in 3:
 		_press("Ninguém", role)
+	_press("Equipar esquadrão")
+	_check("solo sem itens aliados", planner._equipment.find_children("*", "Button", true, false).is_empty())
+	_press("Arma e deslocamento")
 	_press("Navio e veículo  ·  Sul")
 	_press("Fuzil")
 	planner._confirm.pressed.emit()
@@ -183,6 +199,7 @@ func _ready() -> void:
 		if i == 1:
 			_check("Planície recebe o veterano e o ferido recuperado", main.squad.members.size() == 2 and main.squad.members[0].level == 2
 				and main.squad.members[1].soldier_id == "melo" and main.squad.members[1].health == 100)
+			_check("a dupla mantém a carga do Deserto", main.squad.members[0].gear == "luneta" and main.squad.members[1].gear == "suporte")
 			main._finish(false)
 			await _wait(2.0)
 			_check("derrota registra a tentativa sem pagar", records.luz.missions == 2 and records.luz.xp == 100 and records.melo.xp == 75)
@@ -226,6 +243,10 @@ func _road_trips() -> void:
 			_press("Reis  ·  Nv. 1")
 			_press("Ninguém", 1)
 			_press("Melo  ·  Nv. 1")
+			_press("Equipar esquadrão")
+			_press("Curativo")
+			_press("Porta-foguetes")
+			_press("Arma e deslocamento")
 			await _photo("garagem")
 		await get_tree().process_frame
 		await get_tree().process_frame
@@ -276,11 +297,14 @@ func _road_trips() -> void:
 			_check("o resultado inclui passageiros fora do grupo de física", v._passengers.size() == 3
 				and main.hud.screen._report.squad.size() == 3 and Progress.roster.records.lima.missions == 1 and Progress.roster.records.lima.xp == 0)
 		if kind == PatrolVehicle.Kind.APC:
+			main.squad.members[0].take_damage(60)
+			_check("Reis usou o curativo após desembarcar", main.squad.members[0].dressing_used and main.squad.members[0].health == 75)
 			main._restart()
 			await _load()
 			_check("reinício ao volante sem travessia", not main.trip and main.player.vehicle.kind == kind and main.player.vehicle._passengers.size() == 2)
 			var seated: Array = main.player.vehicle._passengers
 			_check("reinício não troca passageiros nem paga", seated[0].soldier_id == "reis" and seated[1].soldier_id == "melo" and Progress.roster.records.reis.missions == 0)
+			_check("reinício repõe o curativo sem trocar o equipamento", seated[0].gear == "curativo" and not seated[0].dressing_used and seated[1].gear == "suporte")
 			main.player.leave()
 			main.squad.members[1].take_damage(100)
 			main.mission._on_signal()
@@ -292,7 +316,7 @@ func _road_trips() -> void:
 			_check("bônus só para o sobrevivente", Progress.roster.records.reis.xp == 100 and Progress.roster.records.melo.xp == 75 and Progress.roster.records.melo.down == 1)
 		main._to_base()
 		if kind == PatrolVehicle.Kind.APC:
-			_check("manifesto de volta preserva a identidade", Game.arrival.soldiers == ["reis", "", ""])
+			_check("manifesto de volta preserva a identidade e a carga", Game.arrival.soldiers == ["reis", "", ""] and Game.arrival.gear_for(0) == "curativo")
 		await _load()
 		if kind == PatrolVehicle.Kind.APC:
 			await _disembark()

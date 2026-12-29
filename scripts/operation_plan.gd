@@ -23,6 +23,8 @@ var vehicle := PatrolVehicle.Kind.TRUCK
 var drive := false
 ## Uma vaga por função. Os modelos do transporte só precisam das funções ocupadas.
 var soldiers: Array[String] = []
+## Cada nome mantém seu equipamento mesmo ao trocar o titular durante a edição.
+var gear: Dictionary[String, String] = {}
 var roles: Array[int]:
 	get:
 		var active: Array[int] = []
@@ -40,12 +42,17 @@ func _init(mission: int, at_night: bool) -> void:
 	night = at_night
 	route = ROUTES[index]
 	if index in [0, 1]:
+		gear.assign(Progress.roster.gear)
 		for pair: Array in Roster.BY_ROLE:
 			soldiers.append(pair[0])
 	if index == 3:
 		kit = KitChoice.NONE
 	weapon = Game.primary
 	difficulty = Game.difficulty
+
+
+func gear_for(role: int) -> String:
+	return gear[soldiers[role]]
 
 
 func team_names() -> String:
@@ -82,6 +89,7 @@ func copy() -> RefCounted:
 	draft.vehicle = vehicle
 	draft.drive = drive
 	draft.soldiers.assign(soldiers)
+	draft.gear.assign(gear)
 	draft.weapon = weapon
 	draft.difficulty = difficulty
 	draft.kit = kit
