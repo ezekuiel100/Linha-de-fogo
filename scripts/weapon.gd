@@ -338,7 +338,7 @@ func _shot_dir() -> Vector3:
 
 
 func _ray(from: Vector3, to: Vector3) -> Dictionary:
-	var q := PhysicsRayQueryParameters3D.create(from, to, Game.LAYER_SIGHT | Game.LAYER_ENEMY | Game.LAYER_VEHICLE)
+	var q := PhysicsRayQueryParameters3D.create(from, to, Game.LAYER_SIGHT | Game.LAYER_ENEMY | Game.LAYER_VEHICLE | Game.LAYER_CIVILIAN)
 	return player.camera.get_world_3d().direct_space_state.intersect_ray(q)
 
 
@@ -357,7 +357,11 @@ func _fire_bullets() -> void:
 			var target: Object = hit.collider
 			var amount := gun.damage * gun.damage_share(from.distance_to(to))
 			var sound := "impact"
-			if target is PracticeTarget:
+			if target is Hostage:
+				# Não soma acerto, baixa nem experiência por fogo amigo.
+				target.take_damage(amount)
+				sound = "body"
+			elif target is PracticeTarget:
 				var head: bool = target.is_head(to)
 				if head:
 					amount *= gun.head_mult

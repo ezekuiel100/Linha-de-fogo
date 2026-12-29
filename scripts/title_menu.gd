@@ -47,7 +47,8 @@ func _build_column(next: int) -> void:
 
 	campaign = _button(column, "", 22, ACCENT, DARK, base_pressed.emit)
 	campaign.custom_minimum_size.y = 84
-	campaign.text = "%s CAMPANHA\nBase na ilha  ·  %s" % ["COMEÇAR A" if Progress.clears.is_empty() else "CONTINUAR A", MissionList.ALL[next].title.get_slice(" · ", 1) if next < 4 else "Sombra"]
+	var destination: String = MissionList.ALL[next].title.trim_prefix("Operação ").split(" · ")[-1]
+	campaign.text = "%s CAMPANHA\nBase na ilha  ·  %s" % ["COMEÇAR A" if Progress.clears.is_empty() else "CONTINUAR A", destination]
 	base = _button(column, "Ir ao porta-aviões", 21, Color(1, 1, 1, 0.12), INK, carrier_pressed.emit)
 	for item: Array in [["Equipamentos", store_pressed.emit], ["Carreira e medalhas", records_pressed.emit],
 			["Opções", options_pressed.emit], ["Sair", get_tree().quit]]:

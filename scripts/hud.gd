@@ -24,7 +24,7 @@ var squad: Squad
 var in_transit := false
 var player: Player
 var enemies: Array[Enemy] = []
-## Setas de objetivo no mundo: {pos, text}, com "armor" opcional para quem pode ser travado
+## Setas de objetivo no mundo: {pos, text}, com cor opcional e "armor" para quem pode ser travado
 var markers: Array[Dictionary] = []
 ## O que a missão manda proteger: a vida aparece no alto da tela.
 var ward: Armor
@@ -53,6 +53,7 @@ var _saved: Label
 var _saved_tween: Tween
 var _banner_tween: Tween
 var _goal_title := ""
+var _goal_panel_width := 0.0
 var _goals: Array[Dictionary] = []
 var _hit_t := 0.0
 var _hit_kill := false
@@ -114,8 +115,9 @@ func bind(p: Player) -> void:
 
 
 ## Cada objetivo: {text, done}
-func set_objectives(title: String, goals: Array[Dictionary]) -> void:
+func set_objectives(title: String, goals: Array[Dictionary], panel_width := 0.0) -> void:
 	_goal_title = title
+	_goal_panel_width = panel_width
 	_goals = goals
 
 
@@ -417,6 +419,10 @@ func _draw_hud() -> void:
 			HORIZONTAL_ALIGNMENT_RIGHT, 322)
 
 	# Objetivos
+	if _goal_panel_width > 0:
+		var panel := Rect2(28, 24, _goal_panel_width, 40 + 32 * _goals.size())
+		_canvas.draw_rect(panel, Color(0.02, 0.04, 0.055, 0.6))
+		_canvas.draw_rect(Rect2(panel.position, Vector2(3, panel.size.y)), ACCENT)
 	_string(Vector2(38, 48), _goal_title, 16, ACCENT)
 	for i in _goals.size():
 		var y := 80.0 + i * 32.0
@@ -440,7 +446,7 @@ func _draw_hud() -> void:
 		# O alvo dos mísseis já tem os colchetes em volta.
 		if locking and is_instance_valid(locking.lock_target) and m.get("armor") == locking.lock_target:
 			continue
-		_draw_marker(m.pos, m.text)
+		_draw_marker(m.pos, m.text, m.get("color", ACCENT))
 	for at in finds:
 		_draw_marker(at, "Dossiê", StarRow.GOLD)
 	for e in enemies:

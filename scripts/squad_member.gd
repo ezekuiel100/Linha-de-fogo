@@ -207,7 +207,7 @@ func _patient() -> Node3D:
 
 
 func _clear(point: Vector3, intended: CollisionObject3D = null) -> bool:
-	var mask := Game.LAYER_SIGHT | Game.LAYER_VEHICLE
+	var mask := Game.LAYER_SIGHT | Game.LAYER_VEHICLE | Game.LAYER_CIVILIAN
 	if intended:
 		mask |= Game.LAYER_ENEMY | Game.LAYER_PLAYER
 	var query := PhysicsRayQueryParameters3D.create(chest(), point, mask)
@@ -278,7 +278,16 @@ func _lead(point: Vector3, speed: Vector3) -> Vector3:
 	return point + speed * (chest().distance_to(point) / ROCKET_SPEED)
 
 
+func _civilian_near(point: Vector3) -> bool:
+	for civil: Hostage in get_tree().get_nodes_in_group("hostages"):
+		if civil.chest().distance_to(point) < SAFE_DISTANCE:
+			return true
+	return false
+
+
 func _safe_rocket(point: Vector3) -> bool:
+	if _civilian_near(point):
+		return false
 	if squad.player.chest().distance_to(point) < SAFE_DISTANCE:
 		return false
 	for member in squad.members:
@@ -307,6 +316,9 @@ func _fire() -> void:
 	var from := chest()
 	var dir := from.direction_to(_point)
 	if role == Role.DEMO and not _smg_out:
+		if _civilian_near(_point):
+			squad.notify_order("Civil a menos de 9 m do alvo")
+			return
 		if squad.player.chest().distance_to(_point) < SAFE_DISTANCE:
 			squad.notify_order("Fique a pelo menos 9 m do alvo")
 			return

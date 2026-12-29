@@ -82,6 +82,21 @@ const ALL: Array[Dictionary] = [
 				"text": "Um bunker cavado na rocha, coberto de neve. É para lá que todas as rotas levam."},
 		],
 	},
+	{
+		"par": 300.0, "feat": "Nunca fique com menos de 40% da vida", "low": 0.4,
+		"secrets": [
+			{"title": "Todos juntos", "clue": "Ninguém quer viajar sozinho", "text": "Liberte os três antes do primeiro embarque"},
+			{"title": "Sem feridos", "clue": "Confira sua linha de tiro", "text": "Resgate os três civis sem que sofram dano"},
+		],
+		"dossiers": [
+			{"title": "Entrega suspensa", "clue": "Na viela a oeste do mercado", "at": Vector3(-28, 0, 11),
+				"text": "O último caminhão de farinha trouxe caixas de munição. O motorista deixou as chaves com Rosa."},
+			{"title": "Plantão", "clue": "Atrás do balcão da clínica", "at": Vector3(13, 0, -13),
+				"text": "Bento reconheceu o uniforme dos homens que fecharam a avenida. Eram os guardas do depósito de comunicações."},
+			{"title": "Ingresso duplo", "clue": "Na saída dos fundos do cinema", "at": Vector3(3, 0, -42),
+				"text": "No verso, a projecionista desenhou a rota dos caminhões do Corvo até a serra."},
+		],
+	},
 ]
 
 

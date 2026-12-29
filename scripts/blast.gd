@@ -22,6 +22,10 @@ static func at(pos: Vector3, radius: float, damage: float, skip: Armor = null, a
 		var amount := _damage_at(pos, target.global_position + Vector3(0, 1.1, 0), radius, damage)
 		if amount > 0.0:
 			kills.append(target.take_hit(amount, false))
+	for civil: Hostage in tree.get_nodes_in_group("hostages"):
+		var amount := _damage_at(pos, civil.chest(), radius, damage)
+		if amount > 0.0:
+			civil.take_damage(amount)
 	for member: SquadMember in tree.get_nodes_in_group("squad"):
 		var amount := _damage_at(pos, member.chest(), radius, damage)
 		if amount > 0.0:

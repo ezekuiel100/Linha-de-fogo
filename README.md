@@ -2,7 +2,7 @@
 
 Jogo de guerra em primeira pessoa para PC, com visual low poly e missões curtas em cenários diferentes. O nome é provisório.
 
-**Situação atual** — A campanha começa em uma ilha com acesso ao porta-aviões. Deserto, Planície, Selva e Mar têm versões diurnas e noturnas. Operação Sombra acontece apenas à noite.
+**Situação atual** — A campanha começa em uma ilha com acesso ao porta-aviões. Deserto, Planície, Selva, Mar e Cidade Sitiada têm versões diurnas e noturnas. Operação Sombra acontece apenas à noite.
 
 ## Como jogar
 
@@ -56,7 +56,7 @@ Escolha **Começar a campanha** ou **Continuar a campanha** para entrar na ilha.
 
 1. Siga até a mesa no setor **01 / Operações** e pressione **E**. O mapa também abre com **Esc → Mapa das missões**.
 2. Selecione o destino, o período e a dificuldade. Nas missões a pé, escolha uma arma que você possui e leve um carregador extra ou duas granadas adicionais. O arsenal da ilha vende armas e equipamentos. O alojamento mostra sua carreira.
-3. No Deserto e na Planície, escolha um nome por especialidade. Passe o mouse sobre o nome para conferir a experiência e a habilidade. Use **Ninguém** nas vagas que quiser deixar livres ou nas três para sair sozinho.
+3. No Deserto, na Planície e na Cidade, escolha um nome por especialidade. Passe o mouse sobre o nome para conferir a experiência e a habilidade. Use **Ninguém** nas vagas que quiser deixar livres ou nas três para sair sozinho.
 4. Abra **Equipar esquadrão** para definir a carga de cada aliado. Em **Arma e deslocamento**, confira sua arma, a carga extra e a rota. O resumo acima do botão de confirmação mostra quem vai e o que cada um leva.
 5. Confirme o plano e siga o marcador até o embarque. Segure **E** para partir. Até lá, você pode voltar à mesa e rever as escolhas. **Esc** descarta as mudanças ainda não confirmadas.
 
@@ -84,7 +84,7 @@ O combate e o cronômetro começam quando você assume o controle no Deserto, a 
 
 Após vencer no Deserto pela campanha, escolha **Voltar à base** para acompanhar o pouso no heliponto da ilha com os sobreviventes. A retirada usa o helicóptero nas duas rotas. Se você abandonar a missão ou voltar após uma derrota, o retorno é direto.
 
-A Planície usa a garagem, a Selva usa o heliponto, o Mar usa o porto e a Operação Sombra usa a pista. Nessas quatro missões, você assume o controle logo após a partida e o mapa de viagem. **Reiniciar missão** preserva a preparação e dispensa o trajeto.
+A Planície e a Cidade usam a garagem, a Selva usa o heliponto, o Mar usa o porto e a Operação Sombra usa a pista. Nessas missões, você assume o controle logo após a partida e o mapa de viagem. **Reiniciar missão** preserva a preparação e dispensa o trajeto.
 
 ### O porta-aviões
 
@@ -118,10 +118,10 @@ Durante uma missão, use **Esc → Voltar à base**. O **Mapa das missões** tam
 Cada vitória rende experiência e dinheiro, inclusive ao repetir uma missão. O jogo grava tudo sozinho ao fim de cada missão, a cada compra e a cada dossiê recolhido. O mapa da ilha destaca a próxima missão da campanha.
 
 - **Patentes:** são 14, de Recruta a General. Cada promoção rende $ 200 e algumas liberam armas e equipamentos.
-- **Estrelas:** a primeira é por cumprir a missão, a segunda pelo tempo e a terceira por uma regra própria da missão, como não ficar com menos de 50% da vida. As instruções mostram as três. Dia e noite contam à parte, em um total de 27.
+- **Estrelas** — A primeira é por cumprir a missão, a segunda pelo tempo e a terceira por uma regra própria da missão, como não ficar com menos de 50% da vida. As instruções mostram as três. Dia e noite contam à parte, em um total de 33.
 - **Objetivos secretos:** dois por missão. As instruções dão só uma pista, e o texto aparece depois de cumprido. Só valem com vitória.
 - **Dossiês:** três por missão, com uma pista do lugar. O marcador aparece a 12 m. Eles continuam com você mesmo que a missão fracasse, e juntos contam quem é a Legião Cinzenta.
-- **Medalhas:** 18, e cada uma rende $ 150.
+- Há **19 medalhas**. Cada uma rende $ 150.
 
 O dinheiro compra armas, peças da bancada e equipamento permanente em **Equipamentos**, nos menus ou nas estantes do arsenal. No começo, você tem o fuzil e a pistola. Quem já jogava antes da carreira mantém a arma e as peças que estava usando.
 
@@ -136,7 +136,7 @@ Escolha a dificuldade nas instruções da missão. A primeira vitória em cada p
 
 ### Esquadrão permanente
 
-No **Deserto** e na **Planície**, de dia ou à noite, até três aliados acompanham você. O painel indica quem está a bordo do caminhão ou do blindado. No jipe e no tanque, os aliados seguem a pé e podem ficar para trás. A equipe de resgate da Selva continua com sua própria missão.
+No **Deserto**, na **Planície** e na **Cidade**, de dia ou à noite, até três aliados acompanham você. O painel indica quem está a bordo do caminhão ou do blindado. No jipe e no tanque, os aliados seguem a pé e podem ficar para trás. A equipe de resgate da Selva continua com sua própria missão.
 
 Na ilha ou no porta-aviões, abra **Carreira → Esquadrão** no alojamento. Cada ficha mostra o nível, a experiência, a habilidade atual, a próxima melhoria, as missões, as vitórias e as baixas. O painel de combate e as legendas do rádio usam o sobrenome de cada soldado.
 
@@ -192,6 +192,7 @@ O visor começa desligado. Pressione **N** para clarear as sombras e novamente p
 | 4 · Selva | Chuva | Luzes verdes na área de resgate e âmbar no heliponto da base |
 | 5 · Mar | Névoa marítima | Catapulta com luzes âmbar e pista de pouso com luzes azuis e verdes |
 | Operação Sombra | Chuva e neblina | Parabólicas sobre os terminais e luzes verdes no caminhão de extração |
+| Cidade Sitiada | Neblina | Letreiros do mercado, da clínica e do cinema, semáforos da avenida e luzes verdes do caminhão |
 
 À noite, os guardas enxergam você a pé a distâncias menores. No deserto, por exemplo, o alcance de uma patrulha cai de 58 m para cerca de 38 m. Agachar ainda atrasa a identificação. O visor é passivo e não denuncia sua posição. Tiros, explosões e gritos continuam audíveis. Veículos continuam fáceis de detectar e a chuva não afeta radares ou mísseis.
 
@@ -265,7 +266,7 @@ Você é membro de uma força especial que combate uma organização terrorista 
 
 ### Armas
 
-Nas instruções das missões 1, 2 e 3 e da Operação Sombra, você escolhe a arma principal. A pistola silenciada e três granadas (cinco com o cinto) vão sempre junto. A escolha fica gravada, e a tela de resultado tem o botão "Arma e dificuldade". As armas além do fuzil precisam ser compradas.
+Nas instruções das missões com trechos a pé, você escolhe a arma principal. A pistola silenciada e três granadas (cinco com o cinto) vão sempre junto. A escolha fica gravada, e a tela de resultado tem o botão "Arma e dificuldade". As armas além do fuzil precisam ser compradas.
 
 As mãos acompanham o recuo, a troca de arma e a recarga. A barra junto à munição indica quando a recarga termina. Na escopeta, a barra vale para um cartucho. Se já houver munição, clique para interromper e atirar. Se apertar R enquanto a telha ou o ferrolho ainda estiver em movimento, o jogador termina o gesto e começa a recarga.
 
@@ -373,6 +374,15 @@ Perder o porta-aviões é derrota. O caça não deixa bater no mar nem nos morro
 
 O primeiro guarda que gritar por ajuda chama dois reforços. Ainda dá para escapar com os dados. Se ninguém der o alarme, a tela de vitória registra a infiltração silenciosa.
 
+### Cidade Sitiada
+
+1. Escolha **Cidade Sitiada** na tela inicial ou planeje a operação na ilha e embarque na garagem. Você começa a pé, ao sul da avenida.
+2. Encontre **Rosa no mercado**, **Bento na clínica** e **Íris no cinema**, em qualquer ordem. Um atirador vigia a avenida da marquise do cinema. Use carros e barreiras como cobertura ou passe pelas vielas até as portas dos fundos.
+3. Segure **E** por **1,2 segundo** perto de cada refém. O civil passa a seguir você. O painel mostra a distância e, se ele se ferir, a vida restante. Tiros dos dois lados e explosões podem atingir civis. Se um deles morrer, a missão fracassa.
+4. Volte às luzes verdes do caminhão e aguarde o embarque. Você pode fazer várias viagens. Quem já embarcou está protegido. A missão termina assim que os três estiverem a salvo, mesmo que ainda haja inimigos.
+
+As paredes laterais dos três prédios podem ser abertas com explosivos. O especialista evita disparar foguetes a menos de 9 m de um civil. Para ganhar as três estrelas, conclua o resgate em até cinco minutos sem deixar sua vida cair abaixo de 40%.
+
 ## Missões da versão 1.0
 
 | # | Local | Missão | Destaque |
@@ -387,7 +397,7 @@ O primeiro guarda que gritar por ajuda chama dois reforços. Ainda dá para esca
 
 ### Novas operações
 
-Operação Sombra já está no menu. As outras propostas ainda estão no planejamento, sem alterar a numeração da campanha.
+Operação Sombra e Cidade Sitiada já estão no menu. A numeração das missões anteriores foi mantida para preservar as partidas salvas.
 
 | Operação | Objetivo |
 |---|---|
@@ -447,11 +457,12 @@ Regra: só avançamos quando a etapa atual estiver divertida.
 - [ ] Planície (primeira versão feita junto com o tanque)
 - [ ] Selva (primeira versão feita junto com o helicóptero)
 - [ ] Mar (primeira versão feita junto com o caça)
-- [ ] Cidade e montanha
+- [x] Cidade Sitiada, combate urbano e resgate de reféns
+- [ ] Montanha
 - [x] Operação Sombra, primeira versão
 - [ ] Avaliar as rotas de infiltração e a dificuldade após o alarme
 - [x] Progressão: patentes, dinheiro, estrelas, segredos, dossiês e dificuldades
-- [x] Esquadrão permanente com escalação e evolução individual no Deserto e na Planície
+- [x] Esquadrão permanente com escalação e evolução individual no Deserto, na Planície e na Cidade
 - [x] Equipamento por soldado com escolha na mesa e consulta no alojamento
 - [ ] Jogar e ajustar preços, tempos das estrelas e dificuldades
 - [ ] História
@@ -488,6 +499,7 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/secrets.gd` e `dossier.gd` | Regras das estrelas, objetivos secretos e dossiês de cada missão |
 | `scripts/star_row.gd` | Desenho das estrelas |
 | `scripts/desert_mission.gd`, `plains_mission.gd`, `jungle_mission.gd`, `sea_mission.gd` e `shadow_mission.gd` | Objetivos de cada missão |
+| `scripts/city_world.gd`, `city_mission.gd` e `hostage.gd` | Quarteirões, patrulhas, libertação, escolta e embarque dos civis |
 | `scripts/night.gd` | Perfis noturnos, luzes locais, balizas e partículas |
 | `scripts/night_sky.gdshader`, `weather.gdshader` e `night_vision.gdshader` | Céu, chuva e areia, e filtro de visão noturna |
 | `scripts/world.gd` | Base dos mapas: céu, terreno, navegação e construções |
@@ -598,7 +610,9 @@ Use `--part=options` para conferir a troca de teclas, a gravação, o vídeo e o
 
 Use `--part=shadow` para conferir o visor, a cópia dos dados e a extração com e sem alarme. O campo `night_only` em `MissionList.ALL` ativa a noite mesmo sem a opção `--night`.
 
-Para conferir no Godot os nove ambientes, o visor e as câmeras dos veículos, rode o teste abaixo com vídeo. A opção `--profile-weather` também registra a mediana do tempo de 60 quadros por condição na posição de teste. É uma amostra local, sem combate.
+Use `--part=city` para testar a Cidade de dia e acrescente `--night` para repetir à noite. O teste cobre a escolta, o embarque parcial e completo, a perda de um civil, a atuação do esquadrão e o combate na avenida.
+
+Para conferir no Godot os onze ambientes, o visor e as câmeras dos veículos, rode o teste abaixo com vídeo. A opção `--profile-weather` também registra a mediana do tempo de 60 quadros por condição na posição de teste. É uma amostra local, sem combate.
 
 ```
 godot --disable-vsync --fixed-fps 60 --path . res://tests/smoke.tscn -- --test --part=weather --profile-weather

@@ -168,7 +168,7 @@ func _ready() -> void:
 	await _disembark()
 	await _pilot_trip()
 	await _road_trips()
-	for i in range(5):
+	for i in MissionList.ALL.size():
 		base = main.mission
 		base.open_map()
 		main.hud.panel.mission_chosen.emit(i, i == 4)
@@ -180,7 +180,7 @@ func _ready() -> void:
 			_press("Ninguém", 0)
 		main.hud.panel.confirmed.emit()
 		var at := base._boarding.pos - Vector3.UP
-		if i <= 2:
+		if i <= 2 or i == 5:
 			at.x += 2.8
 		await _use(at, true)
 		await _wait(0.35)
@@ -191,6 +191,8 @@ func _ready() -> void:
 			await _photo("transporte_%d" % i)
 		await _load()
 		_check("destino %d" % i, Game.mission == i and Game.night == (i == 4) and not get_tree().paused and not main.trip)
+		if i == 5:
+			_check("caminhão para a Cidade", Game.operation.route == Game.Plan.Route.FERRY and main.mission is CityMission and main.squad.members.size() == 3)
 		if i == 0:
 			_check("pular a viagem preserva os aliados", main.squad.members.size() == 3 and not Game.arrival)
 			main._restart()

@@ -18,6 +18,7 @@ const MEDALS: Array[Dictionary] = [
 	{"name": "Ninguém Fica", "text": "Resgate a equipe na Selva", "count": "mission_2", "goal": 1, "ribbon": Color("2f7a57")},
 	{"name": "Ás dos Mares", "text": "Salve o porta-aviões no Mar", "count": "mission_3", "goal": 1, "ribbon": Color("2f6ea3")},
 	{"name": "Sem Rastro", "text": "Conclua a Operação Sombra", "count": "mission_4", "goal": 1, "ribbon": Color("4b4a86")},
+	{"name": "Corredor Seguro", "text": "Resgate os três reféns na Cidade", "count": "mission_5", "goal": 1, "ribbon": Color("269889")},
 	{"name": "Força Especial", "text": "Conclua todas as missões", "count": "missions", "goal": 0, "ribbon": Color("c8ccd2")},
 	{"name": "Senhor da Noite", "text": "Conclua todas as missões à noite", "count": "nights", "goal": 0, "ribbon": Color("252a4d")},
 	{"name": "Veterano", "text": "Abata 100 inimigos", "count": "kills", "goal": 100, "ribbon": Color("7a2438")},
@@ -283,7 +284,7 @@ func record_mission(mission: int, night: bool, won: bool, time: float, numbers: 
 			report.pay += line.pay
 		report.lines = lines
 		report.ranks = _gain(report.pay)
-	if mission in [0, 1]:
+	if mission in Game.Plan.SQUAD_MISSIONS:
 		report.squad = roster.record(won, feats.get("squad", {}))
 	report.medals = _news(before)
 	save()

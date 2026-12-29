@@ -4,7 +4,7 @@ extends AnimatableBody3D
 
 signal arrived(crew: Crew)
 
-enum Pose { STAND, SIGNAL, WORK, KNEEL, TYPE, CARRY, GUARD, WATCH }
+enum Pose { STAND, SIGNAL, WORK, KNEEL, TYPE, CARRY, GUARD, WATCH, CAPTIVE, CIVILIAN }
 
 const YELLOW := Color("e0b12c")
 const GREEN := Color("4c8a4a")
@@ -81,14 +81,7 @@ func _build() -> void:
 	_head.position.y = 0.64
 	_torso.add_child(_head)
 	Kit.box(_head, Vector3(0.23, 0.27, 0.25), Vector3(0, 0.13, 0), skin)
-	Kit.box(_head, Vector3(0.27, 0.13, 0.29), Vector3(0, 0.26, 0.01), _vest)
-	if guard:
-		Kit.box(_head, Vector3(0.27, 0.03, 0.1), Vector3(0, 0.2, -0.17), _vest.darkened(0.2))
-	else:
-		# Abafadores e óculos de quem trabalha no convés
-		for s: float in [-1.0, 1.0]:
-			Kit.box(_head, Vector3(0.06, 0.14, 0.12), Vector3(s * 0.14, 0.14, 0.01), Color(0.16, 0.17, 0.18))
-		Kit.box(_head, Vector3(0.21, 0.07, 0.03), Vector3(0, 0.17, -0.13), Color(0.14, 0.2, 0.26))
+	_headgear()
 	for s: float in [-1.0, 1.0]:
 		var shoulder := Node3D.new()
 		shoulder.position = Vector3(s * 0.28, 0.52, 0)
@@ -123,6 +116,17 @@ func _build() -> void:
 		_legs[1].position.y = 0.72
 		_torso.position.y = 0.5
 		_torso.rotation.x = -0.25
+
+
+func _headgear() -> void:
+	Kit.box(_head, Vector3(0.27, 0.13, 0.29), Vector3(0, 0.26, 0.01), _vest)
+	if pose == Pose.GUARD:
+		Kit.box(_head, Vector3(0.27, 0.03, 0.1), Vector3(0, 0.2, -0.17), _vest.darkened(0.2))
+	else:
+		# Abafadores e óculos de quem trabalha no convés
+		for s: float in [-1.0, 1.0]:
+			Kit.box(_head, Vector3(0.06, 0.14, 0.12), Vector3(s * 0.14, 0.14, 0.01), Color(0.16, 0.17, 0.18))
+		Kit.box(_head, Vector3(0.21, 0.07, 0.03), Vector3(0, 0.17, -0.13), Color(0.14, 0.2, 0.26))
 
 
 ## Manda andar por outro caminho; sem `again`, avisa ao chegar ao fim.
@@ -184,6 +188,12 @@ func _animate(delta: float) -> void:
 	var left := Vector3(-swing * 0.8, 0.06, 0.12)
 	var right := Vector3(swing * 0.8, 0.06, 0.12)
 	match pose:
+		Pose.CAPTIVE:
+			left = Vector3(0.25, -0.42, 1.25)
+			right = left
+		Pose.CIVILIAN:
+			left.z += stride * 0.95
+			right.z += stride * 0.95
 		Pose.SIGNAL:
 			var beat := sin(_t * 3.2)
 			left = Vector3(2.5 + beat * 0.45, 0.35, 0.25)

@@ -22,7 +22,7 @@ func _ready() -> void:
 			for k in range(1, Career.PARTS[slot].size()):
 				Progress.owned.append(Career.part_id(i, slot, k))
 	var parts := {
-		"tactics": _tactics, "roster": _roster,
+		"tactics": _tactics, "roster": _roster, "city": _city,
 		"career": _career, "secrets": _secrets, "dossiers": _dossiers, "career_views": _career_views, "title_views": _title_views, "weather": _weather, "shadow": _shadow, "squad": _squad,
 		"effects": _effects, "movement": _movement, "views": _views, "shooting": _shooting,
 		"pistol": _pistol, "arsenal": _arsenal, "hands": _hands, "grenade": _grenade, "mission": _mission, "antenna": _antenna,
@@ -32,7 +32,7 @@ func _ready() -> void:
 		"jet": _jet, "jet_safety": _jet_safety, "dogfight": _dogfight, "sea": _sea, "sea_views": _sea_views, "fps": _fps, "options": _options, "options_views": _options_views, "restart": _restart,
 		"base": _base, "base_views": _base_views}
 	var missions := {"patrol": 1, "boat": 2, "tank": 1, "crew": 1, "flak": 2, "plains": 1, "chopper": 2, "missile": 2, "jungle": 2, "jungle_views": 2,
-		"jet": 3, "jet_safety": 3, "dogfight": 3, "sea": 3, "sea_views": 3, "shadow": 4,
+		"jet": 3, "jet_safety": 3, "dogfight": 3, "sea": 3, "sea_views": 3, "shadow": 4, "city": 5,
 		"base": Game.BASE, "base_views": Game.BASE, "career_views": Game.BASE, "title_views": Game.BASE}
 	check("parte existe", part == "" or parts.has(part), part)
 	for key: String in parts:
@@ -964,6 +964,105 @@ func hold(action: String, t: float) -> void:
 	await calm_wait(t)
 	release(action)
 	await calm_wait(0.1)
+
+
+func _city() -> void:
+	var m: CityMission = main.mission
+	var tag := "cidade_noite" if Game.night else "cidade_dia"
+	var world: CityWorld = main.world
+	check("período e equipe da Cidade", (world.weather == World.Night.FOG) == Game.night and main.squad.members.size() == 3)
+	check("três civis e três marcadores", m.civilians.size() == 3 and main.hud.markers.size() == 3)
+	await wait(2)
+	await shot(tag + "_inicio")
+	await wait(2)
+	check("entrada protegida", not m.alarmed and player.health == Player.MAX_HEALTH)
+	var sniper: Enemy = main.enemies.back()
+	check("atirador na marquise", sniper.stationary and sniper.kind == Enemy.Kind.SNIPER and sniper.position.y > 3.7)
+	var demo: SquadMember = main.squad.members[SquadMember.Role.DEMO]
+	check("especialista evita explosões perto de civis", not demo._safe_rocket(m.civilians[2].chest()))
+	freeze(true)
+	place(CityWorld.EXIT, Vector3.ZERO)
+	await wait(0.4)
+	check("caminhão vazio não encerra a missão", not main.finished and m.aboard == 0)
+	for i: int in [2, 0, 1]:
+		var c := m.civilians[i]
+		var pos := c.position + Vector3.BACK * 1.35
+		var path := long_path(player.global_position, pos)
+		check("rota até " + CityMission.NAMES[i], not path.is_empty() and path[-1].distance_to(pos) < 0.6)
+		place(pos, c.chest())
+		await wait(0.15)
+		check("ação de resgate " + CityMission.NAMES[i], player.prompt.contains(CityMission.NAMES[i]), player.prompt)
+		if i == 2:
+			await shot(tag + "_civil")
+			await hold("interact", 0.35)
+			check("soltar antes cancela", m.freed == 0 and player.use_progress == 0)
+		await hold("interact", 1.4)
+		check("soltou " + CityMission.NAMES[i], c.pose == Crew.Pose.CIVILIAN and player.prompt.is_empty())
+		if i == 2:
+			place(Vector3(0, 0.1, -23), c.chest())
+			await wait(3.5)
+			check("contorna balcão e passa pela porta", c.position.z > -28 and c.position.distance_to(player.position) < 3, str(c.position))
+			await shot(tag + "_cinema")
+	check("três libertados ainda precisam de escolta", not main.finished and m.freed == 3 and m.aboard == 0 and 0 in m.secrets)
+	place(CityWorld.EXIT, Vector3.FORWARD)
+	await wait(0.5)
+	check("aguarda os civis de verdade", m.aboard == 0 and not main.finished)
+	for j in 160:
+		if main.finished:
+			break
+		await wait(0.1)
+	check("todos embarcam e a missão acaba", main.finished and main._won and m.aboard == 3 and m.settled, str(m.aboard))
+	check("sem feridos e sem civis expostos", 1 in m.secrets and get_tree().get_nodes_in_group("hostages").is_empty())
+	await wait(0.9)
+	check("vitória, medalha e esquadrão", Progress.best_time(5, Game.night) > 0 and "Corredor Seguro" in Progress._earned()
+		and Progress.roster.records.lima.wins == 1)
+
+	# Outra tentativa solo, com retorno parcial e fogo cruzado.
+	Game.operation = Game.Plan.new(5, Game.night)
+	Game.operation.soldiers.fill("")
+	await _load_main()
+	freeze(true)
+	m = main.mission
+	check("reinício solo repõe os três", not main.squad and m.freed == 0 and m.aboard == 0 and m.secrets.is_empty())
+	var first := m.civilians[0]
+	place(first.position + Vector3.BACK * 1.25, first.chest())
+	await hold("interact", 1.4)
+	check("saída a pé pelos fundos", await walk_to(Vector3(-18, 0, 7)) and await walk_to(Vector3(-18, 0, 2.5)))
+	await wait(1.5)
+	check("civil acompanha pela saída dos fundos", first.position.distance_to(player.position) < 3)
+	place(CityWorld.EXIT, Vector3.FORWARD)
+	await wait(11)
+	check("viagem parcial não encerra a missão", first.aboard and not main.finished and m.aboard == 1)
+	first.take_damage(150)
+	check("embarcado está protegido", first.health == 100 and not main.finished)
+	var civil := m.civilians[1]
+	var eye := civil.chest() + Vector3.RIGHT * 2
+	main.enemies[0]._fire_bullet(eye, Vector3.LEFT, 10)
+	check("fogo cruzado atinge o civil", civil.health == 90 and not main.finished)
+	place(civil.position + Vector3.BACK * 1.5, civil.chest())
+	await wait(0.4)
+	await tap("fire")
+	await wait(0.2)
+	check("fogo amigo não conta como acerto", civil.health < 90 and player.weapon.hits == 0 and main.kills() == 0)
+	place(CityWorld.EXIT, Vector3.FORWARD)
+	Blast.at(civil.chest(), 4, 150)
+	check("perder civil reprova mesmo com jogador vivo", main.finished and not main._won and player.alive)
+	await wait(2.0)
+	check("derrota chega ao resultado", get_tree().paused and main.hud._menu.visible and Progress.stats.lost == 1)
+
+	# Sem congelar a IA, sair da cobertura expõe o jogador ao posto do cinema.
+	await _load_main()
+	sniper = main.enemies.back()
+	place(Vector3(4, 0.1, -3), sniper.mouth())
+	var aiming := false
+	for i in 40:
+		await wait(0.1)
+		if sniper.aiming > 0 and main.mission.alarmed:
+			aiming = true
+			break
+	check("avenida sob fogo", aiming and sniper.sees_player())
+	await shot(tag + "_avenida")
+	Game.operation = null
 
 
 func _shadow() -> void:
@@ -3767,7 +3866,7 @@ func _base() -> void:
 	check("medalhas e números", Progress.medals_won() == 2 and Progress.best_time(0, true) == 312.0 and Progress.stats.kills == 9, str(Progress._earned()))
 	for i in MissionList.ALL.size():
 		Progress.record_mission(i, true, true, 300.0, {})
-	check("medalhas de todas as missões", Progress.medals_won() == 8, str(Progress._earned()))
+	check("medalhas de todas as missões", Progress.medals_won() == 9, str(Progress._earned()))
 	w.interior.refresh_records()
 	hud.show_title()
 	check("tela inicial tem a entrada da base", hud.screen.base.text.contains("porta-aviões"))
@@ -3926,7 +4025,7 @@ func _career() -> void:
 	check("um preço por arma e por peça", Career.GUNS.size() == Gun.PRIMARIES.size() and GunMods.SLOTS.keys().all(
 		func(slot: String) -> bool: return Career.PARTS[slot].size() == GunMods.SLOTS[slot].parts.size()))
 	check("números com ponto", Career.cash(1234567) == "$ 1.234.567" and Career.number(999) == "999")
-	check("um conjunto de segredos por missão", Secrets.ALL.size() == MissionList.ALL.size() and Secrets.star_total() == 27)
+	check("um conjunto de segredos por missão", Secrets.ALL.size() == MissionList.ALL.size() and Secrets.star_total() == 33)
 
 	# Compras
 	check("começa só com o fuzil", Progress.owns_gun(0) and not Progress.owns_gun(1) and not Progress.owns_part(0, "cano", 1))
@@ -4242,7 +4341,7 @@ func _dossiers() -> void:
 			for k in 12:
 				var o := Vector2.from_angle(TAU * k / 12.0) * 1.3
 				var p := d.global_position + Vector3(o.x, 0, o.y)
-				if i in [0, 4]:
+				if i in [0, 4, 5]:
 					# Nos mapas de infantaria, exige um caminho a pé desde o começo.
 					p = NavigationServer3D.map_get_closest_point(map, p)
 					var way := long_path(spawn, p)
@@ -4257,7 +4356,7 @@ func _dossiers() -> void:
 				if player.prompt.contains("dossiê"):
 					picked = true
 					break
-			if i not in [0, 4]:
+			if i not in [0, 4, 5]:
 				check("%s: há por onde chegar" % name_tag, await reach_on_foot(d))
 			check("%s: dá para alcançar" % name_tag, picked, str(d.global_position.round()))
 			await shot("dossie_%d_%d" % [i, d.index])
@@ -4267,7 +4366,7 @@ func _dossiers() -> void:
 			await tap("interact")
 			check("%s: recolhido" % name_tag, Progress.has_dossier(i, index) and main._dossiers.size() == left - 1)
 	Game.night = false
-	check("arquivo completo", Progress.dossiers.size() == 15 and "Arquivo Completo" in Progress._earned())
+	check("arquivo completo", Progress.dossiers.size() == 18 and "Arquivo Completo" in Progress._earned())
 	Game.mission = 0
 	await _load_main()
 	check("dossiê recolhido não volta", main._dossiers.is_empty())
@@ -4427,6 +4526,8 @@ func _career_views() -> void:
 ## Só com vídeo: refaz as imagens dos cartões de missão e fotografa a tela inicial.
 func _title_views() -> void:
 	for i in MissionList.ALL.size():
+		if "--only-city" in OS.get_cmdline_user_args() and i != 5:
+			continue
 		Game.mission = i
 		Game.night = MissionList.ALL[i].get("night_only", false)
 		await _load_main()
@@ -4451,6 +4552,9 @@ func _title_views() -> void:
 			4:
 				from = Vector3(-2, 3.4, 52)
 				to = Vector3(-1, 3.2, 0)
+			5:
+				from = Vector3(5.3, 4.1, 28)
+				to = Vector3(-7, 4, 6)
 		main.hud.visible = false
 		player.visible = false
 		var eye := Camera3D.new()
@@ -4469,6 +4573,8 @@ func _title_views() -> void:
 		image = image.get_region(Rect2i(0, (size.y - tall) / 2, size.x, tall))
 		image.resize(700, 280, Image.INTERPOLATE_LANCZOS)
 		image.save_jpg("res://images/missions/%d.jpg" % i, 0.9)
+	if "--only-city" in OS.get_cmdline_user_args():
+		return
 	for sound: String in ["ui_hover", "ui_press"]:
 		Sfx.stream(sound).save_to_wav("res://tests/out/%s.wav" % sound)
 	Game.mission = Game.BASE

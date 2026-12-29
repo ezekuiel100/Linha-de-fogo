@@ -63,6 +63,16 @@ const ALL: Array[Dictionary] = [
 		"won": "Dados recuperados. Extração concluída.",
 		"lost": "Os dados não chegaram à equipe de extração.",
 	},
+	{
+		"title": "Cidade Sitiada", "feature": "Combate urbano", "loadout": true,
+		"controls": ON_FOOT, "weather": Night.FOG,
+		"text": "A Legião mantém três civis no mercado, na clínica e no cinema. Liberte os reféns em qualquer ordem e escolte todos até o caminhão ao sul. Se um civil morrer, a operação fracassa.",
+		"hint": "Segure {interact} junto a cada refém. Use as vielas e as portas dos fundos para escapar do atirador. Cuidado com o fogo cruzado e as granadas.",
+		"night_hint": "Segure {interact} junto a cada refém. Siga os letreiros na neblina e procure as luzes verdes do caminhão. Evite explosivos perto dos civis.",
+		"order": "Liberte os três reféns e leve-os ao caminhão",
+		"won": "Os três reféns embarcaram em segurança.",
+		"lost": "A equipe não conseguiu retirar todos os reféns.",
+	},
 ]
 
 
@@ -73,6 +83,7 @@ static func make_world(index: int) -> World:
 		1: return PlainsWorld.new()
 		2: return JungleWorld.new()
 		3: return SeaWorld.new()
+		5: return CityWorld.new()
 	return ShadowWorld.new()
 
 
@@ -83,4 +94,5 @@ static func make_mission(index: int) -> Mission:
 		1: return PlainsMission.new()
 		2: return JungleMission.new()
 		3: return SeaMission.new()
+		5: return CityMission.new()
 	return ShadowMission.new()

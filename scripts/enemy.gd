@@ -631,14 +631,14 @@ func _shoot() -> void:
 
 func _fire_bullet(from: Vector3, aim: Vector3, damage: float) -> void:
 	var to := from + aim * 150.0
-	var q := PhysicsRayQueryParameters3D.create(from, to, Game.LAYER_SIGHT | Game.LAYER_PLAYER | Game.LAYER_VEHICLE | Game.LAYER_SQUAD)
+	var q := PhysicsRayQueryParameters3D.create(from, to, Game.LAYER_SIGHT | Game.LAYER_PLAYER | Game.LAYER_VEHICLE | Game.LAYER_SQUAD | Game.LAYER_CIVILIAN)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if hit:
 		to = hit.position
 		if hit.collider == player:
 			# O tiro de elite vale mesmo logo depois de outra bala.
 			player.take_damage(damage, global_position, kind == Kind.SNIPER)
-		elif hit.collider is SquadMember:
+		elif hit.collider is SquadMember or hit.collider is Hostage:
 			hit.collider.take_damage(damage)
 		elif hit.collider is Armor:
 			hit.collider.take_bullet(damage * 0.5, global_position, hit.position)
@@ -703,7 +703,7 @@ func _update_sight() -> void:
 	var from := _muzzle.global_position
 	var to := from + from.direction_to(_aim_at) * 150.0
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
-		from, to, Game.LAYER_SIGHT | Game.LAYER_PLAYER | Game.LAYER_VEHICLE | Game.LAYER_SQUAD))
+		from, to, Game.LAYER_SIGHT | Game.LAYER_PLAYER | Game.LAYER_VEHICLE | Game.LAYER_SQUAD | Game.LAYER_CIVILIAN))
 	if hit:
 		to = hit.position
 	var locked := aiming >= 1.0 - AIM_LOCK / AIM_TIME

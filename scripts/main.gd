@@ -77,9 +77,10 @@ func _ready() -> void:
 	var nav_map := get_world_3d().navigation_map
 	while NavigationServer3D.map_get_iteration_id(nav_map) == 0:
 		await get_tree().physics_frame
-	# Em mapas grandes, a malha leva mais alguns quadros para entrar no mapa.
+	# Ao reiniciar, a região anterior pode continuar válida por alguns quadros.
+	# Só libere a infantaria quando a malha deste cenário estiver disponível.
 	while world.navigation_mesh.get_polygon_count() > 0 \
-			and not NavigationServer3D.map_get_closest_point_owner(nav_map, player.position).is_valid():
+			and NavigationServer3D.map_get_closest_point_owner(nav_map, player.position) != world.get_rid():
 		await get_tree().physics_frame
 	for data in world.enemy_spawns:
 		var e := Enemy.new()
@@ -95,7 +96,7 @@ func _ready() -> void:
 	mission.main = self
 	mission.completed.connect(_finish.bind(true))
 	mission.failed.connect(_finish.bind(false))
-	if (world is DesertWorld or world is PlainsWorld) and (not Game.operation or Game.operation.roles):
+	if Game.mission in Game.Plan.SQUAD_MISSIONS and (not Game.operation or Game.operation.roles):
 		squad = Squad.new()
 		squad.player = player
 		squad.world = world

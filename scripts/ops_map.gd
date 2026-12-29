@@ -16,10 +16,10 @@ const LANDS: Array[Dictionary] = [
 	{"color": Color("a99f90"), "outline": [Vector2(4, 7), Vector2(15, 3), Vector2(24, 8), Vector2(23, 19), Vector2(11, 24), Vector2(4, 17)]},
 ]
 ## Lugar de cada missão, na ordem de MissionList.ALL.
-const PLACES: Array[Vector2] = [Vector2(18, 42), Vector2(40, 15), Vector2(80, 45), Vector2(61, 32), Vector2(54, 17)]
+const PLACES: Array[Vector2] = [Vector2(18, 42), Vector2(40, 15), Vector2(80, 45), Vector2(61, 32), Vector2(54, 17), Vector2(14, 14)]
 ## Missões previstas que ainda não existem.
 const PLANNED: Array[Dictionary] = [
-	{"title": "Cidade", "at": Vector2(14, 14)}, {"title": "Montanha", "at": Vector2(84, 14)}]
+	{"title": "Montanha", "at": Vector2(84, 14)}]
 
 const INK := Color(0.96, 0.93, 0.85)
 const AMBER := Color(0.95, 0.65, 0.2)

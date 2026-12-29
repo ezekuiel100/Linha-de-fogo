@@ -632,19 +632,19 @@ func _fill_medals(body: Control) -> void:
 
 ## Uma coluna por missão: segredos em cima, dossiês embaixo. O que falta mostra só a pista.
 func _fill_archive(body: Control) -> void:
-	body.add_theme_constant_override("separation", 22)
+	body.add_theme_constant_override("separation", 14)
 	for m in MissionList.ALL.size():
 		var column := VBoxContainer.new()
 		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		column.custom_minimum_size.x = 270
-		column.add_theme_constant_override("separation", 5)
+		column.custom_minimum_size.x = 220
+		column.add_theme_constant_override("separation", 3)
 		body.add_child(column)
-		_photo(column, m, 104)
+		_photo(column, m, 80)
 		_label(column, MissionList.ALL[m].title, 21, AMBER)
 		for i: int in Secrets.ALL[m].secrets.size():
 			var item: Dictionary = Secrets.ALL[m].secrets[i]
 			var done := Progress.has_secret(m, i)
-			_label(column, "Segredo: " + (item.title if done else "???"), 17, GOOD if done else INK)
+			_label(column, "Segredo: " + (item.title if done else "???"), 17, GOOD if done else INK, true)
 			_label(column, item.text if done else item.clue, 15, DIM, true)
 		_gap(column, 8)
 		for i: int in Secrets.ALL[m].dossiers.size():

@@ -24,6 +24,7 @@ const LAYER_GROUND := 64
 ## Copas das árvores: tapam a visão e param tiros e helicópteros, mas não quem está no chão.
 const LAYER_CANOPY := 128
 const LAYER_SQUAD := 256
+const LAYER_CIVILIAN := 512
 const LAYER_SIGHT := LAYER_WORLD | LAYER_CANOPY
 
 var sensitivity := 1.0

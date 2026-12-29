@@ -81,7 +81,7 @@ func thin_trail() -> void:
 func _physics_process(delta: float) -> void:
 	_t += delta
 	var next := global_position + velocity * delta
-	var mask := Game.LAYER_SIGHT | Game.LAYER_VEHICLE | Game.LAYER_ENEMY | Game.LAYER_PLAYER
+	var mask := Game.LAYER_SIGHT | Game.LAYER_VEHICLE | Game.LAYER_ENEMY | Game.LAYER_PLAYER | Game.LAYER_CIVILIAN
 	var q := PhysicsRayQueryParameters3D.create(global_position, next, mask, _exclude)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if hit:
