@@ -126,6 +126,26 @@ func _process(delta: float) -> void:
 	_wind_player.volume_db = move_toward(_wind_player.volume_db, target, delta * 32.0)
 
 
+## Gerados só na primeira visita à ilha, no mesmo barramento dos demais efeitos.
+func prepare_quarantine() -> void:
+	if _sounds.has("zm_stomp"):
+		return
+	_sounds["zm_stomp"] = _noise_hit(0.53, 9.0, 0.035, 1.0)
+	_sounds["zm_turn"] = _noise_hit(1.1, 2.6, 0.13, 0.74)
+	for alarm: bool in [false, true]:
+		var samples := PackedFloat32Array()
+		samples.resize(int(RATE * (3.6 if alarm else 1.4)))
+		var phase := 0.0
+		for i in samples.size():
+			var t := float(i) / RATE
+			var f := 405 + 136 * sin(4.8 * t) if alarm else 165 + 90 * sin(2.9 * t) + 13 * sin(72 * t)
+			phase += TAU * f / RATE
+			var amp := minf(1.0, t * 10) * minf(1.0, (samples.size() - i) * 4.0 / RATE)
+			var rasp := 0.0 if alarm else _rng.randf_range(-0.18, 0.18)
+			samples[i] = amp * (0.4 * sin(phase) + 0.21 * sin(phase * 2.01) + 0.14 * sin(phase * 3.04) + rasp)
+		_sounds["zm_siren" if alarm else "zm_scream"] = _wav(samples)
+
+
 func stream(sound: String) -> AudioStream:
 	return _sounds[sound]
 

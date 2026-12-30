@@ -371,6 +371,8 @@ func _fire_bullets() -> void:
 			elif target is Enemy:
 				var head: bool = target.is_head(to)
 				var plated: bool = target.is_plated(from, head)
+				if target is PatientZero:
+					amount *= target.bullet_scale(to)
 				if head:
 					amount *= gun.head_mult
 					head_hurt[target] = head_hurt.get(target, 0.0) + amount

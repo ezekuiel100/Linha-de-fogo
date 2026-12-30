@@ -251,6 +251,8 @@ func show_pause(skip_action := "jump") -> void:
 	var m := MissionList.ALL[Game.mission]
 	var facts := [["Dificuldade", Game.level().title]]
 	var controls: String = m.controls
+	if player.vehicle is QuarantineMission.Emplacement:
+		controls = "Mouse  mirar      {fire+}  metralhadora      {camera+}  câmera      {interact+}  sair"
 	if player.vehicle is PatrolVehicle and player.vehicle.kind in Game.Plan.VEHICLES:
 		controls = "{move}  dirigir      Mouse  olhar em volta      {camera+}  câmera      {interact+}  sair"
 		if player.vehicle.armed:
@@ -362,6 +364,8 @@ func _draw_hud() -> void:
 				_draw_tank_sight(player.vehicle)
 			elif player.vehicle is PatrolVehicle:
 				_patrol_sight(player.vehicle)
+			elif player.vehicle is QuarantineMission.Emplacement:
+				_gun_sight(player.vehicle)
 	elif w.holstered:
 		_canvas.draw_circle(c, 3.5, Color(0, 0, 0, 0.45))
 		_canvas.draw_circle(c, 2.2, INK)
@@ -401,7 +405,7 @@ func _draw_hud() -> void:
 		_draw_jet_panel(player.vehicle)
 	elif player.vehicle is Tank:
 		_draw_tank_panel(player.vehicle)
-	elif player.vehicle is PatrolVehicle:
+	elif player.vehicle is PatrolVehicle or player.vehicle is QuarantineMission.Emplacement:
 		_string(bar.position + Vector2(0, 38), player.vehicle.status(), 16)
 	elif not w.holstered:
 		_draw_infantry_panel(w)
@@ -556,12 +560,18 @@ func _draw_infantry_panel(w: Weapon) -> void:
 
 
 ## A cruz é para onde o jogador olha; o círculo é para onde o cano aponta agora.
-func _patrol_sight(v: PatrolVehicle) -> void:
+func _gun_sight(v: Vehicle) -> void:
 	var cam := player.camera
-	if v.armed and not cam.is_position_behind(v.gun_hit):
+	if not cam.is_position_behind(v.gun_hit):
 		var at := cam.unproject_position(v.gun_hit)
 		_canvas.draw_arc(at, 10, 0, TAU, 32, DANGER if v.overheated else INK, 2)
 		_canvas.draw_circle(at, 2, INK)
+
+
+func _patrol_sight(v: PatrolVehicle) -> void:
+	if v.armed:
+		_gun_sight(v)
+	var cam := player.camera
 	for obj in v.contacts:
 		if not is_instance_valid(obj):
 			continue

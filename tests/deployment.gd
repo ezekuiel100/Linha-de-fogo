@@ -38,7 +38,7 @@ func _ready() -> void:
 	for i in Gun.PRIMARIES.size():
 		Progress.owned.append(Career.gun_id(i))
 	for i in MissionList.ALL.size():
-		main.hud.panel.mission_chosen.emit(i, i == 4)
+		main.hud.panel.mission_chosen.emit(i, MissionList.ALL[i].get("night_only", false))
 		await get_tree().process_frame
 		await get_tree().process_frame
 		var panel := main.hud.panel as BaseMission.Planner
@@ -171,7 +171,7 @@ func _ready() -> void:
 	for i in MissionList.ALL.size():
 		base = main.mission
 		base.open_map()
-		main.hud.panel.mission_chosen.emit(i, i == 4)
+		main.hud.panel.mission_chosen.emit(i, MissionList.ALL[i].get("night_only", false))
 		if i == 0:
 			main.hud.panel._pilot.button_pressed = true
 		if i == 1:
@@ -190,7 +190,9 @@ func _ready() -> void:
 			await _wait(2.6)
 			await _photo("transporte_%d" % i)
 		await _load()
-		_check("destino %d" % i, Game.mission == i and Game.night == (i == 4) and not get_tree().paused and not main.trip)
+		_check("destino %d" % i, Game.mission == i and Game.night == MissionList.ALL[i].get("night_only", false) and not get_tree().paused and not main.trip)
+		if i == 6:
+			_check("lancha para a ilha em quarentena", Game.operation.route == Game.Plan.Route.PORT and main.mission is QuarantineMission and main.squad.members.size() == 3)
 		if i == 5:
 			_check("caminhão para a Cidade", Game.operation.route == Game.Plan.Route.FERRY and main.mission is CityMission and main.squad.members.size() == 3)
 		if i == 0:

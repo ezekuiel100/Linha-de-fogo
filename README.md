@@ -2,7 +2,7 @@
 
 Jogo de guerra em primeira pessoa para PC, com visual low poly e missões curtas em cenários diferentes. O nome é provisório.
 
-**Situação atual** — A campanha começa em uma ilha com acesso ao porta-aviões. Deserto, Planície, Selva, Mar e Cidade Sitiada têm versões diurnas e noturnas. Operação Sombra acontece apenas à noite.
+**Situação atual** — A campanha começa em uma ilha com acesso ao porta-aviões. Deserto, Planície, Selva, Mar e Cidade Sitiada têm versões diurnas e noturnas. As operações Sombra e Zona Morta acontecem apenas à noite. Zona Morta é uma missão opcional em outra ilha.
 
 ## Como jogar
 
@@ -56,7 +56,7 @@ Escolha **Começar a campanha** ou **Continuar a campanha** para entrar na ilha.
 
 1. Siga até a mesa no setor **01 / Operações** e pressione **E**. O mapa também abre com **Esc → Mapa das missões**.
 2. Selecione o destino, o período e a dificuldade. Nas missões a pé, escolha uma arma que você possui e leve um carregador extra ou duas granadas adicionais. O arsenal da ilha vende armas e equipamentos. O alojamento mostra sua carreira.
-3. No Deserto, na Planície e na Cidade, escolha um nome por especialidade. Passe o mouse sobre o nome para conferir a experiência e a habilidade. Use **Ninguém** nas vagas que quiser deixar livres ou nas três para sair sozinho.
+3. No Deserto, na Planície, na Cidade e na Zona Morta, escolha um nome por especialidade. Passe o mouse sobre o nome para conferir a experiência e a habilidade. Use **Ninguém** nas vagas que quiser deixar livres ou nas três para sair sozinho.
 4. Abra **Equipar esquadrão** para definir a carga de cada aliado. Em **Arma e deslocamento**, confira sua arma, a carga extra e a rota. O resumo acima do botão de confirmação mostra quem vai e o que cada um leva.
 5. Confirme o plano e siga o marcador até o embarque. Segure **E** para partir. Até lá, você pode voltar à mesa e rever as escolhas. **Esc** descarta as mudanças ainda não confirmadas.
 
@@ -118,7 +118,7 @@ Durante uma missão, use **Esc → Voltar à base**. O **Mapa das missões** tam
 Cada vitória rende experiência e dinheiro, inclusive ao repetir uma missão. O jogo grava tudo sozinho ao fim de cada missão, a cada compra e a cada dossiê recolhido. O mapa da ilha destaca a próxima missão da campanha.
 
 - **Patentes:** são 14, de Recruta a General. Cada promoção rende $ 200 e algumas liberam armas e equipamentos.
-- **Estrelas** — A primeira é por cumprir a missão, a segunda pelo tempo e a terceira por uma regra própria da missão, como não ficar com menos de 50% da vida. As instruções mostram as três. Dia e noite contam à parte, em um total de 33.
+- **Estrelas** — A primeira é por cumprir a missão, a segunda pelo tempo e a terceira por uma regra própria da missão, como não ficar com menos de 50% da vida. As instruções mostram as três. Dia e noite contam à parte, em um total de 36.
 - **Objetivos secretos:** dois por missão. As instruções dão só uma pista, e o texto aparece depois de cumprido. Só valem com vitória.
 - **Dossiês:** três por missão, com uma pista do lugar. O marcador aparece a 12 m. Eles continuam com você mesmo que a missão fracasse, e juntos contam quem é a Legião Cinzenta.
 - Há **19 medalhas**. Cada uma rende $ 150.
@@ -136,7 +136,7 @@ Escolha a dificuldade nas instruções da missão. A primeira vitória em cada p
 
 ### Esquadrão permanente
 
-No **Deserto**, na **Planície** e na **Cidade**, de dia ou à noite, até três aliados acompanham você. O painel indica quem está a bordo do caminhão ou do blindado. No jipe e no tanque, os aliados seguem a pé e podem ficar para trás. A equipe de resgate da Selva continua com sua própria missão.
+No **Deserto**, na **Planície**, na **Cidade** e na **Zona Morta**, até três aliados acompanham você. O painel indica quem está a bordo do caminhão ou do blindado. No jipe e no tanque, os aliados seguem a pé e podem ficar para trás. A equipe de resgate da Selva continua com sua própria missão.
 
 Na ilha ou no porta-aviões, abra **Carreira → Esquadrão** no alojamento. Cada ficha mostra o nível, a experiência, a habilidade atual, a próxima melhoria, as missões, as vitórias e as baixas. O painel de combate e as legendas do rádio usam o sobrenome de cada soldado.
 
@@ -193,6 +193,7 @@ O visor começa desligado. Pressione **N** para clarear as sombras e novamente p
 | 5 · Mar | Névoa marítima | Catapulta com luzes âmbar e pista de pouso com luzes azuis e verdes |
 | Operação Sombra | Chuva e neblina | Parabólicas sobre os terminais e luzes verdes no caminhão de extração |
 | Cidade Sitiada | Neblina | Letreiros do mercado, da clínica e do cinema, semáforos da avenida e luzes verdes do caminhão |
+| Zona Morta | Chuva e neblina | Farol a oeste, laboratório ao norte e heliponto com balizas verdes ao sul |
 
 À noite, os guardas enxergam você a pé a distâncias menores. No deserto, por exemplo, o alcance de uma patrulha cai de 58 m para cerca de 38 m. Agachar ainda atrasa a identificação. O visor é passivo e não denuncia sua posição. Tiros, explosões e gritos continuam audíveis. Veículos continuam fáceis de detectar e a chuva não afeta radares ou mísseis.
 
@@ -383,6 +384,16 @@ O primeiro guarda que gritar por ajuda chama dois reforços. Ainda dá para esca
 
 As paredes laterais dos três prédios podem ser abertas com explosivos. O especialista evita disparar foguetes a menos de 9 m de um civil. Para ganhar as três estrelas, conclua o resgate em até cinco minutos sem deixar sua vida cair abaixo de 40%.
 
+### Operação Zona Morta
+
+Selecione **Zona Morta → Só à noite** na tela inicial ou escolha **Operação Zona Morta** na mesa e embarque no porto. A lancha desembarca você na Ilha do Farol. A operação dá recompensas e tem dossiês próprios. A campanha continua indicando o próximo destino regular.
+
+1. Encontre o cartão na delegacia e ligue o gerador em qualquer ordem. Segure **E** junto a cada objetivo. Para preparar um desvio, religue também o painel **Farol** ao lado do gerador.
+2. Use **N** para enxergar na neblina. Tiros e corridas atraem infectados. **F5** suspende o fogo dos aliados. Um tiro na cabeça pode impedir uma transformação. Acerte o Gritador antes que ele chame reforços.
+3. Retire a amostra no laboratório. O Paciente Zero tentará cortar seu caminho. Quando ele recuar, mantenha-o à vista ou acerte-o para interromper a regeneração. O peito luminoso fica vulnerável durante o golpe. Você pode escapar com ele vivo.
+4. Atravesse a mata pelo cemitério ou use o caminhão da garagem na estrada leste. **F1** reúne a equipe para embarcar. Desvie pelo acostamento se o chefe derrubar uma árvore. As caixas médicas verdes na clínica, no gerador e no heliponto tratam infecção. Cada caixa vale uma vez. A 100% de infecção, um aliado se transforma ou, se for você, a missão termina em derrota.
+5. Chame o resgate pelo rádio e sobreviva por dois minutos. Use **E** para assumir ou deixar a metralhadora e o botão esquerdo para disparar. Se preparou o farol, use o rádio outra vez para atrair parte da horda por 30 segundos. Assim que o helicóptero pousar, segure **E** no centro da pista.
+
 ## Missões da versão 1.0
 
 | # | Local | Missão | Destaque |
@@ -397,12 +408,13 @@ As paredes laterais dos três prédios podem ser abertas com explosivos. O espec
 
 ### Novas operações
 
-Operação Sombra e Cidade Sitiada já estão no menu. A numeração das missões anteriores foi mantida para preservar as partidas salvas.
+Operação Sombra, Cidade Sitiada e Operação Zona Morta já estão no menu. A numeração das missões anteriores foi mantida para preservar as partidas salvas.
 
 | Operação | Objetivo |
 |---|---|
 | Operação Sombra | Infiltrar-se à noite com o visor e recuperar dados de dois terminais |
 | Cidade Sitiada | Resgatar reféns em prédios, ruas e vielas |
+| Operação Zona Morta | Recuperar uma amostra e escapar do Paciente Zero na Ilha do Farol |
 | Carga Mortal | Interceptar um trem militar em movimento |
 | Tempestade Branca | Invadir uma base nas montanhas durante uma nevasca |
 | Águas Hostis | Usar uma lancha para abordar um navio inimigo |
@@ -611,6 +623,8 @@ Use `--part=options` para conferir a troca de teclas, a gravação, o vídeo e o
 Use `--part=shadow` para conferir o visor, a cópia dos dados e a extração com e sem alarme. O campo `night_only` em `MissionList.ALL` ativa a noite mesmo sem a opção `--night`.
 
 Use `--part=city` para testar a Cidade de dia e acrescente `--night` para repetir à noite. O teste cobre a escolta, o embarque parcial e completo, a perda de um civil, a atuação do esquadrão e o combate na avenida.
+
+Use `--part=quarantine` para testar a operação noturna, a perseguição e o recuo do Paciente Zero, a sirene, o caminhão, a metralhadora, as ondas e a extração. O teste adianta o relógio entre ondas. Com vídeo, `--part=title_views --only-quarantine` refaz apenas o cartão da Zona Morta.
 
 Para conferir no Godot os onze ambientes, o visor e as câmeras dos veículos, rode o teste abaixo com vídeo. A opção `--profile-weather` também registra a mediana do tempo de 60 quadros por condição na posição de teste. É uma amostra local, sem combate.
 

@@ -73,6 +73,15 @@ const ALL: Array[Dictionary] = [
 		"won": "Os três reféns embarcaram em segurança.",
 		"lost": "A equipe não conseguiu retirar todos os reféns.",
 	},
+	{
+		"title": "Operação Zona Morta", "feature": "Sobrevivência", "loadout": true,
+		"night_only": true, "optional": true, "weather": Night.STORM, "controls": ON_FOOT,
+		"text": "Ilha do Farol, 02h30. Pegue o cartão na delegacia e ligue o gerador. Recupere a amostra no laboratório e volte ao heliponto pela mata ou de caminhão. Defenda o pouso por dois minutos.",
+		"night_hint": "Os infectados seguem o barulho. Ligue a sirene do farol pelo rádio para desviar a horda. O Paciente Zero se cura escondido. Acerte a parte luminosa do peito ou escape.",
+		"order": "Procure a delegacia e o gerador. Use {night_vision} para enxergar na neblina.",
+		"won": "Equipe extraída com a amostra.",
+		"lost": "A ilha continua em quarentena.",
+	},
 ]
 
 
@@ -84,6 +93,7 @@ static func make_world(index: int) -> World:
 		2: return JungleWorld.new()
 		3: return SeaWorld.new()
 		5: return CityWorld.new()
+		6: return QuarantineWorld.new()
 	return ShadowWorld.new()
 
 
@@ -95,4 +105,5 @@ static func make_mission(index: int) -> Mission:
 		2: return JungleMission.new()
 		3: return SeaMission.new()
 		5: return CityMission.new()
+		6: return QuarantineMission.new()
 	return ShadowMission.new()

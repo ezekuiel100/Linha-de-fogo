@@ -5,8 +5,8 @@ enum Route { HELI, FERRY, RUNWAY, PORT }
 enum KitChoice { AMMO, GRENADES, NONE }
 const Roster := preload("res://scripts/roster.gd")
 const STATIONS := ["Heliponto", "Garagem", "Pista de voo", "Porto"]
-const ROUTES := [Route.HELI, Route.FERRY, Route.HELI, Route.PORT, Route.RUNWAY, Route.FERRY]
-const SQUAD_MISSIONS := [0, 1, 5]
+const ROUTES := [Route.HELI, Route.FERRY, Route.HELI, Route.PORT, Route.RUNWAY, Route.FERRY, Route.PORT]
+const SQUAD_MISSIONS := [0, 1, 5, 6]
 const VEHICLES := [PatrolVehicle.Kind.TRUCK, PatrolVehicle.Kind.JEEP, PatrolVehicle.Kind.APC]
 const NOTES := [
 	"Desembarque a oeste do acampamento. O helicóptero volta para buscar você após o sinal.",
@@ -14,7 +14,8 @@ const NOTES := [
 	"Embarque para a base da Selva. Lá você pilota o helicóptero de resgate.",
 	"A lancha leva você ao porta-aviões. Decole do convés com o caça.",
 	"Embarque para uma infiltração solo. Encontre o caminhão após copiar os dados.",
-	"O navio leva o caminhão até a cidade. Desça a pé e traga os reféns de volta ao caminhão."
+	"O navio leva o caminhão até a cidade. Desça a pé e traga os reféns de volta ao caminhão.",
+	"A lancha deixa a equipe no cais da Ilha do Farol. O resgate sai do heliponto ao sul."
 ]
 
 var index: int

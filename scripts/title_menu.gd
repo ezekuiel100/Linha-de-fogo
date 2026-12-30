@@ -27,7 +27,7 @@ func _ready() -> void:
 	_build_column(next)
 	_build_career()
 	cards = HBoxContainer.new()
-	cards.add_theme_constant_override("separation", 16)
+	cards.add_theme_constant_override("separation", 10)
 	cards.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
 	cards.offset_left = MARGIN
 	cards.offset_right = -MARGIN
@@ -108,15 +108,15 @@ func _card(index: int, next: bool) -> void:
 	var margin := MarginContainer.new()
 	margin.mouse_filter = MOUSE_FILTER_IGNORE
 	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 8 if side in ["top", "bottom"] else 12)
+		margin.add_theme_constant_override("margin_" + side, 8)
 	parts.add_child(margin)
 	var lines := VBoxContainer.new()
 	lines.add_theme_constant_override("separation", 4)
 	lines.mouse_filter = MOUSE_FILTER_IGNORE
 	margin.add_child(lines)
-	_label(lines, m.title, 20, INK)
+	_label(lines, m.title.trim_prefix("Operação "), 19, INK)
 	var row := _row(lines)
-	_fill(_label(row, m.feature, 17, DIM))
+	_fill(_label(row, m.feature, 16, DIM))
 	row.add_child(StarRow.new(Progress.most_stars(index), 3, 8.0))
 	row = _row(lines)
 	var buttons := {}
@@ -129,4 +129,4 @@ func _card(index: int, next: bool) -> void:
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		buttons[night] = b
 	starts.append(buttons)
-	_label(lines, "À noite: " + m.weather.title.to_lower(), 15, DIM)
+	_label(lines, m.weather.title if only_night else "À noite: " + m.weather.title.to_lower(), 15, DIM)

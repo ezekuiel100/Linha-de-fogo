@@ -22,7 +22,7 @@ func _ready() -> void:
 			for k in range(1, Career.PARTS[slot].size()):
 				Progress.owned.append(Career.part_id(i, slot, k))
 	var parts := {
-		"tactics": _tactics, "roster": _roster, "city": _city,
+		"tactics": _tactics, "roster": _roster, "city": _city, "quarantine": _quarantine,
 		"career": _career, "secrets": _secrets, "dossiers": _dossiers, "career_views": _career_views, "title_views": _title_views, "weather": _weather, "shadow": _shadow, "squad": _squad,
 		"effects": _effects, "movement": _movement, "views": _views, "shooting": _shooting,
 		"pistol": _pistol, "arsenal": _arsenal, "hands": _hands, "grenade": _grenade, "mission": _mission, "antenna": _antenna,
@@ -33,7 +33,7 @@ func _ready() -> void:
 		"base": _base, "base_views": _base_views}
 	var missions := {"patrol": 1, "boat": 2, "tank": 1, "crew": 1, "flak": 2, "plains": 1, "chopper": 2, "missile": 2, "jungle": 2, "jungle_views": 2,
 		"jet": 3, "jet_safety": 3, "dogfight": 3, "sea": 3, "sea_views": 3, "shadow": 4, "city": 5,
-		"base": Game.BASE, "base_views": Game.BASE, "career_views": Game.BASE, "title_views": Game.BASE}
+		"base": Game.BASE, "base_views": Game.BASE, "career_views": Game.BASE, "title_views": Game.BASE, "quarantine": 6}
 	check("parte existe", part == "" or parts.has(part), part)
 	for key: String in parts:
 		if part == "" or part == key:
@@ -964,6 +964,131 @@ func hold(action: String, t: float) -> void:
 	await calm_wait(t)
 	release(action)
 	await calm_wait(0.1)
+
+
+func _use_island(at: Vector3, label: String, seconds: float) -> void:
+	var pos := Vector3(at.x, 0.1, at.z + 1.65)
+	var path := long_path(player.position, pos)
+	check("rota até " + label, not path.is_empty() and path[-1].distance_to(pos) < 0.75, str(pos))
+	place(pos, at)
+	await wait(0.16)
+	check("ação " + label, player.prompt.contains(label), player.prompt)
+	await hold("interact", seconds)
+
+
+func _quarantine() -> void:
+	const W := preload("res://scripts/quarantine_world.gd")
+	var m: QuarantineMission = main.mission
+	check("quarentena noturna e esquadrão", Game.night and main.squad.members.size() == 3 and m.island.weather == World.Night.STORM)
+	await shot("zona_cais")
+	main.squad.quiet = true
+	player.safe = true
+	await wait(2)
+	check("cais seguro", main.enemies.all(func(e: Enemy) -> bool: return not e.raised_alarm()))
+	var lone := m._spawn(Infected.Stage.WALKER, player.position + Vector3.FORWARD * 16)
+	lone.hear(player.position, 5)
+	check("ruído fraco não alcança", lone.state == Enemy.State.PATROL)
+	lone.hear(player.position, 50)
+	check("ouviu o disparo", lone.state == Enemy.State.SEARCH)
+	lone.take_damage(1, player.position, true)
+	check("tiro na cabeça", not lone.is_alive())
+	freeze(true)
+	await _use_island(W.SAMPLE, "Faltam", 1.3)
+	check("laboratório trancado", m.phase == QuarantineMission.Phase.EXPLORE and not m.zero)
+	m._clinic.set_physics_process(true)
+	place(W.CLINIC + Vector3(0, 0.1, 5), W.CLINIC + Vector3.UP)
+	await wait(3.1)
+	check("mutação da clínica", m._clinic.stage == Infected.Stage.RUNNER)
+	freeze(true)
+	m._bite(player)
+	m._bite(main.squad.members[0])
+	await _use_island(m._kits[0].pos, "tratar", 0.74)
+	check("caixa médica trata toda a equipe uma vez", m.infection == 0 and m._exposure.is_empty() and not m._kits[0].enabled)
+	await _use_island(W.CARD, "cartão", 0.8)
+	await _use_island(W.SWITCH, "gerador", 1.5)
+	await _use_island(W.RELAY, "sirene", 1.15)
+	check("preparação da fuga", m.card and m.power and m.connected)
+	place(W.CINEMA + Vector3(0, 0.1, 5), W.CINEMA + Vector3(4, 1, 0))
+	await wait(0.35)
+	check("apagão acorda a plateia", m._dark and m._cinema[0].is_physics_processing())
+	freeze(true)
+	await _use_island(W.SAMPLE, "amostra", 1.4)
+	var z := m.zero
+	check("a amostra libera o Paciente Zero", is_instance_valid(z) and m.alarmed and m._radio.enabled)
+	if not z:
+		return
+	freeze(true)
+	place(W.PAD, W.PAD + Vector3.FORWARD * 8)
+	z.global_position = W.PAD + Vector3.FORWARD * 7
+	z.rotation.y = PI
+	z.reset_physics_interpolation()
+	z.set_physics_process(true)
+	aim_at(z.position + Vector3.UP * 2.1)
+	player.safe = false
+	await wait(0.33)
+	await shot("zona_paciente")
+	player.safe = true
+	await wait(1.02)
+	check("persegue até o heliponto", z.global_position.distance_to(player.global_position) < 5, str(z.position))
+	z.windup = 0.8
+	check("peito exposto durante ataque", z.bullet_scale(z.body.heart.global_position) > 3.0)
+	z.take_damage(730, player.position)
+	check("ferido procura cobertura", z.mode == PatientZero.Mode.RETREAT and z.retreats == 1)
+	var wounded := z.health
+	await wait(1.0)
+	check("sem cura à vista", z.health == wounded)
+	place(W.STATION, W.CARD)
+	await wait(2.2)
+	check("recuperação parcial escondido", z.health > wounded and z.health < Infected.LIFE[z.stage], str(z.health))
+	z.take_damage(1, player.position)
+	check("tiro interrompe a regeneração", z.mode != PatientZero.Mode.HEAL)
+	await wait(4.5)
+	check("retorna após a cura", z.mode not in [PatientZero.Mode.RETREAT, PatientZero.Mode.HEAL])
+	freeze(true)
+	await _use_island(W.GARAGE, "Caminhão", 0.25)
+	check("fuga motorizada", player.vehicle == m.truck)
+	z.global_position = PatientZero.ROAD_CUT + Vector3.FORWARD
+	z.set_physics_process(true)
+	await wait(1.7)
+	check("antecipa o caminhão e derruba a árvore", z.tree_down and m.island.road_tree.rotation.z < -1.4)
+	if player.vehicle:
+		player.leave()
+	freeze(true)
+	await _use_island(W.RADIO, "helicóptero", 1.2)
+	await _use_island(W.RADIO, "sirene", 0.6)
+	check("desvia só a horda", m.siren_used and not m._horn.enabled and z.lure_left <= 0 and main.enemies.any(func(e: Infected) -> bool: return e.lure_left > 0))
+	await _use_island(m.turret.position, "metralhadora", 0.3)
+	await hold("fire", 0.2)
+	check("metralhadora montada", player.vehicle == m.turret and m.turret.heat > 0)
+	if player.vehicle:
+		player.leave()
+	check("defesa dura dois minutos", m.remaining > 114 and not m._board.enabled)
+	for t: int in [104, 89, 74, 59, 44, 29, 17, 8, 0]:
+		m.remaining = t
+		await wait(0.28)
+	check("nove ondas e pouso", m.wave == 9 and m.airframe and m._board.enabled and main.enemies.size() <= m.MAX_ACTIVE)
+	for i in 5:
+		m._bite(main.squad.members[0])
+	check("aliado infectado deixa o esquadrão", main.squad.members[0].health == 0 and not main.squad.members[0].is_in_group("squad"))
+	await shot("zona_pouso")
+	await _use_island(W.PAD, "embarcar", 0.7)
+	await wait(3.5)
+	check("extração sem matar o chefe", main.finished and main._won and z.is_alive() and player.seat != null)
+	Game.operation = Game.Plan.new(6, true)
+	Game.operation.soldiers.fill("")
+	await _load_main()
+	m = main.mission
+	check("reinício solo sem estado residual", not main.squad and not m.zero and not m.siren_used and m.infection == 0)
+	m._start_power()
+	m._get_card()
+	m._release()
+	m.zero.take_damage(4000, player.position)
+	check("chefe pode morrer e não impede a fuga", m.patient_dead and 0 in m.secrets and m._radio.enabled)
+	for i in 9:
+		m._bite(player)
+	check("infecção máxima provoca derrota", main.finished and not main._won)
+	Game.operation = null
+	Game.night = false
 
 
 func _city() -> void:
@@ -4025,7 +4150,7 @@ func _career() -> void:
 	check("um preço por arma e por peça", Career.GUNS.size() == Gun.PRIMARIES.size() and GunMods.SLOTS.keys().all(
 		func(slot: String) -> bool: return Career.PARTS[slot].size() == GunMods.SLOTS[slot].parts.size()))
 	check("números com ponto", Career.cash(1234567) == "$ 1.234.567" and Career.number(999) == "999")
-	check("um conjunto de segredos por missão", Secrets.ALL.size() == MissionList.ALL.size() and Secrets.star_total() == 33)
+	check("um conjunto de segredos por missão", Secrets.ALL.size() == MissionList.ALL.size() and Secrets.star_total() == 36)
 
 	# Compras
 	check("começa só com o fuzil", Progress.owns_gun(0) and not Progress.owns_gun(1) and not Progress.owns_part(0, "cano", 1))
@@ -4341,7 +4466,7 @@ func _dossiers() -> void:
 			for k in 12:
 				var o := Vector2.from_angle(TAU * k / 12.0) * 1.3
 				var p := d.global_position + Vector3(o.x, 0, o.y)
-				if i in [0, 4, 5]:
+				if i in [0, 4, 5, 6]:
 					# Nos mapas de infantaria, exige um caminho a pé desde o começo.
 					p = NavigationServer3D.map_get_closest_point(map, p)
 					var way := long_path(spawn, p)
@@ -4356,7 +4481,7 @@ func _dossiers() -> void:
 				if player.prompt.contains("dossiê"):
 					picked = true
 					break
-			if i not in [0, 4, 5]:
+			if i not in [0, 4, 5, 6]:
 				check("%s: há por onde chegar" % name_tag, await reach_on_foot(d))
 			check("%s: dá para alcançar" % name_tag, picked, str(d.global_position.round()))
 			await shot("dossie_%d_%d" % [i, d.index])
@@ -4366,7 +4491,7 @@ func _dossiers() -> void:
 			await tap("interact")
 			check("%s: recolhido" % name_tag, Progress.has_dossier(i, index) and main._dossiers.size() == left - 1)
 	Game.night = false
-	check("arquivo completo", Progress.dossiers.size() == 18 and "Arquivo Completo" in Progress._earned())
+	check("arquivo completo", Progress.dossiers.size() == 21 and "Arquivo Completo" in Progress._earned())
 	Game.mission = 0
 	await _load_main()
 	check("dossiê recolhido não volta", main._dossiers.is_empty())
@@ -4526,6 +4651,8 @@ func _career_views() -> void:
 ## Só com vídeo: refaz as imagens dos cartões de missão e fotografa a tela inicial.
 func _title_views() -> void:
 	for i in MissionList.ALL.size():
+		if "--only-quarantine" in OS.get_cmdline_user_args() and i != 6:
+			continue
 		if "--only-city" in OS.get_cmdline_user_args() and i != 5:
 			continue
 		Game.mission = i
@@ -4555,6 +4682,19 @@ func _title_views() -> void:
 			5:
 				from = Vector3(5.3, 4.1, 28)
 				to = Vector3(-7, 4, 6)
+			6:
+				var m := main.mission as QuarantineMission
+				for e: Enemy in main.enemies:
+					e.hide()
+				m.island.lab_lights.show()
+				for k in 3:
+					var form := [Infected.Stage.RUNNER, Infected.Stage.ZERO, Infected.Stage.SCREAMER]
+					var z := m._spawn(form[k], QuarantineWorld.LAB + Vector3((k-1)*3,0,10-abs(k-1)))
+					z.rotation.y = PI
+					z.body.pose(0,z.stage,0,0.26 if k==1 else 0.0,0,0)
+					z.set_physics_process(false)
+				from = QuarantineWorld.LAB + Vector3(4,1.2,20)
+				to = QuarantineWorld.LAB + Vector3(0,2.2,10)
 		main.hud.visible = false
 		player.visible = false
 		var eye := Camera3D.new()
@@ -4573,7 +4713,7 @@ func _title_views() -> void:
 		image = image.get_region(Rect2i(0, (size.y - tall) / 2, size.x, tall))
 		image.resize(700, 280, Image.INTERPOLATE_LANCZOS)
 		image.save_jpg("res://images/missions/%d.jpg" % i, 0.9)
-	if "--only-city" in OS.get_cmdline_user_args():
+	if "--only-city" in OS.get_cmdline_user_args() or "--only-quarantine" in OS.get_cmdline_user_args():
 		return
 	for sound: String in ["ui_hover", "ui_press"]:
 		Sfx.stream(sound).save_to_wav("res://tests/out/%s.wav" % sound)

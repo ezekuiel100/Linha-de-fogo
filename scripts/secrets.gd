@@ -97,6 +97,21 @@ const ALL: Array[Dictionary] = [
 				"text": "No verso, a projecionista desenhou a rota dos caminhões do Corvo até a serra."},
 		],
 	},
+	{
+		"par": 900.0, "feat": "Nunca fique com menos de 30% da vida ou da blindagem", "low": 0.3,
+		"secrets": [
+			{"title": "Fim da caçada", "clue": "O peito se abre antes do golpe", "text": "Elimine o Paciente Zero"},
+			{"title": "Canto do farol", "clue": "O gerador alimenta dois circuitos", "text": "Desvie os infectados com a sirene do farol"},
+		],
+		"dossiers": [
+			{"title": "Plantão da ilha", "clue": "Na clínica, à esquerda da entrada", "at": Vector3(-67, 0, -6),
+				"text": "O soldado da cama 12 correu atrás da ambulância. Ontem ele mal conseguia andar."},
+			{"title": "Última sessão", "clue": "Junto à tela do cinema", "at": Vector3(2, 0, -40),
+				"text": "A sirene do farol tocou. A plateia inteira virou a cabeça ao mesmo tempo."},
+			{"title": "Observação 05", "clue": "Nos fundos do laboratório", "at": Vector3(36, 0, -78),
+				"text": "Ele recua para fora do campo de visão. Ferimentos fecham no escuro. Quando volta, já sabe por onde fugimos."},
+		],
+	},
 ]
 
 

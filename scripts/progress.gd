@@ -251,6 +251,8 @@ func dossiers_in(mission: int) -> int:
 func next_mission() -> int:
 	var best := 0
 	for i in MissionList.ALL.size():
+		if MissionList.ALL[i].get("optional", false):
+			continue
 		if not cleared(i):
 			return i
 		if most_stars(i) < most_stars(best):
