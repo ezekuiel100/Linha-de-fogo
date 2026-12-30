@@ -130,7 +130,7 @@ func _cover(delta: float) -> void:
 	else:
 		_shot_cd = 0.14
 	if randf() < HIT_CHANCE:
-		best.take_damage(DAMAGE, global_position)
+		best.take_damage(DAMAGE, global_position, false, target)
 		Fx.root.impact(target, -to.normalized(), Color(0.5, 0.08, 0.06))
 	else:
 		target += Vector3(randfn(0, 0.6), randfn(0, 0.4), randfn(0, 0.6))

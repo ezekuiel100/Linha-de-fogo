@@ -27,9 +27,13 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 
-func tracer(from: Vector3, to: Vector3, color: Color, speed := 260.0, thick := 0.018) -> void:
+func tracer(from: Vector3, to: Vector3, color: Color, speed := 260.0, thick := 0.018, incoming := false) -> void:
 	var dist := from.distance_to(to)
+	var listener := get_tree().get_first_node_in_group("player") as Player if incoming else null
 	if dist < 2.0:
+		# Em espaço apertado a bala pode passar pelo ouvido sem traçante visível.
+		if listener:
+			listener.bullet_pass(from, to)
 		return
 	var length := minf(3.0 * speed / 260.0, dist * 0.5)
 	var mi := Kit.mesh(self, Kit.box_mesh(Vector3.ONE), Vector3.ZERO, Kit.mat(color, 4.0))
@@ -40,6 +44,12 @@ func tracer(from: Vector3, to: Vector3, color: Color, speed := 260.0, thick := 0
 	mi.scale = Vector3(thick, thick, length)
 	var tw := mi.create_tween()
 	tw.tween_property(mi, "global_position", to - dir * length * 0.5, dist / speed)
+	if listener:
+		# O dano é instantâneo, mas o assobio acompanha a traçante até o ouvinte.
+		var along := (listener.eyes() - from).dot(dir)
+		if along > 0.0 and along < dist:
+			var delay := maxf(0, along / speed - Sfx.FLYBY_PEAK)
+			tw.parallel().tween_callback(listener.bullet_pass.bind(from, to)).set_delay(delay)
 	tw.tween_callback(mi.queue_free)
 
 

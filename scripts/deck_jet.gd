@@ -80,7 +80,7 @@ func _physics_process(delta: float) -> void:
 			elif timer <= 0.0:
 				phase = Phase.LAUNCH
 				_speed = 0.0
-				Sfx.play_at("rocket", global_position, 4.0, 400.0)
+				Sfx.play_at("whoosh", global_position, 4.0, 400.0)
 		Phase.LAUNCH:
 			power = 1.0
 			_speed += LAUNCH_ACCEL * delta

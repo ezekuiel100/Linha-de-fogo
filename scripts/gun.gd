@@ -244,7 +244,7 @@ static func pistol() -> Gun:
 	g.aim_spread = 0.0015
 	g.bloom = Vector2(0.012, 0.005)
 	g.aim_fov = 60.0
-	g.sound = "shot_silenced"
+	g.sound = "pistol_silenced"
 	g.flash = false
 	g.hip_pos = Vector3(0.156, -0.132, -0.435)
 	g.aim_pos = Vector3(0.0, -0.036, -0.38)

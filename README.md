@@ -317,6 +317,9 @@ Para ver o ferrolho do rifle de precisão, solte a mira logo depois de atirar. A
 
 ### Combate e cobertura
 
+- A pé, você ouve de que lado uma bala inimiga passa a menos de 3,2 m da cabeça. Paredes e veículos entre você e a trajetória abafam a passagem. Um acerto direto continua com o aviso vermelho de dano.
+- Sob uma rajada próxima, a visão escurece nas bordas, a câmera inclina um pouco e dá para ouvir o coração. Ao sair da linha de fogo, o efeito some em até 1,2 s. A supressão não reduz a vida nem a precisão.
+- Os soldados reagem ao ponto atingido. O tronco gira com um tiro no ombro, o joelho cede com um tiro na perna e a placa do blindado amortece o impacto. A direção do disparo influencia a queda. Os infectados também reagem durante a corrida e os ataques.
 - Granadas, foguetes e tiros de canhão abrem brechas nas casas de alvenaria do Deserto e da Planície e nas ruínas do Deserto e da Selva. Mire entre o canto e a porta ou janela. O teto e os pilares ficam de pé.
 - A parede ainda protege da explosão que a derruba. Depois, tiros e soldados podem atravessar a abertura. Com o esquadrão, use **F4** para pedir ao especialista que abra a passagem.
 - Tiros deixam marcas na superfície atingida. As armas do jogador e dos soldados próximos ejetam cápsulas que quicam no chão. Explosões perto do solo lançam destroços e levantam uma onda de poeira.
@@ -566,7 +569,8 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/night_sky.gdshader`, `weather.gdshader` e `night_vision.gdshader` | Céu, chuva e areia, e filtro de visão noturna |
 | `scripts/world.gd` | Base dos mapas: céu, terreno, navegação e construções |
 | `scripts/desert_world.gd`, `plains_world.gd`, `jungle_world.gd`, `sea_world.gd` e `shadow_world.gd` | Cada mapa e a posição dos inimigos |
-| `scripts/player.gd` | Movimento, câmera, vida e uso dos veículos |
+| `scripts/player.gd` | Movimento, câmera, vida, passagem de balas, supressão e uso dos veículos |
+| `scripts/suppression.gdshader` | Escurecimento periférico e indicação do lado da passagem, atrás da interface |
 | `scripts/weapon.gd` | Tiro, recarga, troca de arma e arremesso de granada |
 | `scripts/gun.gd` | Lista, características e modelo de cada arma |
 | `scripts/gun_hand.gd` | Luvas, dedos e mangas em primeira pessoa |
@@ -597,6 +601,7 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/squad_radio.gd` e `audio/radio` | Falas do esquadrão geradas com Kokoro em português brasileiro, com filtro de rádio |
 | `scripts/quarantine_flight.gd` e `audio/radio/zm_*.ogg` | Voo de resgate da Zona Morta, com mensagens por escrito e efeitos de rádio e tosse gerados com Sound e editados com FFmpeg |
 | `scripts/soldier_body.gd` | Modelo de soldado, comum a inimigos e aliados |
+| `scripts/hit_reaction.gd` | Reações a impactos e quedas dos soldados e infectados |
 | `scripts/hud.gd` | Interface e menus |
 | `scripts/game.gd` | Preferências e estado que passa de uma missão para outra |
 | `scripts/settings.gd` | Teclas, qualidade gráfica, campo de visão e volumes, com os valores padrão |
@@ -605,7 +610,7 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/fx.gd` | Marcas de tiro, cápsulas, destroços, poeira, explosões e fumaça |
 | `scripts/wall_section.gd` | Destruição de paredes e rotas de infantaria pelas brechas |
 | `scripts/foliage.gdshader` | Movimento da vegetação sob os rotores |
-| `scripts/sfx.gd` | Sons |
+| `scripts/sfx.gd` | Síntese dos efeitos, variações de disparos, reverberação e controle de picos |
 | `scripts/voices.gd` e `audio/voices` | Falas dos inimigos: frases, prioridade e gravações |
 
 Os preços, as recompensas e o que muda em cada dificuldade (`LEVELS`) estão em `scripts/career.gd`. O tempo da segunda estrela (`par`), os segredos e a posição dos dossiês estão em `scripts/secrets.gd`.
@@ -678,6 +683,8 @@ Godot_v4.8-stable_win64_console.exe --headless --fixed-fps 60 --path . --quit-af
 Use `--part=handling` para verificar a direção dos veículos de rodas, as munições e a fumaça do tanque.
 
 Use `--part=effects` para verificar a ejeção, a marca de tiro, a explosão, a passagem pela brecha e a acústica da casa. Com vídeo, esse teste salva as imagens `fx_*.png` em `tests/out`. O teste `--part=chopper` confere se a posição e a potência do rotor chegam ao material da vegetação.
+
+Use `--part=impact` para testar as variações de disparo, o lado do assobio, a cobertura, a estabilidade da mira, o fim da supressão, as reações a acertos e o fogo de veículos. Acrescente `--night` para conferir a supressão com o visor ligado. Com vídeo, o teste salva `impacto_*.png` em `tests/out`.
 
 Use `--part=base` para percorrer as salas a pé e conferir a bancada, o treino, o mapa, as fichas, o elevador e o convés. Com vídeo, `--part=base_views` fotografa cada lugar e cada tela, e `--view=` limita a um grupo (`salas`, `movimento` ou `telas`) ou a uma sala, como `--view=hangar`.
 

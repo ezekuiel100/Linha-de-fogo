@@ -177,7 +177,7 @@ func deploy_smoke(yaw: float) -> bool:
 		return false
 	smoke_left = SMOKE_RELOAD
 	Fx.root.smoke_screen(global_position, yaw)
-	Sfx.play_at("rocket", center(), -2.0)
+	Sfx.play_at("whoosh", center(), -2.0)
 	return true
 
 
@@ -259,7 +259,7 @@ func _fire_machine_gun(delta: float) -> void:
 			if hit.collider is PatientZero:
 				damage *= hit.collider.bullet_scale(to)
 			var head: bool = hit.collider is Infected and hit.collider.is_head(to)
-			hit.collider.take_damage(damage, global_position, head)
+			hit.collider.take_damage(damage, global_position, head, to)
 			Fx.root.impact(to, hit.normal, Color(0.5, 0.08, 0.06))
 			var kills: Array[bool] = [not hit.collider.is_alive()]
 			hit_result.emit(kills)
@@ -273,7 +273,8 @@ func _fire_machine_gun(delta: float) -> void:
 				hit_result.emit(kills)
 		else:
 			Fx.root.impact(to, hit.normal, World.dirt, hit.collider)
-	Fx.root.tracer(from, to, Color(1.0, 0.8, 0.45), mg_tracer.x, mg_tracer.y)
+	var incoming := team == Team.ENEMY and (not hit or not hit.collider is Player)
+	Fx.root.tracer(from, to, Color(1.0, 0.8, 0.45), mg_tracer.x, mg_tracer.y, incoming)
 	Fx.root.flash(from)
 	Sfx.play_at("machine_gun", from, 0.0)
 

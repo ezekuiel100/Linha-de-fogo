@@ -20,12 +20,17 @@ const REGEN_DELAY := 5.0
 const HIT_GAP := 0.2
 const REGEN_RATE := 14.0
 const FOV_SIGHT := 20.0
+const PASS_RADIUS := 3.2
+const PASS_INTERVAL := 0.16
 
 var health := MAX_HEALTH
 var alive := true
 var yaw := 0.0
 var pitch := 0.0
 var recoil := Vector2.ZERO
+## Pressão acumulada da rajada e impulso curto do lado por onde a bala passou.
+var suppression := 0.0
+var pass_direction := Vector2.ZERO
 var crouching := false
 var sprinting := false
 var prompt := ""
@@ -55,6 +60,10 @@ var _step_dist := 0.0
 var _fall_speed := 0.0
 var _dip := 0.0
 var _shake := 0.0
+var _flyby := AudioStreamPlayer3D.new()
+var _flyby_velocity := Vector3.ZERO
+var _pass_cd := 0.0
+var _pulse := AudioStreamPlayer.new()
 var _using: Interactable
 var _use_spent := false
 var _sight := 0.0
@@ -84,6 +93,14 @@ func _ready() -> void:
 	camera.fov = Settings.fov
 	_rig.add_child(camera)
 	camera.make_current()
+	# Dois canais da própria missão. Seguem a pausa e somem com o jogador.
+	_flyby.stream = Sfx.stream("flyby")
+	_flyby.bus = Settings.EFFECTS
+	_flyby.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+	_rig.add_child(_flyby)
+	_pulse.stream = Sfx.stream("pulse")
+	_pulse.bus = Settings.EFFECTS
+	_rig.add_child(_pulse)
 	weapon = Weapon.new()
 	weapon.player = self
 	camera.add_child(weapon)
@@ -121,6 +138,9 @@ func _process(delta: float) -> void:
 	_shake = maxf(_shake - delta * 1.7, 0.0)
 	var jolt := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * _shake * _shake * 0.05
 	var lean := vehicle.view_roll() if vehicle else (0.0 if alive else 0.9)
+	_update_suppression(delta)
+	# Inclinação em torno da linha de mira, sem mexer em pitch, yaw ou dispersão.
+	lean += pass_direction.x * 0.035
 	var roll := lerpf(camera.rotation.z, lean, 1.0 - exp(-4.0 * delta))
 	camera.rotation = Vector3(clampf(pitch + recoil.y, -1.55, 1.55), yaw + recoil.x, roll) + jolt
 	_update_fov()
@@ -184,6 +204,63 @@ func _physics_process(delta: float) -> void:
 	_fall_speed = velocity.y
 	move_and_slide()
 	_footsteps(delta)
+
+
+func _exposed() -> bool:
+	return alive and not safe and not seat and not vehicle and camera.is_current()
+
+
+## Projeta os ouvidos no segmento que termina no primeiro obstáculo. Uma bala
+## que para antes de passar pelo jogador não produz o assobio de passagem.
+func bullet_pass(from: Vector3, to: Vector3) -> void:
+	if not _exposed():
+		return
+	var ear := camera.global_position
+	var path := to - from
+	var along := (ear - from).dot(path)
+	if along < 0.0 or along >= path.length_squared():
+		return
+	var offset := from + path * (along / path.length_squared()) - ear
+	var distance := offset.length()
+	if distance >= PASS_RADIUS:
+		return
+	# Uma parede paralela ao tiro também protege quem está do outro lado.
+	var q := PhysicsRayQueryParameters3D.create(ear, ear + offset, Game.LAYER_SIGHT | Game.LAYER_VEHICLE)
+	if get_world_3d().direct_space_state.intersect_ray(q):
+		return
+	var strength := 1.0 - smoothstep(0.35, PASS_RADIUS, distance)
+	if strength <= 0:
+		return
+	suppression = minf(1.0, suppression + strength * 0.55)
+	var local := camera.global_basis.inverse() * offset.normalized()
+	pass_direction = Vector2(local.x, -local.y) * strength
+	if _pass_cd > 0:
+		return
+	_pass_cd = PASS_INTERVAL
+	_flyby_velocity = path.normalized() * 22.0
+	_flyby.position = offset - _flyby_velocity * Sfx.FLYBY_PEAK
+	_flyby.volume_db = linear_to_db(strength * 0.94)
+	_flyby.pitch_scale = randf_range(0.88, 1.14)
+	_flyby.play()
+
+
+func _update_suppression(delta: float) -> void:
+	if suppression <= 0.0 and _pass_cd <= 0.0 and not _pulse.playing and not _flyby.playing:
+		return
+	if not _exposed():
+		suppression = 0.0
+		pass_direction = Vector2.ZERO
+		_pass_cd = 0.0
+		_pulse.stop()
+		_flyby.stop()
+		return
+	_pass_cd = maxf(_pass_cd - delta, 0.0)
+	_flyby.position += _flyby_velocity * delta
+	pass_direction = pass_direction.move_toward(Vector2.ZERO, 4.0 * delta)
+	suppression = maxf(suppression - delta * 0.85, 0.0)
+	if suppression > 0.55 and not _pulse.playing:
+		_pulse.volume_db = lerpf(-16, -6, suppression)
+		_pulse.play()
 
 
 func take_damage(amount: float, from: Vector3, blast := false) -> void:

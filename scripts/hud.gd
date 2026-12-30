@@ -44,6 +44,7 @@ var _back := Callable()
 
 var _marker_labels: Array[Rect2] = []
 var _visor: ColorRect
+var _pressure := ColorRect.new()
 var _canvas: Control
 var _menu: ColorRect
 var _ammo: Label
@@ -75,6 +76,14 @@ func _ready() -> void:
 		_visor.material = mat
 		_visor.hide()
 		add_child(_visor)
+	# Sobre o cenário ou o visor, antes da indicação vermelha de dano e dos textos.
+	_pressure.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pressure.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var shade := ShaderMaterial.new()
+	shade.shader = preload("res://scripts/suppression.gdshader")
+	_pressure.material = shade
+	_pressure.hide()
+	add_child(_pressure)
 	_canvas = Control.new()
 	_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -314,6 +323,10 @@ func _process(delta: float) -> void:
 	var w := player.weapon
 	if in_transit:
 		_canvas.visible = player.at_door() and not _menu.visible
+	_pressure.visible = _canvas.visible and not in_transit and player.suppression > 0.0
+	if _pressure.visible:
+		_pressure.material.set_shader_parameter("pressure", player.suppression)
+		_pressure.material.set_shader_parameter("direction", player.pass_direction)
 	_banner.visible = not player.seat
 	_ammo.visible = player.seat == null and player.vehicle == null and not w.holstered
 	_reserve.visible = _ammo.visible

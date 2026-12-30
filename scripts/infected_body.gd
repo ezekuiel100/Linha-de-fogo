@@ -12,6 +12,8 @@ const BAND := Color("c22e28")
 var spine := Node3D.new()
 var head := Node3D.new()
 var legs: Array[Node3D] = []
+var knees: Array[Node3D] = []
+var hit := preload("res://scripts/hit_reaction.gd").new(self, spine, head, legs, knees)
 var hands: Array[Node3D] = []
 var growth := Node3D.new()
 var fissures: Array[MeshInstance3D] = []
@@ -44,8 +46,9 @@ func _init(stage: int) -> void:
 		leg.position = Vector3(s * (0.18 if heavy else 0.117), 0.86, 0)
 		add_child(leg)
 		legs.append(leg)
-		Kit.box(leg, Vector3(0.18, 0.72, 0.2), Vector3(0, -0.36, 0), CLOTH)
-		Kit.box(leg, Vector3(0.2, 0.15, 0.32), Vector3(0, -0.78, -0.05), BOOT)
+		var knee := SoldierBody.add_knee(leg, CLOTH)
+		knees.append(knee)
+		Kit.box(knee, Vector3(0.2, 0.15, 0.32), Vector3(0, -0.38, -0.05), BOOT)
 		if heavy:
 			leg.scale = Vector3(1.5, 1, 1.3)
 			Kit.box(leg, Vector3(0.21, 0.16, 0.13), Vector3(0, -0.39, -0.1), PLATE, Vector3(0.24, 0, s * 0.12))
@@ -116,6 +119,12 @@ func pose(delta: float, stage: int, speed: float, windup: float, turning: float,
 		legs[i].rotation.x = -1.21 if low else step * s * 0.76 + turning * s * 0.9
 		hands[i].rotation.x = (1.75 if low else 0.42 if run else 0.58) - step * s * 0.59 + lift * 1.9 + swing
 		hands[i].rotation.z = s * (0.21 + (0.7 if yell else 0.0))
+	if hit.active():
+		spine.rotation.y = 0
+		head.rotation.y = 0
+		var kick := hit.pose(delta)
+		hands[0].rotation.x += kick * 0.6
+		hands[1].rotation.x += kick * 0.25
 	if growth.visible and not fissures.is_empty():
 		var pulse := 1.0 + turning * (0.6 + 0.55 * sin(time * 13))
 		for fissure in fissures:

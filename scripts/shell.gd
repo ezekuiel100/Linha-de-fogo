@@ -17,6 +17,7 @@ var life := 4.5
 var struck: Armor
 
 var _friendly_rocket := false
+var _flak_listener: Player
 var _origin := Vector3.ZERO
 var _exclude: Array[RID] = []
 var _trail: CPUParticles3D
@@ -45,6 +46,8 @@ func _start(from: Vector3, speed: Vector3, hit_damage: float, shooter: Collision
 			splash = 85.0
 			_build_rocket()
 		Kind.FLAK:
+			if shooter is Armor and shooter.team == Armor.Team.ENEMY:
+				_flak_listener = get_tree().get_first_node_in_group("player")
 			life = 1.7
 			_build_glow(Vector3(0.09, 0.09, 1.9), Color(1.0, 0.35, 0.2))
 		_:
@@ -86,6 +89,9 @@ func _physics_process(delta: float) -> void:
 	var mask := Game.LAYER_SIGHT | Game.LAYER_VEHICLE | Game.LAYER_ENEMY | Game.LAYER_PLAYER | Game.LAYER_CIVILIAN
 	var q := PhysicsRayQueryParameters3D.create(global_position, next, mask, _exclude)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if _flak_listener and (not hit or hit.collider != _flak_listener):
+		# A antiaérea usa um projétil físico. Só o trecho percorrido neste passo conta.
+		_flak_listener.bullet_pass(global_position, hit.position if hit else next)
 	if hit:
 		_land(hit)
 	elif _t > life:

@@ -336,7 +336,7 @@ func _fire() -> void:
 		var sniper := role == Role.SNIPER
 		var hit := randf() < (accuracy(level) / 100.0 if sniper else 0.55)
 		if hit:
-			_focus.take_damage(75.0 if sniper else SMG_DAMAGE if _smg_out else 18.0, from)
+			_focus.take_damage(75.0 if sniper else SMG_DAMAGE if _smg_out else 18.0, from, false, _point)
 			Fx.root.impact(_point, -dir, Color(0.5, 0.08, 0.06))
 		Fx.root.tracer(_body.muzzle.global_position, _point if hit else _point + Vector3.RIGHT, Color("8ddeff"))
 		Sfx.play_at("sniper_shot" if sniper else "enemy_shot", from, -4.0)

@@ -88,12 +88,15 @@ func is_plated(_from: Vector3, head := false) -> bool:
 	return not head and stage in [Stage.BRUTE, Stage.SOLDIER]
 
 
-func take_damage(amount: float, from: Vector3, head := false) -> void:
+func take_damage(amount: float, from: Vector3, head := false, point := Vector3.INF) -> void:
 	if not is_alive():
 		return
 	if head and stage in [Stage.WALKER, Stage.RUNNER, Stage.SCREAMER, Stage.CRAWLER]:
 		health = 0
-	health -= amount * (0.58 if is_plated(from, head) else 1.0)
+	var plated := is_plated(from, head)
+	health -= amount * (0.58 if plated else 1.0)
+	if amount > 0 or health <= 0:
+		body.hit.strike(amount, from, point, head, plated, stage == Stage.CRAWLER)
 	if health <= 0:
 		_die()
 		return
@@ -109,9 +112,9 @@ func _die() -> void:
 	collision_layer = 0
 	remove_from_group("enemies")
 	set_physics_process(false)
-	var tw := create_tween()
-	tw.tween_property(body, "rotation:x", PI / 2, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(body, "position:y", 0.19, 0.42)
+	var tw := body.hit.fall()
+	for hand in body.hands:
+		tw.parallel().tween_property(hand, "rotation:x", 1.42 if stage == Stage.CRAWLER else 0.0, 0.32)
 	tw.tween_property(body, "position:y", -1.6, 1.5).set_delay(6)
 	tw.tween_callback(queue_free)
 	died.emit(self)

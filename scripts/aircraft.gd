@@ -54,7 +54,7 @@ func drop_flares() -> bool:
 	for m: Missile in get_tree().get_nodes_in_group("missiles"):
 		if m.target == self:
 			m.fool(decoy)
-	Sfx.play_at("rocket", center(), 2.0)
+	Sfx.play_at("whoosh", center(), 2.0)
 	return true
 
 

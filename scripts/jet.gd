@@ -306,7 +306,7 @@ func _check_area() -> void:
 
 func _launch() -> void:
 	phase = Phase.LAUNCH
-	Sfx.play_at("rocket", global_position, 6.0, 500.0)
+	Sfx.play_at("whoosh", global_position, 6.0, 500.0)
 	if driver:
 		driver.add_shake(0.5)
 

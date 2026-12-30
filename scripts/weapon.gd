@@ -215,7 +215,7 @@ func _process(delta: float) -> void:
 		_start_reload()
 	if _cycling and _cooldown < gun.interval * 0.65:
 		_cycling = false
-		Sfx.play("pump", -4.0)
+		Sfx.play("pump" if gun.shell_by_shell else "bolt", -4.0)
 		_eject()
 
 	if not Input.is_action_pressed("fire"):
@@ -387,6 +387,8 @@ func _fire_bullets() -> void:
 				if head:
 					amount *= gun.head_mult
 					head_hurt[target] = head_hurt.get(target, 0.0) + amount
+				# A escopeta provoca uma reação no centro dos impactos, ponderada pelo dano.
+				impacts[target] = impacts.get(target, Vector3.ZERO) + to * amount
 				hurt[target] = hurt.get(target, 0.0) + amount
 				Fx.root.impact(to, hit.normal, Color(1.0, 0.8, 0.4) if plated else Color(0.5, 0.08, 0.06))
 				sound = "ping" if plated else "body"
@@ -417,7 +419,7 @@ func _fire_bullets() -> void:
 			_report(target.take_hit(amount, head), head)
 		elif target is Enemy:
 			var head: bool = head_hurt.get(target, 0.0) >= amount * 0.5
-			target.take_damage(amount, player.global_position, head)
+			target.take_damage(amount, player.global_position, head, impacts[target] / amount)
 			_report(not target.is_alive(), head)
 		elif target.team == Armor.Team.ENEMY and target.take_bullet(amount, player.global_position, impacts[target]):
 			_report(not target.alive)

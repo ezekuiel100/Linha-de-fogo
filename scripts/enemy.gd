@@ -205,10 +205,13 @@ func is_plated(from: Vector3, head := false) -> bool:
 	return -global_basis.z.dot(to.normalized()) > 0.25
 
 
-func take_damage(amount: float, from: Vector3, head := false) -> void:
+func take_damage(amount: float, from: Vector3, head := false, point := Vector3.INF) -> void:
 	if state == State.DEAD:
 		return
-	health -= amount * (PLATE if is_plated(from, head) else 1.0)
+	var plated := is_plated(from, head)
+	health -= amount * (PLATE if plated else 1.0)
+	if amount > 0:
+		_model.hit.strike(amount, from, point, head, plated)
 	if health <= 0.0:
 		_die()
 		return
@@ -626,7 +629,8 @@ func _shoot() -> void:
 	var wobble: float = (HEAVY_SPREAD if kind == Kind.HEAVY else SPREAD) * (1.5 if player.sprinting else 1.0) * (1.25 if velocity.length() > 1.0 else 1.0) * Game.level().aim
 	aim = (aim + Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)) * wobble).normalized()
 	_fire_bullet(from, aim, DAMAGE)
-	Sfx.play_at("machine_gun" if kind == Kind.HEAVY else "enemy_shot", from, 2.0)
+	var sound := "machine_gun" if kind == Kind.HEAVY else "pistol" if kind == Kind.OFFICER else "enemy_shot"
+	Sfx.play_at(sound, from, 2.0)
 
 
 func _fire_bullet(from: Vector3, aim: Vector3, damage: float) -> void:
@@ -648,7 +652,7 @@ func _fire_bullet(from: Vector3, aim: Vector3, damage: float) -> void:
 			Fx.root.impact(to, hit.normal, World.dirt, hit.collider)
 			Sfx.play_at("impact", to, -6.0)
 	Fx.root.soldier_casing(_muzzle, velocity)
-	Fx.root.tracer(from, to, Color(1.0, 0.45, 0.25))
+	Fx.root.tracer(from, to, Color(1.0, 0.45, 0.25), 260.0, 0.018, not hit or hit.collider != player)
 	Fx.root.flash(from)
 
 
@@ -806,14 +810,10 @@ func _die() -> void:
 	_alert_witness()
 	collision_layer = 0
 	velocity = Vector3.ZERO
-	var tw := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_parallel()
-	var side := 1.0 if randf() < 0.5 else -1.0
-	tw.tween_property(_model, "rotation", Vector3(side * PI / 2.0, 0, randf_range(-0.3, 0.3)), 0.5) \
-		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_property(_model, "position:y", 0.16, 0.5)
+	var tw := _model.hit.fall()
+	tw.parallel().tween_property(_arms, "rotation", Vector3(-1.48, 0, _model.hit.side * 0.28), 0.38)
 	if fallen != global_position:
-		tw.tween_property(self, "global_position", fallen, 0.45)
-	tw.tween_property(_arms, "rotation:x", -1.1, 0.4)
+		tw.parallel().tween_property(self, "global_position", fallen, 0.45)
 	# O corpo caindo chama a atenção só de quem está bem perto.
 	get_tree().call_group("enemies", "hear", global_position, 8.0)
 	died.emit(self)

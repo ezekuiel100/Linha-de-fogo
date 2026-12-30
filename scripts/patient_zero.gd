@@ -78,11 +78,11 @@ func bullet_scale(at: Vector3) -> float:
 	return 0.7
 
 
-func take_damage(amount: float, from: Vector3, head := false) -> void:
+func take_damage(amount: float, from: Vector3, head := false, point := Vector3.INF) -> void:
 	if not is_alive():
 		return
 	_unhurt = 0
-	super(amount, from, head)
+	super(amount, from, head, point)
 	if not is_alive():
 		return
 	if mode == Mode.HEAL:

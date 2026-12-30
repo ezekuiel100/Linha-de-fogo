@@ -24,7 +24,7 @@ func _ready() -> void:
 	var parts := {
 		"tactics": _tactics, "roster": _roster, "city": _city, "quarantine": _quarantine,
 		"career": _career, "secrets": _secrets, "dossiers": _dossiers, "career_views": _career_views, "title_views": _title_views, "weather": _weather, "shadow": _shadow, "squad": _squad,
-		"effects": _effects, "movement": _movement, "views": _views, "shooting": _shooting,
+		"effects": _effects, "impact": _impact, "movement": _movement, "views": _views, "shooting": _shooting,
 		"pistol": _pistol, "arsenal": _arsenal, "hands": _hands, "grenade": _grenade, "mission": _mission, "antenna": _antenna,
 		"stealth": _stealth_and_patrol, "combat": _combat_and_defeat, "kinds": _kinds, "kinds_views": _kinds_views, "voices": _voices,
 		"patrol": _patrol, "boat": _patrol, "handling": _handling, "tank": _tank, "crew": _gun_crew, "flak": _flak_crew, "plains": _plains, "chopper": _chopper, "missile": _missile,
@@ -111,6 +111,160 @@ func aim_at(target: Vector3) -> void:
 func freeze(on: bool) -> void:
 	for e: Enemy in main.enemies:
 		e.set_physics_process(not on)
+
+
+func _impact() -> void:
+	freeze(true)
+	main.squad.stand_down()
+	var soldier := await target_at(4, 7)
+	soldier.rotation.y = PI
+	soldier._face = PI
+	var ear := player.eyes()
+	var right := ear + Vector3(0.7, 0, -9)
+	var left := ear + Vector3(-0.7, 0, -9)
+	var hud: Hud = main.hud
+	if Game.night:
+		hud.toggle_night_vision()
+	check("efeitos usam o volume escolhido", player._flyby.bus == Settings.EFFECTS and player._pulse.bus == Settings.EFFECTS)
+	for sound: String in ["shot", "machine_gun", "enemy_shot"]:
+		var bank := Sfx.stream(sound) as AudioStreamRandomizer
+		check("variações de " + sound, bank != null and bank.streams_count >= 2 and bank.get_stream(0).data != bank.get_stream(1).data)
+	var cover := Kit.body(main, ear + Vector3.FORWARD)
+	Kit.solid_box(cover, Vector3(2.4, 2.4, 0.1), Vector3.ZERO, World.dirt)
+	await wait(0.05)
+	soldier._fire_bullet(right, Vector3.BACK, 6)
+	await wait(0.12)
+	check("bala para antes da cabeça", player.suppression == 0 and player._pass_cd == 0)
+	cover.global_position = ear + Vector3.RIGHT * 0.5
+	cover.rotation.y = PI / 2
+	await wait(0.05)
+	soldier._fire_bullet(right, Vector3.BACK, 6)
+	await wait(0.12)
+	check("cobertura protege também de tiro paralelo", player.suppression == 0)
+	cover.queue_free()
+	await wait(0.05)
+	soldier._fire_bullet(ear + Vector3(4, 0, -9), Vector3.BACK, 6)
+	Fx.root.tracer(left, left + Vector3.BACK * 15, Color.WHITE)
+	player.bullet_pass(right, right)
+	player.bullet_pass(right, ear + Vector3(0.7, 0, -0.1))
+	await wait(0.12)
+	check("tiro distante, aliado ou interrompido não suprime", player.suppression == 0)
+	var aim := -player.camera.global_basis.z
+	soldier._fire_bullet(right, Vector3.BACK, 6)
+	await wait(0.07)
+	var first := player.suppression
+	check("passagem à direita sem dano", first > 0.3 and player._pass_cd > 0 and player.pass_direction.x > 0
+		and player._flyby.position.x > 0 and player.health == Player.MAX_HEALTH and hud._hurt == 0)
+	await shot("impacto_direita")
+	await wait(0.14)
+	soldier._fire_bullet(left, Vector3.BACK, 6)
+	await wait(0.07)
+	check("rajada à esquerda intensifica a supressão", player.suppression > first and player.pass_direction.x < 0
+		and player._flyby.position.x < 0 and hud._pressure.visible and hud.night_vision_on() == Game.night)
+	var cooldown := player._pass_cd
+	for i in 8:
+		player.bullet_pass(right, right + Vector3.BACK * 15)
+	check("limita a pressão e preserva o assobio em curso", player.suppression == 1 and player._pass_cd == cooldown and player._flyby.position.x < 0)
+	await wait(0.05)
+	check("mira permanece no alvo", aim.distance_to(-player.camera.global_basis.z) < 0.0001)
+	await shot("impacto_rajada")
+	await wait(1.4)
+	check("efeito desaparece", player.suppression == 0 and player.pass_direction.is_zero_approx() and not hud._pressure.visible)
+	var close := ear + Vector3(0.65, 0, -0.65)
+	Fx.root.tracer(close, close + Vector3.BACK * 1.3, Color.WHITE, 260, 0.018, true)
+	var pressure := player.suppression
+	check("passagem curta sem traçante visível", pressure > 0.3 and player._pass_cd > 0.0)
+	get_tree().paused = true
+	await wait(0.1)
+	check("pausa conserva a supressão", player.suppression == pressure)
+	get_tree().paused = false
+	await wait(0.8)
+	soldier._fire_bullet(ear + Vector3.FORWARD * 9, Vector3.BACK, 6)
+	await wait(0.1)
+	check("acerto direto tem só o aviso de dano", player.health < Player.MAX_HEALTH and hud._hurt > 0 and player.suppression == 0)
+	player.safe = true
+	player.bullet_pass(left, left + Vector3.BACK * 15)
+	check("jogador protegido não sofre supressão", player.suppression == 0)
+	player.safe = false
+	await _impact_poses(soldier)
+	await _impact_vehicle()
+
+
+func _impact_poses(soldier: Enemy) -> void:
+	var body := soldier._model
+	soldier.stationary = true
+	soldier._enter_combat(player.global_position)
+	soldier._shot_cd = 10
+	soldier.set_physics_process(true)
+	for y: float in [1.3, 0.5, 1.62]:
+		aim_at(soldier.to_global(Vector3(0.14, y, 0)))
+		await wait(0.55)
+		check("sem desvio residual do tronco", body.torso.rotation.is_zero_approx())
+		player.weapon.spread = 0.0
+		player.weapon._fire()
+		await wait(0.08)
+		if y == 1.3:
+			check("ombro gira com o impacto", absf(body.torso.rotation.y) > 0.15 and body.legs[1].rotation.x == 0)
+			await shot("impacto_ombro")
+		elif y == 0.5:
+			check("joelho atingido perde apoio", body.knees[1].rotation.x < -1.0 and body.torso.position.y < 0.83)
+			await shot("impacto_perna")
+		else:
+			check("cabeça reage na baixa", not soldier.is_alive() and absf(body.head.rotation.x) > 0.3 and soldier.collision_layer == 0)
+	await wait(0.6)
+	check("queda acompanha a direção do disparo", body.global_basis.y.z < -0.9)
+	await shot("impacto_queda")
+	var heavy := find_kind(Enemy.Kind.HEAVY)
+	var front := heavy.to_global(Vector3.FORWARD * 10)
+	heavy.take_damage(40, front)
+	heavy._model.animate(0, 0, 0.06)
+	var plate := heavy._model.torso.rotation.length()
+	heavy.take_damage(40, front, true)
+	heavy._model.animate(0, 0, 0.06)
+	check("placa amortece o tranco e novo acerto reage na cabeça", plate > 0 and plate < 0.1
+		and heavy._model.head.rotation.x > 0.35 and heavy.health == Enemy.HEAVY_HEALTH - 60)
+	heavy.take_damage(15, heavy.to_global(Vector3.BACK), false, heavy.to_global(Vector3(0.1, 0.4, 0)))
+	for i in 40:
+		heavy._model.animate(2, 0, 1.0 / 60.0)
+	check("rajada não deixa desvio na passada", heavy._model.head.rotation.is_zero_approx()
+		and heavy._model.knees[1].rotation.is_zero_approx() and is_equal_approx(heavy._model.legs[1].position.y, 0.86))
+	var crawler := Infected.new(Infected.Stage.CRAWLER)
+	crawler.position = player.global_position + Vector3(3, 0, -5)
+	main.add_enemy(crawler)
+	crawler.set_physics_process(false)
+	crawler.body.pose(0.016, crawler.stage, 0, 0, 0, 0)
+	crawler.take_damage(100, player.global_position, true)
+	await wait(0.42)
+	check("rastejante tomba sem se erguer", crawler.body.spine.position.y < 0.2
+		and crawler.body.spine.rotation.x < -1.3 and crawler.body.rotation.is_zero_approx())
+
+
+func _impact_vehicle() -> void:
+	var tank := Tank.new()
+	tank.world = main.world
+	tank.team = Armor.Team.PLAYER
+	tank.position = player.global_position + Vector3(0, 0, -14)
+	tank.rotation.y = PI
+	main.add_armor(tank)
+	tank.set_physics_process(false)
+	tank.aim_point = player.eyes() + Vector3.LEFT * 0.8
+	tank.mg_spread = 0
+	tank.machine_gun = true
+	tank._fire_machine_gun(1.0)
+	await wait(0.1)
+	check("metralhadora aliada não suprime", player.suppression == 0)
+	tank.team = Armor.Team.ENEMY
+	tank._fire_machine_gun(1.0)
+	await wait(0.1)
+	check("metralhadora hostil suprime", player.suppression > 0.25)
+	await wait(0.8)
+	Shell.launch(player.eyes() + Vector3(1, 0, -5), Vector3.BACK * 135, 10, tank, Shell.Kind.FLAK)
+	await wait(0.1)
+	check("bala antiaérea passa uma vez", player.suppression > 0.25 and player.suppression < 0.56)
+	tank.team = Armor.Team.PLAYER
+	player.enter(tank)
+	await wait(0.05)
+	check("embarcar interrompe a supressão", player.suppression == 0 and not player._flyby.playing and not main.hud._pressure.visible)
 
 
 func _effects() -> void:

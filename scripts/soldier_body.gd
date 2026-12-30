@@ -9,9 +9,12 @@ const STEEL := Color(0.36, 0.38, 0.4)
 const SCOPE := Vector3(0.1, 0.13, -0.55)
 
 var legs: Array[Node3D] = []
+var knees: Array[Node3D] = []
 var torso := Node3D.new()
+var head := Node3D.new()
 var arms := Node3D.new()
 var muzzle := Marker3D.new()
+var hit := preload("res://scripts/hit_reaction.gd").new(self, torso, head, legs, knees)
 
 ## Fuzil do soldado comum; os outros tipos não o guardam.
 var _rifle: Node3D
@@ -31,9 +34,9 @@ var _radio_light: MeshInstance3D
 static func ally(kind: int) -> SoldierBody:
 	var blue := Color("298ed1")
 	var body := SoldierBody.new(Color("65869a"), Color("42596b"), Color("233c54"), blue, kind, true)
-	Kit.cylinder(body.torso, 0.16, 0.215, 0.16, Vector3(0, 0.92, 0), blue)
-	Kit.cylinder(body.torso, 0.23, 0.23, 0.035, Vector3(0, 0.85, 0), Color("203548"))
-	Kit.box(body.torso, Vector3(0.075, 0.035, 0.33), Vector3(0, 0.996, 0), Color("daf4ff"))
+	Kit.cylinder(body.head, 0.16, 0.215, 0.16, Vector3(0, 0.3, 0), blue)
+	Kit.cylinder(body.head, 0.23, 0.23, 0.035, Vector3(0, 0.23, 0), Color("203548"))
+	Kit.box(body.head, Vector3(0.075, 0.035, 0.33), Vector3(0, 0.376, 0), Color("daf4ff"))
 	return body
 
 
@@ -71,6 +74,16 @@ func _add_shoulders(color: Color) -> void:
 		Kit.box(torso, Vector3(0.13, 0.15, 0.32), Vector3(side * 0.25, 0.49, 0), color)
 
 
+## Mesma articulação para soldados e infectados. A bota e a caneleira seguem a canela.
+static func add_knee(leg: Node3D, pants: Color) -> Node3D:
+	Kit.box(leg, Vector3(0.18, 0.42, 0.2), Vector3(0, -0.21, 0), pants)
+	var knee := Node3D.new()
+	knee.position.y = -0.4
+	leg.add_child(knee)
+	Kit.box(knee, Vector3(0.18, 0.34, 0.2), Vector3(0, -0.15, 0), pants)
+	return knee
+
+
 ## `band` é a cor da faixa na cabeça, que diz de que lado ele está.
 func _init(cloth: Color, pants: Color, vest: Color, band: Color, kind := Enemy.Kind.SOLDIER, allied := false) -> void:
 	_pants = pants
@@ -79,9 +92,10 @@ func _init(cloth: Color, pants: Color, vest: Color, band: Color, kind := Enemy.K
 		var leg := Node3D.new()
 		leg.position = Vector3(s * 0.12, 0.86, 0)
 		add_child(leg)
-		Kit.box(leg, Vector3(0.18, 0.72, 0.2), Vector3(0, -0.36, 0), pants)
-		Kit.box(leg, Vector3(0.19, 0.15, 0.3), Vector3(0, -0.785, -0.04), boot)
+		var knee := add_knee(leg, pants)
+		Kit.box(knee, Vector3(0.19, 0.15, 0.3), Vector3(0, -0.385, -0.04), boot)
 		legs.append(leg)
+		knees.append(knee)
 	torso.position.y = 0.86
 	add_child(torso)
 	Kit.box(torso, Vector3(0.44, 0.58, 0.25), Vector3(0, 0.29, 0), cloth)
@@ -90,9 +104,11 @@ func _init(cloth: Color, pants: Color, vest: Color, band: Color, kind := Enemy.K
 		Kit.box(torso, Vector3(0.11, 0.15, 0.06), Vector3(-0.14 + i * 0.14, 0.24, -0.18), vest.lightened(0.1))
 	Kit.box(torso, Vector3(0.15, 0.12, 0.15), Vector3(0, 0.6, 0), DARK)
 	# Cabeça: balaclava, faixa e olhos
-	Kit.box(torso, Vector3(0.24, 0.28, 0.26), Vector3(0, 0.76, 0), DARK)
-	Kit.box(torso, Vector3(0.19, 0.06, 0.02), Vector3(0, 0.79, -0.13), Color(0.75, 0.56, 0.43))
-	Kit.box(torso, Vector3(0.26, 0.06, 0.28), Vector3(0, 0.87, 0), band)
+	head.position.y = 0.62
+	torso.add_child(head)
+	Kit.box(head, Vector3(0.24, 0.28, 0.26), Vector3(0, 0.14, 0), DARK)
+	Kit.box(head, Vector3(0.19, 0.06, 0.02), Vector3(0, 0.17, -0.13), Color(0.75, 0.56, 0.43))
+	Kit.box(head, Vector3(0.26, 0.06, 0.28), Vector3(0, 0.25, 0), band)
 
 	if kind != Enemy.Kind.HEAVY:
 		_add_shoulders(band)
@@ -176,8 +192,8 @@ func use_smg(on: bool) -> void:
 ## Capuz, capa de camuflagem e fuzil comprido com luneta.
 func _build_sniper(cloth: Color, vest: Color, allied: bool) -> void:
 	if not allied:
-		Kit.box(torso, Vector3(0.32, 0.2, 0.34), Vector3(0, 0.9, 0.02), cloth)
-	Kit.box(torso, Vector3(0.32, 0.36, 0.1), Vector3(0, 0.74, 0.16), cloth)
+		Kit.box(head, Vector3(0.32, 0.2, 0.34), Vector3(0, 0.28, 0.02), cloth)
+	Kit.box(head, Vector3(0.32, 0.36, 0.1), Vector3(0, 0.12, 0.16), cloth)
 	Kit.box(torso, Vector3(0.52, 0.8, 0.07), Vector3(0, 0.2, 0.19), vest, Vector3(-0.12, 0, 0))
 	for i in 5:
 		Kit.box(torso, Vector3(0.1, 0.22, 0.05), Vector3(-0.2 + i * 0.1, -0.22 - (i % 2) * 0.07, 0.25),
@@ -199,13 +215,13 @@ func _build_heavy(band: Color) -> void:
 	for s: float in [-1.0, 1.0]:
 		Kit.box(torso, Vector3(0.2, 0.16, 0.3), Vector3(s * 0.32, 0.53, -0.02), band, Vector3(0, 0, -s * 0.2))
 		Kit.box(legs[0 if s < 0.0 else 1], Vector3(0.2, 0.34, 0.06), Vector3(0, -0.2, -0.13), STEEL.darkened(0.1))
-		Kit.box(legs[0 if s < 0.0 else 1], Vector3(0.19, 0.24, 0.06), Vector3(0, -0.56, -0.13), STEEL.darkened(0.1))
+		Kit.box(knees[0 if s < 0.0 else 1], Vector3(0.19, 0.24, 0.06), Vector3(0, -0.16, -0.13), STEEL.darkened(0.1))
 	# Tanque de munição nas costas: o ponto fraco se reconhece de longe.
 	Kit.box(torso, Vector3(0.36, 0.42, 0.18), Vector3(0, 0.32, 0.24), Color(0.45, 0.4, 0.2))
 	# Capacete por cima da faixa e viseira escura
-	Kit.box(torso, Vector3(0.33, 0.2, 0.36), Vector3(0, 0.9, 0.01), STEEL)
-	Kit.box(torso, Vector3(0.33, 0.24, 0.12), Vector3(0, 0.74, 0.14), STEEL)
-	Kit.box(torso, Vector3(0.28, 0.09, 0.03), Vector3(0, 0.79, -0.15), Color(0.08, 0.1, 0.13))
+	Kit.box(head, Vector3(0.33, 0.2, 0.36), Vector3(0, 0.28, 0.01), STEEL)
+	Kit.box(head, Vector3(0.33, 0.24, 0.12), Vector3(0, 0.12, 0.14), STEEL)
+	Kit.box(head, Vector3(0.28, 0.09, 0.03), Vector3(0, 0.17, -0.15), Color(0.08, 0.1, 0.13))
 	Kit.box(arms, Vector3(0.11, 0.14, 0.66), Vector3(0.1, -0.02, -0.42), GUN)
 	Kit.cylinder(arms, 0.045, 0.045, 0.5, Vector3(0.1, 0.01, -0.95), GUN.lightened(0.12), Vector3(PI / 2.0, 0, 0), 7)
 	Kit.cylinder(arms, 0.13, 0.13, 0.16, Vector3(0.1, -0.16, -0.42), Color(0.3, 0.32, 0.22), Vector3(0, 0, PI / 2.0), 9)
@@ -215,8 +231,8 @@ func _build_heavy(band: Color) -> void:
 ## Boina, dragonas douradas, pistola e rádio de campanha nas costas.
 func _build_officer(cloth: Color, band: Color) -> void:
 	var gold := Color(0.9, 0.7, 0.25)
-	Kit.box(torso, Vector3(0.34, 0.09, 0.34), Vector3(0.03, 0.93, 0), band, Vector3(0, 0, -0.14))
-	Kit.box(torso, Vector3(0.06, 0.06, 0.02), Vector3(-0.06, 0.92, -0.18), gold)
+	Kit.box(head, Vector3(0.34, 0.09, 0.34), Vector3(0.03, 0.31, 0), band, Vector3(0, 0, -0.14))
+	Kit.box(head, Vector3(0.06, 0.06, 0.02), Vector3(-0.06, 0.3, -0.18), gold)
 	for s: float in [-1.0, 1.0]:
 		Kit.box(torso, Vector3(0.14, 0.03, 0.2), Vector3(s * 0.18, 0.595, 0), gold)
 	Kit.box(torso, Vector3(0.46, 0.2, 0.27), Vector3(0, -0.06, 0), cloth)
@@ -271,3 +287,10 @@ func animate(speed: float, arm_angle: float, delta: float) -> void:
 	legs[1].rotation.x = -swing
 	torso.position.y = 0.86 + absf(cos(_walk_t)) * 0.03 * clampf(speed, 0.0, 1.0)
 	arms.rotation.x = lerp_angle(arms.rotation.x, arm_angle, 1.0 - exp(-10.0 * delta))
+	if hit.active():
+		torso.rotation = Vector3.ZERO
+		head.rotation = Vector3.ZERO
+		for leg in legs:
+			leg.position.y = 0.86
+		var kick := hit.pose(delta)
+		arms.rotation.z = hit.side * 0.45 * kick

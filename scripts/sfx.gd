@@ -1,11 +1,12 @@
 extends Node
-## Autoload: efeitos sonoros provisórios, sintetizados ao abrir o jogo.
+## Autoload: efeitos sonoros sintetizados ao abrir o jogo.
 ## Para trocar por gravações, basta colocar outro AudioStream em `_sounds`.
 
 const RATE := 22050
+const FLYBY_PEAK := 0.022
 const ROOM_BUS := &"Interior"
-const LOCAL_FX := ["shot", "shot_heavy", "shot_long", "shot_silenced", "machine_gun",
-	"rocket", "reload", "reload_heavy", "pump", "shell", "swap", "click", "throw", "step", "impact"]
+const LOCAL_FX := ["shot", "shot_heavy", "shot_long", "shot_silenced", "pistol_silenced", "machine_gun",
+	"rocket", "reload", "reload_heavy", "pump", "bolt", "shell", "swap", "click", "throw", "step", "impact"]
 
 ## Teclas que andam entre os botões dos menus.
 const UI_MOVES := [&"ui_up", &"ui_down", &"ui_left", &"ui_right", &"ui_focus_next", &"ui_focus_prev"]
@@ -21,8 +22,19 @@ var _rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_rng.seed = 7
-	_sounds["shot"] = _gunshot(0.42, 95.0, 0.55)
-	_sounds["enemy_shot"] = _gunshot(0.5, 70.0, 0.32)
+	# Os automáticos alternam amostras. A variação de tom na reprodução é menor que
+	# a diferença entre o estampido do fuzil e o golpe grave da metralhadora.
+	_sounds["shot"] = _burst(0.46, 98, 0.81, 0.88, 0.061)
+	_sounds["machine_gun"] = _burst(0.36, 73, 0.56, 0.91, 0.048)
+	_sounds["enemy_shot"] = _burst(0.5, 112, 0.43, 0.68, 0.074)
+	_sounds["pistol"] = _gunshot(0.28, 152, 0.76, 0.61, 0.046)
+	_sounds["pistol_silenced"] = _gunshot(0.18, 183, 0.16, 0.42, 0.039)
+	_sounds["shot_silenced"] = _gunshot(0.24, 125, 0.2, 0.49, 0.054)
+	_sounds["shot_heavy"] = _gunshot(0.74, 62, 0.45, 0.98)
+	_sounds["shot_long"] = _gunshot(1.18, 82, 0.98, 0.98)
+	_sounds["sniper_shot"] = _gunshot(1.1, 66, 0.74, 0.84)
+	_sounds["flyby"] = _flyby()
+	_sounds["pulse"] = _pulse()
 	_sounds["step"] = _noise_hit(0.11, 38.0, 0.16, 0.35)
 	_sounds["impact"] = _noise_hit(0.12, 45.0, 0.5, 0.5)
 	_sounds["body"] = _noise_hit(0.16, 30.0, 0.12, 0.8)
@@ -34,14 +46,13 @@ func _ready() -> void:
 	_sounds["win"] = _tone([392.0, 523.0, 659.0, 784.0], 0.2, 0.3)
 	_sounds["lose"] = _tone([330.0, 262.0, 196.0], 0.32, 0.3)
 	_sounds["wind"] = _wind(5.0)
-	_sounds["shot_silenced"] = _gunshot(0.2, 150.0, 0.16, 0.45)
 	_sounds["explosion"] = _explosion(2.2)
 	_sounds["rotor"] = _rotor(1.0, 11)
-	_sounds["cannon"] = _explosion(1.3, 1.5)
+	_sounds["cannon"] = _gunshot(1.48, 46, 0.56, 0.95)
 	_sounds["engine"] = _engine(1.0)
 	_sounds["jet"] = _jet(1.6)
-	_sounds["machine_gun"] = _gunshot(0.22, 80.0, 0.42, 0.6)
-	_sounds["rocket"] = _whoosh(0.9)
+	_sounds["rocket"] = _whoosh(0.9, true)
+	_sounds["whoosh"] = _whoosh(0.9)
 	_sounds["ping"] = _tone([2300.0], 0.09, 0.3)
 	_sounds["crack"] = _clicks([0.0, 0.04, 0.1, 0.16, 0.3], 0.5)
 	_sounds["swap"] = _clicks([0.03, 0.19], 0.3)
@@ -49,10 +60,8 @@ func _ready() -> void:
 	_sounds["bounce"] = _tone([620.0], 0.06, 0.25)
 	_sounds["beep"] = _tone([1250.0], 0.07, 0.3)
 	_sounds["done"] = _tone([660.0, 990.0], 0.11, 0.3)
-	_sounds["sniper_shot"] = _gunshot(1.0, 55.0, 0.5, 1.0)
-	_sounds["shot_heavy"] = _gunshot(0.6, 58.0, 0.4, 1.0)
-	_sounds["shot_long"] = _gunshot(0.95, 72.0, 0.7, 1.0)
-	_sounds["pump"] = _clicks([0.0, 0.02, 0.17, 0.19], 0.3)
+	_sounds["pump"] = _action([0.0, 0.15], 510, 0.3)
+	_sounds["bolt"] = _action([0.0, 0.09, 0.32, 0.395], 860, 0.49)
 	_sounds["shell"] = _clicks([0.2, 0.26], 0.4)
 	_sounds["reload_heavy"] = _clicks([0.2, 0.9, 1.0, 1.9, 2.6, 2.7, 3.5, 3.6], 4.2)
 	_sounds["ui_hover"] = _latch([0.0], 2100.0, 0.03, 0.2)
@@ -72,6 +81,10 @@ func _ready() -> void:
 	reverb.wet = 0.46
 	reverb.dry = 0.88
 	AudioServer.add_bus_effect(index, reverb)
+	# Mantém a soma de rajadas, impactos e vozes abaixo da saturação.
+	var limiter := AudioEffectHardLimiter.new()
+	limiter.ceiling_db = -1.2
+	AudioServer.add_bus_effect(AudioServer.get_bus_index(&"Master"), limiter)
 	_wind_player.stream = _sounds["wind"]
 	_wind_player.bus = Settings.EFFECTS
 	_wind_player.volume_db = -22.0
@@ -184,6 +197,8 @@ func play_at(sound: String, pos: Vector3, volume_db := 0.0, max_dist := 120.0) -
 	p.volume_db = volume_db
 	p.unit_size = 12.0
 	p.max_distance = max_dist
+	if sound in ["enemy_shot", "machine_gun", "sniper_shot", "pistol"]:
+		p.max_db = -2.0
 	p.pitch_scale = randf_range(0.93, 1.07)
 	p.finished.connect(p.queue_free)
 	add_child(p)
@@ -206,18 +221,104 @@ func _wav(samples: PackedFloat32Array, loop := false) -> AudioStreamWAV:
 	return s
 
 
-func _gunshot(dur: float, thump_hz: float, brightness: float, gain := 0.8) -> AudioStreamWAV:
+func _burst(dur: float, hz: float, bright: float, gain: float, cycle: float) -> AudioStreamRandomizer:
+	var shots := AudioStreamRandomizer.new()
+	shots.playback_mode = AudioStreamRandomizer.PLAYBACK_RANDOM_NO_REPEATS
+	for i in 3:
+		shots.add_stream(i, _gunshot(dur, hz, bright, gain, cycle))
+	return shots
+
+
+## Frente de pressão curta, gases, golpe grave e reflexos progressivamente mais abafados.
+## O mecanismo volta a fechar em `cycle`. As armas manuais fazem isso em outra ação.
+func _gunshot(dur: float, hz: float, bright: float, gain: float, cycle := 0.0) -> AudioStreamWAV:
 	var out := PackedFloat32Array()
 	out.resize(int(dur * RATE))
+	var muffled := bright < 0.3
+	var width := clampf(95.0 / hz, 0.52, 2.2)
 	var low := 0.0
+	var mid := 0.0
+	var phase := 0.0
+	var echo := 0.0
+	var early := int(RATE * _rng.randf_range(0.029, 0.042) * width)
+	var late := int(RATE * dur * _rng.randf_range(0.2, 0.25))
 	for i in out.size():
 		var t := float(i) / RATE
 		var n := _rng.randf_range(-1.0, 1.0)
-		low += (n - low) * brightness
-		var crack := low * exp(-t * 32.0) * 1.1
-		var tail := low * exp(-t * 9.0) * 0.28
-		var thump := sin(TAU * thump_hz * t * (1.0 - t * 0.8)) * exp(-t * 20.0) * 0.8
-		out[i] = (crack + tail + thump) * gain * clampf((dur - t) * 20.0, 0.0, 1.0)
+		low += (n - low) * 0.05
+		mid += (n - mid) * bright
+		var crack := (n - low) * bright * 2.4 * exp(-t * 145)
+		var blast := mid * 1.85 * exp(-t * 38 / width)
+		phase += TAU * hz * (0.78 + 1.65 * exp(-t * 95)) / RATE
+		var thump := (sin(phase) + low * 2.8) * exp(-t * 32 / width)
+		var tail := (low * 1.42 + mid * 0.18) * exp(-t * 5.0 / dur)
+		if not muffled and i >= early:
+			var bounce := out[i - early] * 0.28
+			if i >= late:
+				bounce += out[i - late] * 0.15
+			echo += (bounce - echo) * 0.26
+		var shot := crack + blast + thump + (tail + echo) * (0.18 if muffled else 1.0)
+		out[i] = tanh(shot) * gain * minf(t * 6400, 1) * minf((dur - t) * 35, 1)
+	if cycle > 0:
+		_metal(out, cycle, 920.0 / width, 0.29)
+	return _wav(out)
+
+
+func _metal(out: PackedFloat32Array, start: float, hz: float, gain: float) -> void:
+	var first := int(start * RATE)
+	for i in mini(int(RATE * 0.07), out.size() - first):
+		var t := float(i) / RATE
+		var click := _rng.randf_range(-1.0, 1.0) * exp(-t * 280)
+		var ring := sin(TAU * hz * t) * 0.55 + sin(TAU * hz * 2.63 * t) * 0.28
+		out[first + i] += (click + ring * exp(-t * 96)) * gain
+
+
+## Atrito do trilho seguido da batida da trava em cada movimento da mão.
+func _action(times: Array, hz: float, dur: float) -> AudioStreamWAV:
+	var out := PackedFloat32Array()
+	out.resize(int(dur * RATE))
+	for start: float in times:
+		var low := 0.0
+		for i in int(0.062 * RATE):
+			var f := i / (0.062 * RATE)
+			low += (_rng.randf_range(-1, 1) - low) * (0.12 + 0.36 * f)
+			out[int(start * RATE) + i] = low * sin(PI * f) * 0.54
+		_metal(out, start + 0.052, hz, 0.53)
+		_metal(out, start + 0.064, hz * 1.6, 0.26)
+	return _wav(out)
+
+
+## O estalo corta o ar no ponto mais próximo e o assobio perde altura na saída.
+func _flyby() -> AudioStreamWAV:
+	var out := PackedFloat32Array()
+	out.resize(int(0.19 * RATE))
+	var phase := 0.0
+	var air := 0.0
+	var flutter := 0.0
+	for i in out.size():
+		var t := float(i) / RATE
+		var n := _rng.randf_range(-1.0, 1.0)
+		air += (n - air) * 0.37
+		flutter += (n - flutter) * 0.022
+		var hz := 2250.0 - 1180.0 * smoothstep(0.0, 0.058, t) - 480.0 * t / 0.19
+		phase += TAU * (hz + 480.0 * flutter) / RATE
+		var whistle := sin(phase) * (0.18 + 0.72 * flutter)
+		var snap := (n - air) * exp(-absf(t - FLYBY_PEAK) * 490)
+		var env := smoothstep(0.0, FLYBY_PEAK, t) * exp(-maxf(0, t - FLYBY_PEAK) * 23)
+		out[i] = tanh((air * 0.93 + whistle) * env + snap) * minf(1, (0.19 - t) * 50)
+	return _wav(out)
+
+
+## Batida dupla ouvida em meio a uma rajada próxima.
+func _pulse() -> AudioStreamWAV:
+	var out := PackedFloat32Array()
+	out.resize(int(0.56 * RATE))
+	for start: float in [0.0, 0.175]:
+		var first := int(start * RATE)
+		for i in int(0.32 * RATE):
+			var t := float(i) / RATE
+			var beat := sin(TAU * (78.0 - 74.0 * t) * t) + 0.28 * sin(TAU * 117 * t)
+			out[first + i] += beat * minf(1, t * 170) * exp(-t * 23) * (0.76 if first == 0 else 0.48)
 	return _wav(out)
 
 
@@ -322,7 +423,7 @@ func _jet(dur: float) -> AudioStreamWAV:
 	return _wav(out, true)
 
 
-func _whoosh(dur: float) -> AudioStreamWAV:
+func _whoosh(dur: float, launch := false) -> AudioStreamWAV:
 	var out := PackedFloat32Array()
 	out.resize(int(dur * RATE))
 	var low := 0.0
@@ -330,6 +431,9 @@ func _whoosh(dur: float) -> AudioStreamWAV:
 		var t := float(i) / out.size()
 		low += (_rng.randf_range(-1.0, 1.0) - low) * lerpf(0.6, 0.12, t)
 		out[i] = low * minf(t * 25.0, 1.0) * pow(1.0 - t, 1.5) * 1.2
+		if launch:
+			var blast := sin(TAU * 68 * t) + low * 2.4
+			out[i] = tanh(out[i] + blast * exp(-t * 18) * minf(1, t * 1600))
 	return _wav(out)
 
 
