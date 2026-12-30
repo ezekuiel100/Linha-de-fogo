@@ -1,21 +1,39 @@
 class_name Kit
 ## Peças low poly montadas por código: caixas, cilindros e pedras de cor sólida.
 
+## Só as instâncias mudam de cor, posição ou escala. As malhas são compartilhadas
+## para que o Forward+ possa desenhar peças idênticas numa mesma chamada.
+static var _boxes: Dictionary[Vector3, BoxMesh] = {}
+static var _cylinders: Dictionary[Vector4, CylinderMesh] = {}
+static var _spheres: Dictionary[Vector4, SphereMesh] = {}
 static var _materials: Dictionary = {}
+static var _colors: StandardMaterial3D
+
+
+static func clear_cache() -> void:
+	_boxes.clear()
+	_cylinders.clear()
+	_spheres.clear()
+	_materials.clear()
 
 
 static func mat(color: Color, glow := 0.0) -> StandardMaterial3D:
 	var key := [color, glow]
 	if not _materials.has(key):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = color
-		m.roughness = 0.95
-		if glow > 0.0:
-			m.emission_enabled = true
-			m.emission = color
-			m.emission_energy_multiplier = glow
-		_materials[key] = m
+		_materials[key] = new_material(color, glow)
 	return _materials[key]
+
+
+## Cores sorteadas durante o combate podem ser liberadas junto com o efeito.
+static func new_material(color: Color, glow := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = 0.95
+	if glow > 0.0:
+		m.emission_enabled = true
+		m.emission = color
+		m.emission_energy_multiplier = glow
+	return m
 
 
 static func mesh(parent: Node3D, shape: Mesh, pos: Vector3, material: Material, rot := Vector3.ZERO) -> MeshInstance3D:
@@ -28,21 +46,68 @@ static func mesh(parent: Node3D, shape: Mesh, pos: Vector3, material: Material, 
 	return mi
 
 
+static func box_mesh(size: Vector3) -> BoxMesh:
+	var b: BoxMesh = _boxes.get(size)
+	if not b:
+		b = BoxMesh.new()
+		b.size = size
+		_boxes[size] = b
+	return b
+
+
 static func box(parent: Node3D, size: Vector3, pos: Vector3, color: Color, rot := Vector3.ZERO) -> MeshInstance3D:
-	var b := BoxMesh.new()
-	b.size = size
-	return mesh(parent, b, pos, mat(color), rot)
+	return mesh(parent, box_mesh(size), pos, mat(color), rot)
+
+
+static func sphere_mesh(radius: float, height: float, sides: int, rings: int) -> SphereMesh:
+	var key := Vector4(radius, height, sides, rings)
+	var ball: SphereMesh = _spheres.get(key)
+	if not ball:
+		ball = SphereMesh.new()
+		ball.radius = radius
+		ball.height = height
+		ball.radial_segments = sides
+		ball.rings = rings
+		_spheres[key] = ball
+	return ball
+
+
+## Preencha as peças antes de adicionar o grupo à cena. Assim a interpolação
+## só acompanha o movimento do objeto inteiro, sem deslocar as peças na montagem.
+static func colored_batch(shape: Mesh, count: int) -> MultiMeshInstance3D:
+	if not _colors:
+		_colors = StandardMaterial3D.new()
+		_colors.vertex_color_use_as_albedo = true
+		_colors.vertex_color_is_srgb = true
+		_colors.roughness = 0.95
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.use_colors = true
+	batch.mesh = shape
+	batch.instance_count = count
+	var group := MultiMeshInstance3D.new()
+	group.multimesh = batch
+	group.material_override = _colors
+	return group
+
+
+static func cylinder_mesh(r_top: float, r_bottom: float, height: float, sides: int) -> CylinderMesh:
+	var key := Vector4(r_top, r_bottom, height, sides)
+	var c: CylinderMesh = _cylinders.get(key)
+	if not c:
+		c = CylinderMesh.new()
+		c.top_radius = r_top
+		c.bottom_radius = r_bottom
+		c.height = height
+		c.radial_segments = sides
+		c.rings = 1
+		_cylinders[key] = c
+	return c
 
 
 static func cylinder(parent: Node3D, r_top: float, r_bottom: float, height: float, pos: Vector3,
 		color: Color, rot := Vector3.ZERO, sides := 8) -> MeshInstance3D:
-	var c := CylinderMesh.new()
-	c.top_radius = r_top
-	c.bottom_radius = r_bottom
-	c.height = height
-	c.radial_segments = sides
-	c.rings = 1
-	return mesh(parent, c, pos, mat(color), rot)
+	return mesh(parent, cylinder_mesh(r_top, r_bottom, height, sides), pos, mat(color), rot)
 
 
 static func body(parent: Node3D, pos: Vector3, yaw := 0.0) -> StaticBody3D:

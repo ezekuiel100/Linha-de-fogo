@@ -310,21 +310,26 @@ func _tree_at(p: Vector2) -> void:
 		return
 	var c := Crushable.make(self, ground(p.x, p.y, -0.1), _rng.randf() * TAU, true)
 	var h := _rng.randf_range(0.8, 1.35)
-	Kit.cylinder(c, 0.16 * h, 0.26 * h, 2.6 * h, Vector3(0, 1.3 * h, 0), WOOD.darkened(0.1), Vector3.ZERO, 6)
+	var trunk := Kit.cylinder(c, 0.16, 0.26, 2.6, Vector3(0, 1.3 * h, 0), WOOD.darkened(0.1), Vector3.ZERO, 6)
+	trunk.scale = Vector3.ONE * h
 	var leaf := Color(0.27, 0.42, 0.2).lerp(Color(0.45, 0.5, 0.2), _rng.randf() * 0.7)
+	# Uma copa por árvore para que cada uma ainda possa tombar separadamente.
 	if _rng.randf() < 0.45:
+		var cones := Kit.colored_batch(Kit.cylinder_mesh(0.0, 1.0, 2.0, 7), 3)
 		for i in 3:
-			Kit.cylinder(c, 0.0, (1.7 - i * 0.4) * h, 2.0 * h, Vector3(0, (2.6 + i * 1.15) * h, 0),
-				leaf.darkened(0.15 - i * 0.05), Vector3(0, i * 0.5, 0), 7)
+			var radius := (1.7 - i * 0.4) * h
+			var turn := Basis(Vector3.UP, i * 0.5).scaled_local(Vector3(radius, h, radius))
+			cones.multimesh.set_instance_transform(i, Transform3D(turn, Vector3.UP * (2.6 + i * 1.15) * h))
+			cones.multimesh.set_instance_color(i, leaf.darkened(0.15 - i * 0.05))
+		c.add_child(cones)
 	else:
+		var balls := Kit.colored_batch(Kit.sphere_mesh(1.0, 1.7, 7, 4), 3)
 		for i in 3:
-			var ball := SphereMesh.new()
+			var at := Vector3((i - 1) * 0.7, 3.1 + i * 0.55, (i % 2) * 0.6 - 0.3) * h
 			var r := (1.5 - i * 0.25) * h
-			ball.radius = r
-			ball.height = r * 1.7
-			ball.radial_segments = 7
-			ball.rings = 4
-			Kit.mesh(c, ball, Vector3((i - 1) * 0.7, 3.1 + i * 0.55, (i % 2) * 0.6 - 0.3) * h, Kit.mat(leaf.lightened(i * 0.05)))
+			balls.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * r), at))
+			balls.multimesh.set_instance_color(i, leaf.lightened(i * 0.05))
+		c.add_child(balls)
 	var s := CylinderShape3D.new()
 	s.radius = 0.28 * h
 	s.height = 3.0 * h
@@ -333,10 +338,6 @@ func _tree_at(p: Vector2) -> void:
 
 ## Só enfeite: não para balas nem tanques.
 func _bush(pos: Vector3) -> void:
-	var ball := SphereMesh.new()
 	var r := _rng.randf_range(0.4, 0.9)
-	ball.radius = r
-	ball.height = r * 1.4
-	ball.radial_segments = 6
-	ball.rings = 3
-	Kit.mesh(self, ball, pos + Vector3(0, r * 0.35, 0), Kit.mat(GRASS.darkened(_rng.randf_range(0.1, 0.35))))
+	var tint := GRASS.darkened(_rng.randf_range(0.1, 0.35))
+	Kit.mesh(self, Kit.sphere_mesh(1.0, 1.4, 6, 3), pos + Vector3.UP * r * 0.35, Kit.mat(tint)).scale = Vector3.ONE * r

@@ -173,7 +173,7 @@ func _burn() -> void:
 	collision_layer = Game.LAYER_WORLD | Game.LAYER_SOLID
 	Blast.at(center(), 6.0, 90.0, self, 0.2)
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		mi.material_override = Kit.mat(BURNT.lightened(randf() * 0.08))
+		mi.material_override = Kit.new_material(BURNT.lightened(randf() * 0.08))
 	_wreck()
 	Fx.root.smoke_column(global_position + Vector3(0, 1.8, 0.4), Color(0.17, 0.15, 0.14), 0.7, 45)
 

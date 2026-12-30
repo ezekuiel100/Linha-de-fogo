@@ -60,7 +60,7 @@ var runway: Carrier
 var returning := false
 
 var _body: PlaneBody
-var _cockpit := Node3D.new()
+var _cockpit: Node3D
 var _sound := AudioStreamPlayer3D.new()
 var _rate := Vector2.ZERO
 var _bank := 0.0
@@ -157,7 +157,7 @@ func _idle() -> void:
 
 
 func eye() -> Vector3:
-	return _cockpit.get_global_transform_interpolated().origin
+	return _cockpit.get_global_transform_interpolated().origin if _cockpit else pivot()
 
 
 func pivot() -> Vector3:
@@ -173,8 +173,9 @@ func view_fov() -> float:
 
 
 func show_inside(on: bool) -> void:
-	_cockpit.visible = on
-	_body.visible = not on
+	if _cockpit:
+		_cockpit.visible = on
+		_body.visible = not on
 
 
 func leave_block() -> String:
@@ -227,7 +228,8 @@ func _physics_process(delta: float) -> void:
 	_body.burn(_power)
 	model.rotation.z = _bank
 	# Por dentro, a inclinação é mais suave do que a do avião.
-	_cockpit.rotation.z = -_bank * 0.45
+	if _cockpit:
+		_cockpit.rotation.z = -_bank * 0.45
 	_sound.volume_db = lerpf(-34.0, -5.0 if driver else 2.0, sqrt(_power)) if _power > 0.02 else -60.0
 	_sound.pitch_scale = 0.7 + 0.55 * _power
 
@@ -471,8 +473,7 @@ func launch_missile(prey: Armor) -> Missile:
 func _destroy() -> void:
 	super()
 	_spin = signf(_bank) if absf(_bank) > 0.1 else (1.0 if randf() < 0.5 else -1.0)
-	_cockpit.visible = false
-	_body.visible = true
+	show_inside(false)
 	_body.burn(0.0)
 	if phase != Phase.FLYING:
 		_sink()
@@ -521,7 +522,7 @@ func _build() -> void:
 	_coax.position = muzzle.position
 	gun.add_child(_coax)
 
-	if not heavy:
+	if team == Team.PLAYER and not heavy:
 		_build_cockpit(dark)
 	var hull := BoxShape3D.new()
 	hull.size = Vector3(2.6, 2.0, 13.0) if not heavy else Vector3(3.4, 3.4, 20.0)
@@ -535,6 +536,7 @@ func _build() -> void:
 
 ## Interior visto pelo piloto, com um nariz e asas próprios: a origem é a altura dos olhos.
 func _build_cockpit(dark: Color) -> void:
+	_cockpit = Node3D.new()
 	_cockpit.position = Vector3(0, 1.18, -3.0)
 	_cockpit.visible = false
 	model.add_child(_cockpit)

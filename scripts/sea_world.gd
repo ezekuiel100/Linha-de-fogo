@@ -48,23 +48,24 @@ func _configure() -> void:
 	mountains = Color(0.36, 0.45, 0.42)
 
 
-## Relevo das ilhas; no mar aberto, fica abaixo da água.
-func _island(x: float, z: float) -> float:
-	var h := -8.0
-	for i in ISLANDS:
-		var d: float = Vector2(x, z).distance_to(i.center) / i.radius
-		if d < 1.3:
-			# Cume arredondado: uma agulha no centro escaparia do piloto automático.
-			var rise := maxf(1.0 - maxf(d, 0.12), 0.0)
-			var rough := _noise.get_noise_2d(x, z)
-			h = maxf(h, i.peak * pow(rise, 1.5) * (1.0 + rough * 1.3) + (1.0 - d) * 24.0 - 3.0 + rough * 5.0)
-	return h
+## Na montagem de cada ilha já sabemos qual relevo consultar.
+func _island(island: Dictionary, x: float, z: float) -> float:
+	var d: float = Vector2(x, z).distance_to(island.center) / island.radius
+	if d >= 1.3:
+		return -8.0
+	# Cume arredondado: uma agulha no centro escaparia do piloto automático.
+	var rise := maxf(1.0 - maxf(d, 0.12), 0.0)
+	var rough := _noise.get_noise_2d(x, z)
+	return maxf(-8.0, island.peak * pow(rise, 1.5) * (1.0 + rough * 1.3) + (1.0 - d) * 24.0 - 3.0 + rough * 5.0)
 
 
 func height(x: float, z: float) -> float:
 	if Carrier.deck_at(x, z):
 		return Carrier.DECK
-	return maxf(_island(x, z), 0.0)
+	var h := 0.0
+	for island in ISLANDS:
+		h = maxf(h, _island(island, x, z))
+	return h
 
 
 func top(x: float, z: float) -> float:
@@ -95,7 +96,7 @@ func _map_tops() -> void:
 				var h := 0.0
 				for ox: float in [-15.0, -5.0, 5.0, 15.0]:
 					for oz: float in [-15.0, -5.0, 5.0, 15.0]:
-						h = maxf(h, _island(mid.x + ox, mid.y + oz))
+						h = maxf(h, _island(i, mid.x + ox, mid.y + oz))
 				# Os picos da malha podem passar um pouco das amostras.
 				_tops[ix * _tops_side + iz] = h + 10.0 if h > 1.0 else 0.0
 
@@ -172,27 +173,26 @@ func _build_island(island: Dictionary) -> void:
 	var reach: float = island.radius * 1.12
 	var n := int(reach * 2.0 / CELL)
 	var corner: Vector2 = island.center - Vector2.ONE * n * CELL / 2.0
-	var at := func(ix: int, iz: int) -> Vector3:
-		var h := hash(Vector2i(ix, iz))
-		var x := corner.x + (ix + (float(h % 1000) / 1000.0 - 0.5) * 0.6) * CELL
-		var z := corner.y + (iz + (float((h / 1000) % 1000) / 1000.0 - 0.5) * 0.6) * CELL
-		return Vector3(x, _island(x, z), z)
+	var grid := PackedVector3Array()
+	for ix in n + 1:
+		for iz in n + 1:
+			var h := hash(Vector2i(ix, iz))
+			var x := corner.x + (ix + (float(h % 1000) / 1000.0 - 0.5) * 0.6) * CELL
+			var z := corner.y + (iz + (float((h / 1000) % 1000) / 1000.0 - 0.5) * 0.6) * CELL
+			grid.append(Vector3(x, _island(island, x, z), z))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for ix in n:
 		for iz in n:
-			var a: Vector3 = at.call(ix, iz)
-			var b: Vector3 = at.call(ix + 1, iz)
-			var c: Vector3 = at.call(ix, iz + 1)
-			var d: Vector3 = at.call(ix + 1, iz + 1)
-			for tri: Array in [[a, b, d], [a, d, c]]:
-				if maxf(maxf(tri[0].y, tri[1].y), tri[2].y) < -2.0:
-					continue
-				var normal: Vector3 = (tri[2] - tri[0]).cross(tri[1] - tri[0]).normalized()
-				st.set_color(_tint(normal, (tri[0] + tri[1] + tri[2]) / 3.0).lightened(_rng.randf() * 0.07))
-				st.set_normal(normal)
-				for v: Vector3 in tri:
-					st.add_vertex(v)
+			var k := ix * (n + 1) + iz
+			var a := grid[k]
+			var b := grid[k + n + 1]
+			var c := grid[k + 1]
+			var d := grid[k + n + 2]
+			if maxf(maxf(a.y, b.y), d.y) >= -2.0:
+				_terrain_face(st, a, b, d)
+			if maxf(maxf(a.y, d.y), c.y) >= -2.0:
+				_terrain_face(st, a, d, c)
 	var shape := st.commit()
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
@@ -213,7 +213,7 @@ func _plant_island(island: Dictionary) -> void:
 	var places: Array[Transform3D] = []
 	for i in 150:
 		var p: Vector2 = island.center + Vector2.from_angle(_rng.randf() * TAU) * sqrt(_rng.randf()) * island.radius * 0.85
-		var h := _island(p.x, p.y)
+		var h := _island(island, p.x, p.y)
 		if h > 6.0 and h < island.peak * 0.6:
 			places.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(3.0, 6.5)), Vector3(p.x, h + 1.5, p.y)))
 	_scatter(ball, places, Color(0.2, 0.37, 0.17), Color(0.36, 0.48, 0.2), 1.0)

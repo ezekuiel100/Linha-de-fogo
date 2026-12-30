@@ -23,7 +23,6 @@ const SITE_RADIUS := 25.0
 
 ## Áreas aplainadas: {center, radius, height, clear}
 var _pads: Array[Dictionary] = []
-var _trees: Array[Dictionary] = []
 
 
 func _configure() -> void:
@@ -212,15 +211,19 @@ func _build_jungle() -> void:
 	var kinds := [_broad_tree(), _tall_tree(), _palm()]
 	var plant := _fern()
 	var blocks := {}
+	var trees: Array[Dictionary] = []
 	var n := int(half / CELL)
 	for ix in range(-n, n + 1):
 		for iz in range(-n, n + 1):
 			var p := Vector2(ix, iz) * CELL + Vector2(_rng.randf_range(-3.2, 3.2), _rng.randf_range(-3.2, 3.2))
 			for k in 2:
 				var q := p + Vector2(_rng.randf_range(-4, 4), _rng.randf_range(-4, 4))
-				if _is_free(q, -4.0, false) and ground(q.x, q.y).y > WATER + 0.5:
-					_plant(blocks, q, 3, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.6, 1.5)),
-						ground(q.x, q.y)))
+				if not _is_free(q, -4.0, false):
+					continue
+				var base := ground(q.x, q.y)
+				if base.y > WATER + 0.5:
+					var tilt := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.6, 1.5))
+					_plant(blocks, q, 3, Transform3D(tilt, base))
 			if not _is_free(p, 5.0, true):
 				continue
 			var bank := absf(p.x - river_x(p.y))
@@ -233,11 +236,11 @@ func _build_jungle() -> void:
 			var turned := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * SCALES[size])
 			_plant(blocks, p, kind, Transform3D(turned, at))
 			if maxf(absf(p.x), absf(p.y)) < limit + 8.0:
-				_trees.append({"at": at, "kind": kind, "scale": SCALES[size], "size": size})
+				trees.append({"at": at, "kind": kind, "scale": SCALES[size], "size": size})
 	for key: Vector3i in blocks:
 		var low := key.z == 3
 		_draw_block(plant if low else kinds[key.z].mesh, blocks[key], low)
-	_collide_trees(kinds, SCALES)
+	_collide_trees(trees, kinds, SCALES)
 
 
 func _is_free(p: Vector2, margin: float, tall: bool) -> bool:
@@ -281,7 +284,7 @@ func _draw_block(shape: Mesh, places: Array, low: bool) -> void:
 
 
 ## Troncos param tudo; copas tapam a visão e param tiros e helicópteros.
-func _collide_trees(kinds: Array, scales: Array[float]) -> void:
+func _collide_trees(trees: Array[Dictionary], kinds: Array, scales: Array[float]) -> void:
 	var shapes := []
 	for kind: Dictionary in kinds:
 		var row := []
@@ -295,7 +298,7 @@ func _collide_trees(kinds: Array, scales: Array[float]) -> void:
 		shapes.append(row)
 	const BLOCK := 90.0
 	var bodies := {}
-	for t in _trees:
+	for t in trees:
 		var key := Vector2i(floori(t.at.x / BLOCK), floori(t.at.z / BLOCK))
 		if not bodies.has(key):
 			var trunks := StaticBody3D.new()
@@ -305,12 +308,20 @@ func _collide_trees(kinds: Array, scales: Array[float]) -> void:
 			bodies[key] = [trunks, crowns]
 		var kind: Dictionary = kinds[t.kind]
 		var pair: Array = shapes[t.kind][t.size]
-		Kit.collider(bodies[key][0], pair[0], t.at + Vector3(0, kind.height * t.scale / 2.0, 0))
-		Kit.collider(bodies[key][1], pair[1], t.at + Vector3(0, kind.crown * t.scale, 0))
+		_tree_shape(bodies[key][0], pair[0], t.at + Vector3(0, kind.height * t.scale / 2.0, 0))
+		_tree_shape(bodies[key][1], pair[1], t.at + Vector3(0, kind.crown * t.scale, 0))
 	# Entram na cena já completos: montar com o corpo ativo seria bem mais lento.
 	for pair: Array in bodies.values():
 		add_child(pair[0])
 		add_child(pair[1])
+
+
+## As árvores da selva são fixas. O próprio bloco pode manter as formas
+## de colisão sem precisar de dois nós CollisionShape3D para cada árvore.
+func _tree_shape(body: StaticBody3D, shape: Shape3D, pos: Vector3) -> void:
+	var id := body.create_shape_owner(body)
+	body.shape_owner_set_transform(id, Transform3D(Basis.IDENTITY, pos))
+	body.shape_owner_add_shape(id, shape)
 
 
 func _tree_mesh(trunk: Array, leaves: Array) -> ArrayMesh:

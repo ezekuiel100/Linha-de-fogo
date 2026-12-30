@@ -173,6 +173,15 @@ func _effects() -> void:
 		fx.casing(at, Vector3.UP, false)
 	await wait(0.1)
 	check("limite de cápsulas", fx._casings.size() == Fx.MAX_CASINGS and is_instance_valid(fx._casings.front()))
+	var first: MeshInstance3D = fx._casings.front().get_child(1)
+	var last: MeshInstance3D = fx._casings.back().get_child(1)
+	check("cápsulas distintas compartilham a malha", first != last and first.mesh == last.mesh)
+	var dust := Fx.puffs(Color.WHITE, 8, 1.0)
+	var smoke := Fx.puffs(Color.BLACK, 12, 2.0)
+	check("fumaça e poeira compartilham só os recursos fixos", dust.mesh == smoke.mesh
+		and dust.color_ramp != smoke.color_ramp and dust.scale_amount_curve != smoke.scale_amount_curve)
+	dust.free()
+	smoke.free()
 
 
 func _roster() -> void:
@@ -3356,6 +3365,8 @@ func _sea() -> void:
 	jet_at(j, Vector3(0, 200, 300), Vector3(0, 200, -900))
 	await wait(4.8)
 	check("primeira onda", m.raiders.size() == 3, str(m.raiders.size()))
+	check("só o caça do jogador monta a cabine", j._cockpit != null and j._cockpit.is_inside_tree()
+		and m.raiders.all(func(r: Jet) -> bool: return r._cockpit == null))
 	# Ninguém defende: o bombardeiro chega, dispara e fere o navio.
 	for r in m.raiders:
 		if not r.heavy:

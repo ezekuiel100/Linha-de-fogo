@@ -43,8 +43,9 @@ const ROAD_REACH := 9.0
 var _broad := FastNoiseLite.new()
 ## Altura de cada área de PADS.
 var _levels: Array[float] = []
-## Trechos retos das estradas: início, fim e a área onde vale a pena procurar.
-var _stretches: Array[Array] = []
+## Só os trechos que alcançam cada quadrado do mapa, na ordem das estradas.
+const ROAD_CELL := 24.0
+var _stretches: Dictionary[Vector2i, Array] = {}
 var _mast: StaticBody3D
 var _cabinet: StaticBody3D
 
@@ -71,7 +72,13 @@ func _configure() -> void:
 		_levels.append(_dunes(pad[0].x, pad[0].y))
 	for road: Array in ROADS:
 		for i in road.size() - 1:
-			_stretches.append([road[i], road[i + 1], Rect2(road[i], Vector2.ZERO).expand(road[i + 1]).grow(ROAD_REACH)])
+			var bounds := Rect2(road[i], Vector2.ZERO).expand(road[i + 1]).grow(ROAD_REACH)
+			var first := _road_cell(bounds.position)
+			var last := _road_cell(bounds.end)
+			var segment := [road[i], road[i + 1], bounds]
+			for x in range(first.x, last.x + 1):
+				for z in range(first.y, last.y + 1):
+					_stretches.get_or_add(Vector2i(x, z), []).append(segment)
 
 
 func _build() -> void:
@@ -97,7 +104,11 @@ func _thin_out() -> void:
 		var size := part.mesh.get_aabb().get_longest_axis_size()
 		var paint := part.material_override as StandardMaterial3D
 		if size < 1.0 and paint and not paint.emission_enabled:
-			part.visibility_range_end = maxf(size * 180.0, 40.0)
+			part.visibility_range_end = _detail_range(size)
+
+
+func _detail_range(size: float) -> float:
+	return maxf(size * 180.0, 40.0)
 
 
 func _build_lights() -> void:
@@ -126,11 +137,18 @@ func _swell(p: Vector2) -> float:
 	return _broad.get_noise_2d(p.x, p.y) * 9.0 * smoothstep(66.0, 105.0, p.distance_to(CAMP))
 
 
+func _road_cell(p: Vector2) -> Vector2i:
+	return Vector2i(floori(p.x / ROAD_CELL), floori(p.y / ROAD_CELL))
+
+
 ## Ponto mais próximo no centro de uma estrada, ou INF se não houver nenhuma por perto.
 func _road_near(p: Vector2) -> Vector2:
+	var cell := _road_cell(p)
+	if not _stretches.has(cell):
+		return Vector2.INF
 	var best := Vector2.INF
 	var nearest := ROAD_REACH
-	for part in _stretches:
+	for part: Array in _stretches[cell]:
 		if part[2].has_point(p):
 			var q := Geometry2D.get_closest_point_to_segment(p, part[0], part[1])
 			var d := p.distance_to(q)
@@ -669,14 +687,18 @@ func _palm(pos: Vector3) -> void:
 		var up := Basis(Vector3.RIGHT, lean * (i + 0.5)) * Vector3(0, h / 3.0, 0)
 		Kit.cylinder(b, 0.15 - i * 0.02, 0.2 - i * 0.02, h / 3.0 + 0.08, foot + up / 2.0, WOOD.lightened(0.06 * i), Vector3(lean * (i + 0.5), 0, 0), 6)
 		foot += up
+	var leaves := Kit.colored_batch(Kit.box_mesh(Vector3.ONE), 16)
 	for i in 8:
 		var turn := Basis(Vector3.UP, TAU * i / 8.0 + _rng.randf() * 0.3)
 		var green := PALM.lightened(_rng.randf() * 0.12)
 		for k in 2:
 			var drop := -0.12 - k * 0.6
-			var rot := (turn * Basis(Vector3.RIGHT, -drop)).get_euler()
+			var rot := turn * Basis(Vector3.RIGHT, -drop)
 			var out := turn * Vector3(0, -0.05 - k * 0.42, 0.7 + k * 1.15)
-			Kit.box(b, Vector3(0.5 - k * 0.16, 0.05, 1.35), foot + out, green.darkened(k * 0.08), rot)
+			var size := Vector3(0.5 - k * 0.16, 0.05, 1.35)
+			leaves.multimesh.set_instance_transform(i * 2 + k, Transform3D(rot.scaled_local(size), foot + out))
+			leaves.multimesh.set_instance_color(i * 2 + k, green.darkened(k * 0.08))
+	b.add_child(leaves)
 	var s := CylinderShape3D.new()
 	s.radius = 0.22
 	s.height = h

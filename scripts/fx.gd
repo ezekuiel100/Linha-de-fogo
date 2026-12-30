@@ -10,6 +10,7 @@ const SCREEN_RADIUS := 4.2
 const SCREEN_TIME := 9.0
 
 static var root: Fx
+static var _puff_material: StandardMaterial3D
 
 var _holes: Array[Node3D] = []
 var _casings: Array[Node3D] = []
@@ -30,14 +31,13 @@ func tracer(from: Vector3, to: Vector3, color: Color, speed := 260.0, thick := 0
 	var dist := from.distance_to(to)
 	if dist < 2.0:
 		return
-	var m := BoxMesh.new()
 	var length := minf(3.0 * speed / 260.0, dist * 0.5)
-	m.size = Vector3(thick, thick, length)
-	var mi := Kit.mesh(self, m, Vector3.ZERO, Kit.mat(color, 4.0))
+	var mi := Kit.mesh(self, Kit.box_mesh(Vector3.ONE), Vector3.ZERO, Kit.mat(color, 4.0))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var dir := (to - from) / dist
 	var up := Vector3.RIGHT if absf(dir.y) > 0.99 else Vector3.UP
 	mi.look_at_from_position(from + dir * length * 0.5, to, up)
+	mi.scale = Vector3(thick, thick, length)
 	var tw := mi.create_tween()
 	tw.tween_property(mi, "global_position", to - dir * length * 0.5, dist / speed)
 	tw.tween_callback(mi.queue_free)
@@ -98,10 +98,8 @@ func soldier_casing(muzzle: Marker3D, speed: Vector3) -> void:
 
 func impact(pos: Vector3, normal: Vector3, color: Color, surface: Node3D = null) -> void:
 	var p := CPUParticles3D.new()
-	var m := BoxMesh.new()
-	m.size = Vector3.ONE * 0.06
-	m.material = Kit.mat(color)
-	p.mesh = m
+	p.mesh = Kit.box_mesh(Vector3.ONE * 0.06)
+	p.material_override = Kit.mat(color)
 	p.amount = 9
 	p.lifetime = 0.5
 	p.one_shot = true
@@ -127,12 +125,15 @@ func impact(pos: Vector3, normal: Vector3, color: Color, surface: Node3D = null)
 	var up := Vector3.RIGHT if absf(normal.y) > 0.99 else Vector3.UP
 	h.look_at_from_position(pos + normal * 0.003, pos + normal, up)
 	h.rotate_object_local(Vector3.BACK, _rng.randf() * TAU)
-	var r := _rng.randf_range(0.038, 0.058)
-	var edge := Kit.cylinder(h, r, r, 0.003, Vector3.ZERO, color.lightened(0.24), Vector3(PI / 2, 0, 0), 7)
-	var core := Kit.cylinder(h, r * 0.67, r * 0.61, 0.005, Vector3(0, 0, -0.003), Color("231d19"), Vector3(PI / 2, 0, 0), 8)
+	# O raio aleatório só muda a escala no plano da marca. As duas malhas
+	# podem ser usadas de novo até em uma rajada com centenas de impactos.
+	const R := 0.05
+	var edge := Kit.cylinder(h, R, R, 0.003, Vector3.ZERO, color.lightened(0.24), Vector3(PI / 2, 0, 0), 7)
+	var core := Kit.cylinder(h, R * 0.67, R * 0.61, 0.005, Vector3(0, 0, -0.003), Color("231d19"), Vector3(PI / 2, 0, 0), 8)
 	edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	h.scale.x = _rng.randf_range(0.78, 1.12)
+	var factor := _rng.randf_range(0.038, 0.058) / R
+	h.scale = Vector3(factor * _rng.randf_range(0.78, 1.12), factor, 1.0)
 	_retain(_holes, h, MAX_HOLES)
 
 
@@ -148,14 +149,10 @@ func explosion(pos: Vector3, power := 1.0) -> void:
 	fade.tween_property(glow, "light_energy", 0.0, 0.45)
 	fade.tween_callback(glow.queue_free)
 
-	var ball := SphereMesh.new()
-	ball.radius = 1.0
-	ball.height = 2.0
-	ball.radial_segments = 7
-	ball.rings = 4
+	var ball := Kit.sphere_mesh(1.0, 2.0, 7, 4)
 	for i in 7:
 		var tint := Color(1.0, randf_range(0.4, 0.8), 0.2)
-		var fire := Kit.mesh(self, ball, Vector3.ZERO, Kit.mat(tint, 3.5))
+		var fire := Kit.mesh(self, ball, Vector3.ZERO, Kit.new_material(tint, 3.5))
 		fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		fire.global_position = pos + Vector3(randf_range(-1, 1), randf_range(0.1, 1.5), randf_range(-1, 1)) * power
 		fire.rotation = Vector3(randf(), randf(), randf()) * TAU
@@ -181,10 +178,8 @@ func explosion(pos: Vector3, power := 1.0) -> void:
 	smoke.emitting = true
 
 	var chips := CPUParticles3D.new()
-	var chip := BoxMesh.new()
-	chip.size = Vector3.ONE * 0.14
-	chip.material = Kit.mat(World.dirt.darkened(0.35))
-	chips.mesh = chip
+	chips.mesh = Kit.box_mesh(Vector3.ONE * 0.14)
+	chips.material_override = Kit.mat(World.dirt.darkened(0.35))
 	chips.amount = int(28 * power)
 	chips.lifetime = 1.3
 	chips.one_shot = true
@@ -213,7 +208,7 @@ func rubble(pos: Vector3, direction: Vector3, tint: Color, power: float) -> void
 		var velocity := Vector3(cos(a), _rng.randf_range(0.65, 1.6), sin(a)) + direction
 		var size := Vector3(0.31, 0.16, 0.22) * _rng.randf_range(0.55, 1.4) * power
 		var body := _fragment(pos + velocity * 0.16, velocity * _rng.randf_range(3.0, 6.0) * power, size, false)
-		Kit.box(body, size, Vector3.ZERO, tint.darkened((i % 3) * 0.11))
+		Kit.box(body, Vector3.ONE, Vector3.ZERO, tint.darkened((i % 3) * 0.11)).scale = size
 
 
 ## Iscas: pontos brilhantes que caem devagar. Devolve o que os mísseis vão perseguir.
@@ -324,11 +319,7 @@ func muzzle_blast(pos: Vector3, dir: Vector3) -> void:
 	light.omni_range = 14.0
 	add_child(light)
 	light.global_position = pos
-	var ball := SphereMesh.new()
-	ball.radius = 0.5
-	ball.height = 1.0
-	ball.radial_segments = 7
-	ball.rings = 4
+	var ball := Kit.sphere_mesh(0.5, 1.0, 7, 4)
 	for i in 3:
 		var fire := Kit.mesh(light, ball, Vector3.ZERO, Kit.mat(Color(1.0, 0.7 - i * 0.12, 0.25), 4.0))
 		fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -375,17 +366,13 @@ func smoke_column(pos: Vector3, color: Color, size := 1.0, amount := 90) -> CPUP
 ## Quem chama ajusta o movimento e adiciona à cena.
 static func puffs(color: Color, amount: int, life: float) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
-	var ball := SphereMesh.new()
-	ball.radius = 0.5
-	ball.height = 1.0
-	ball.radial_segments = 7
-	ball.rings = 4
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	m.roughness = 1.0
-	ball.material = m
-	p.mesh = ball
+	if not _puff_material:
+		_puff_material = StandardMaterial3D.new()
+		_puff_material.vertex_color_use_as_albedo = true
+		_puff_material.vertex_color_is_srgb = true
+		_puff_material.roughness = 1.0
+	p.mesh = Kit.sphere_mesh(0.5, 1.0, 7, 4)
+	p.material_override = _puff_material
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.amount = amount
 	p.lifetime = life
@@ -423,6 +410,7 @@ func _ground_burst(pos: Vector3, power: float) -> void:
 	rubble(hit.position + n * 0.15, Vector3.ZERO, World.dirt, power)
 
 	var wave := puffs(World.dirt.lightened(0.17), 80, 1.15)
+	wave.material_override = null
 	wave.mesh = _dust_cloud()
 	wave.color_ramp.set_color(1, Color(World.dirt.lightened(0.35), 0.0))
 	wave.scale_amount_curve.clear_points()
@@ -480,11 +468,7 @@ func flash(pos: Vector3) -> void:
 	l.omni_range = 6.0
 	add_child(l)
 	l.global_position = pos
-	var ball := SphereMesh.new()
-	ball.radius = 0.09
-	ball.height = 0.18
-	ball.radial_segments = 6
-	ball.rings = 3
+	var ball := Kit.sphere_mesh(0.09, 0.18, 6, 3)
 	var mi := Kit.mesh(l, ball, Vector3.ZERO, Kit.mat(Color(1.0, 0.8, 0.4), 5.0))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var tw := l.create_tween()

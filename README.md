@@ -498,7 +498,7 @@ Regra: só avançamos quando a etapa atual estiver divertida.
 ### 6. Finalização
 
 - [ ] Sons definitivos (os atuais são gerados por código)
-- [ ] Desempenho
+- [x] Otimizar o desenho dos cenários, a montagem dos mapas e os efeitos de combate
 - [ ] Gerar um `.exe` que dispense o Godot
 - [ ] Publicação
 
@@ -604,6 +604,20 @@ Para criar uma ação, acrescente-a em `ACTIONS`, em `scripts/settings.gd`; ela 
 `Game.night` guarda o período da partida sem alterar os índices das missões ou o arquivo de preferências. Cada entrada de `MissionList.ALL` aponta para um perfil em `scripts/night.gd`. Ajuste `density` para a névoa e `sight` para o alcance visual da infantaria contra o jogador a pé, inclusive para os reforços.
 
 O dia conserva o ambiente de cada mapa. À noite, a Lua reaproveita a luz direcional. As luzes locais adicionais não projetam sombras. Chuva e areia usam um único MultiMesh por mapa, com posições recicladas na GPU ao redor da câmera. O filtro do visor só é desenhado quando ligado, antes da interface.
+
+### Desempenho
+
+Para comparar versões na mesma máquina, feche outras instâncias do jogo e rode o teste com vídeo. No PowerShell, use o executável de console do Godot 4.8.
+
+```powershell
+Godot_v4.8-stable_win64_console.exe --windowed --resolution 1600x900 --disable-vsync --audio-driver Dummy --fixed-fps 60 --path . res://tests/performance.tscn -- --test
+```
+
+O teste percorre a base e as sete missões em qualidade Alta. Mede a carga até a partida ficar pronta, espera 60 quadros e cronometra os 180 seguintes na posição inicial. A coluna `p95` mostra o tempo que 95% dos quadros não ultrapassaram. As contagens de nós, chamadas de desenho e primitivas são do fim da amostra.
+
+O passo fixo mantém a simulação em 1/60 s por quadro. Os tempos da tabela vêm do relógio real e variam com a carga da máquina. Repita o teste para comparar os resultados. A amostra cobre o início da partida e deixa de fora os picos de combate. Com `--headless`, os contadores de desenho ficam zerados.
+
+As malhas de `Kit` são compartilhadas até a saída do mapa. Para variar uma peça, ajuste a escala ou o `material_override` da instância. Alterar a malha diretamente afeta todas as peças que a utilizam.
 
 ### Testes
 

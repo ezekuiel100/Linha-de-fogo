@@ -61,7 +61,7 @@ func _batch() -> void:
 		var pieces: Array = _details[mat]
 		var batch := MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
-		batch.mesh = BoxMesh.new()
+		batch.mesh = Kit.box_mesh(Vector3.ONE)
 		batch.instance_count = pieces.size()
 		for i in pieces.size():
 			batch.set_instance_transform(i, pieces[i])

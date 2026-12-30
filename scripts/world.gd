@@ -129,6 +129,7 @@ func _grass(center: Vector2, radius: float, tint: Color) -> void:
 
 
 func _exit_tree() -> void:
+	Kit.clear_cache()
 	if tank_map.is_valid():
 		NavigationServer3D.free_rid(tank_map)
 		tank_map = RID()
@@ -264,6 +265,16 @@ func _vertex(ix: int, iz: int, cell: float) -> Vector3:
 	return ground(-half + (ix + dx) * cell, -half + (iz + dz) * cell)
 
 
+## A face é plana. Cor e normal valem para os três vértices.
+func _terrain_face(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
+	var normal := (c - a).cross(b - a).normalized()
+	st.set_color(_tint(normal, (a + b + c) / 3.0).lightened(_rng.randf() * 0.07))
+	st.set_normal(normal)
+	st.add_vertex(a)
+	st.add_vertex(b)
+	st.add_vertex(c)
+
+
 func _build_terrain() -> void:
 	var cells := int(half * 2.0 / step)
 	# Cada vértice serve a até seis triângulos: calcula a altura uma vez só.
@@ -280,15 +291,12 @@ func _build_terrain() -> void:
 			var b := grid[k + cells + 1]
 			var c := grid[k + 1]
 			var d := grid[k + cells + 2]
-			var tris := [[a, b, d], [a, d, c]] if (ix + iz) % 2 == 0 else [[a, b, c], [b, d, c]]
-			for tri: Array in tris:
-				var n: Vector3 = (tri[2] - tri[0]).cross(tri[1] - tri[0]).normalized()
-				var tint := _tint(n, (tri[0] + tri[1] + tri[2]) / 3.0)
-				tint = tint.lightened(_rng.randf() * 0.07)
-				for v: Vector3 in tri:
-					st.set_color(tint)
-					st.set_normal(n)
-					st.add_vertex(v)
+			if (ix + iz) % 2 == 0:
+				_terrain_face(st, a, b, d)
+				_terrain_face(st, a, d, c)
+			else:
+				_terrain_face(st, a, b, c)
+				_terrain_face(st, b, d, c)
 	var terrain_mesh := st.commit()
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
@@ -404,12 +412,24 @@ func _sandbags(pos: Vector3, yaw: float, length: float) -> void:
 	var s := BoxShape3D.new()
 	s.size = Vector3(length, 1.05, 0.65)
 	Kit.collider(b, s, Vector3(0, 0.52, 0))
+	# Uma barreira inteira se deforma com o corpo ao ser esmagada.
+	var n := int(length / 0.7)
+	var bags := Kit.colored_batch(Kit.box_mesh(Vector3.ONE), 4 * n)
+	bags.visibility_range_end = _detail_range(0.66)
+	var batch := bags.multimesh
 	for row in 4:
-		var n := int(length / 0.7)
+		var size := Vector3(0.66, 0.25, 0.6 - row * 0.04)
 		for i in n:
 			var x := (i - (n - 1) / 2.0) * 0.7 + (0.16 if row % 2 == 1 else -0.16)
-			Kit.box(b, Vector3(0.66, 0.25, 0.6 - row * 0.04), Vector3(x, 0.13 + row * 0.26, 0),
-				BAG.darkened(_rng.randf() * 0.15), Vector3(0, _rng.randf_range(-0.08, 0.08), 0))
+			var index := row * n + i
+			batch.set_instance_color(index, BAG.darkened(_rng.randf() * 0.15))
+			var turn := Basis(Vector3.UP, _rng.randf_range(-0.08, 0.08))
+			batch.set_instance_transform(index, Transform3D(turn.scaled_local(size), Vector3(x, 0.13 + row * 0.26, 0)))
+	b.add_child(bags)
+
+
+func _detail_range(_size: float) -> float:
+	return 0.0
 
 
 func _container(pos: Vector3, yaw: float, color: Color) -> void:
