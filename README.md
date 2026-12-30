@@ -389,8 +389,8 @@ As paredes laterais dos três prédios podem ser abertas com explosivos. O espec
 Selecione **Zona Morta → Só à noite** na tela inicial ou escolha **Operação Zona Morta** na mesa e embarque no porto. A lancha desembarca você na Ilha do Farol. A operação dá recompensas e tem dossiês próprios. A campanha continua indicando o próximo destino regular.
 
 1. Encontre o cartão na delegacia e ligue o gerador em qualquer ordem. Segure **E** junto a cada objetivo. Para preparar um desvio, religue também o painel **Farol** ao lado do gerador.
-2. Use **N** para enxergar na neblina. Tiros e corridas atraem infectados. **F5** suspende o fogo dos aliados. Um tiro na cabeça pode impedir uma transformação. Acerte o Gritador antes que ele chame reforços.
-3. Retire a amostra no laboratório. O Paciente Zero tentará cortar seu caminho. Quando ele recuar, mantenha-o à vista ou acerte-o para interromper a regeneração. O peito luminoso fica vulnerável durante o golpe. Você pode escapar com ele vivo.
+2. Use **N** para enxergar na neblina. Tiros e corridas atraem infectados. **F5** suspende o fogo dos aliados. Quando a garganta do Gritador pulsar, acerte um tiro forte para interromper o chamado. Num raio de 22 m, o grito transforma até três infectados comuns em Corredores. Cada transformação substitui um reforço. As marcas nos ombros piscam durante os 2,8 segundos da mudança. Mire na cabeça abaixada para impedir a mutação.
+3. Retire a amostra no laboratório. O Paciente Zero tentará cortar seu caminho. Se você ficar parado à vista dele, ele pode contornar sua posição pelo lado menos vigiado. Mude de posição para forçá-lo a corrigir a rota. Quando ele recuar, mantenha-o à vista ou acerte-o para interromper a regeneração. O peito luminoso fica vulnerável durante o golpe. Você pode escapar com ele vivo.
 4. Atravesse a mata pelo cemitério ou use o caminhão da garagem na estrada leste. **F1** reúne a equipe para embarcar. Desvie pelo acostamento se o chefe derrubar uma árvore. As caixas médicas verdes na clínica, no gerador e no heliponto tratam infecção. Cada caixa vale uma vez. A 100% de infecção, um aliado se transforma ou, se for você, a missão termina em derrota.
 5. Chame o resgate pelo rádio e sobreviva por dois minutos. Use **E** para assumir ou deixar a metralhadora e o botão esquerdo para disparar. Se preparou o farol, use o rádio outra vez para atrair parte da horda por 30 segundos. Assim que o helicóptero pousar, segure **E** no centro da pista.
 
@@ -624,7 +624,7 @@ Use `--part=shadow` para conferir o visor, a cópia dos dados e a extração com
 
 Use `--part=city` para testar a Cidade de dia e acrescente `--night` para repetir à noite. O teste cobre a escolta, o embarque parcial e completo, a perda de um civil, a atuação do esquadrão e o combate na avenida.
 
-Use `--part=quarantine` para testar a operação noturna, a perseguição e o recuo do Paciente Zero, a sirene, o caminhão, a metralhadora, as ondas e a extração. O teste adianta o relógio entre ondas. Com vídeo, `--part=title_views --only-quarantine` refaz apenas o cartão da Zona Morta.
+Use `--part=quarantine` para testar a operação noturna, o grito e as mutações, a perseguição, o flanco e o recuo do Paciente Zero, a sirene, o caminhão, a metralhadora, as ondas e a extração. O teste adianta o relógio entre ondas. Com vídeo, `--part=title_views --only-quarantine` refaz apenas o cartão da Zona Morta.
 
 Para conferir no Godot os onze ambientes, o visor e as câmeras dos veículos, rode o teste abaixo com vídeo. A opção `--profile-weather` também registra a mediana do tempo de 60 quadros por condição na posição de teste. É uma amostra local, sem combate.
 

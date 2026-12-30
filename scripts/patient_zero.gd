@@ -1,8 +1,8 @@
 class_name PatientZero
 extends Infected
 ## Um só corpo durante toda a fuga. Cada ferimento grave permite um único recuo.
-enum Mode { HUNT, INTERCEPT, SEARCH, RETREAT, HEAL }
-const ORDERS := ["Caçando", "Cortando caminho", "Procurando", "Recuando", "Regenerando"]
+enum Mode { HUNT, INTERCEPT, SEARCH, RETREAT, HEAL, FLANK }
+const ORDERS := ["Caçando", "Cortando caminho", "Procurando", "Recuando", "Regenerando", "Flanqueando"]
 const THRESHOLDS := [0.68, 0.32]
 const HEAL_LIMIT := 0.13
 const ROAD_CUT := Vector3(77, 0, 5)
@@ -21,6 +21,10 @@ var _unseen := 0.0
 var _predicted := Vector3.ZERO
 var _search_time := 0.0
 var _intercepting := false
+var _watch_at := Vector3.INF
+var _held_for := 0.0
+var _flank_left := 0.0
+var _flank_cd := 0.0
 
 
 func _init() -> void:
@@ -59,6 +63,8 @@ func take_damage(amount: float, from: Vector3, head := false) -> void:
 		_recover_to = health + HEAL_LIMIT * LIFE[stage]
 		_hide_at = _choose_cover()
 		mode = Mode.RETREAT
+		_held_for = 0
+		_watch_at = Vector3.INF
 		windup = 0
 		swing = 0
 		_think = 0
@@ -95,6 +101,10 @@ func _physics_process(delta: float) -> void:
 	_unseen += delta
 	_escape_time -= delta
 	_search_time -= delta
+	_flank_cd -= delta
+	_flank_left -= delta
+	if _sees and mode in [Mode.HUNT, Mode.INTERCEPT]:
+		_held_for += delta
 	if mode == Mode.HEAL:
 		if _escape_time <= 0 or health >= _recover_to or _clear_line(player.camera.global_position, global_position + Vector3.UP * 2):
 			_resume_hunt()
@@ -143,12 +153,23 @@ func _decide() -> void:
 			ambush.emit()
 		return
 	_intercepting = false
+	if mode != Mode.FLANK and (not seen or engine or _last_seen.distance_to(_watch_at) > 2.5):
+		_watch_at = _last_seen if seen and not engine else Vector3.INF
+		_held_for = 0
 	if distance < 7 and seen:
 		mode = Mode.HUNT
 		super()
 		return
 	state = State.COMBAT
 	_sees = seen
+	if mode == Mode.FLANK:
+		# Não troca de lado quando a mira acompanha a corrida. Se o jogador
+		# abandonar a posição, volta a antecipar o deslocamento.
+		if _flank_left > 0 and not engine and _last_seen.distance_to(_watch_at) < 5 and global_position.distance_to(_destination) > 1.5:
+			return
+	elif seen and not engine and _held_for >= 1.6 and _flank_cd <= 0 and distance >= 10 and distance <= 35:
+		if _try_flank():
+			return
 	if seen or engine:
 		mode = Mode.INTERCEPT if distance > 13 else Mode.HUNT
 		_seek(_predicted if mode == Mode.INTERCEPT else _last_seen)
@@ -164,8 +185,47 @@ func _decide() -> void:
 		_seek(_last_seen)
 
 
+func _try_flank() -> bool:
+	var map := get_world_3d().navigation_map
+	var axis := global_position - _last_seen
+	axis.y = 0
+	var side := axis.normalized().cross(Vector3.UP)
+	var facing := Vector3.FORWARD.rotated(Vector3.UP, player.yaw)
+	var best := Vector3.INF
+	var score := -INF
+	# Só calcula os dois caminhos ao decidir a manobra. Prefere cobertura
+	# e o lado oposto à mira, sem entrar em becos ou dar uma volta longa.
+	for sign_side: int in [-1, 1]:
+		var goal := _last_seen + side * sign_side * 12
+		var path := NavigationServer3D.map_get_path(map, global_position, goal, true)
+		if path.is_empty() or path[-1].distance_to(goal) > 2:
+			continue
+		var length := 0.0
+		for i in range(1, path.size()):
+			length += path[i - 1].distance_to(path[i])
+		if length > global_position.distance_to(goal) + 6:
+			continue
+		var value := -length - facing.dot(path[-1] - _last_seen)
+		if not _clear_line(player.eyes(), path[-1] + Vector3.UP * 2):
+			value += 10
+		if value > score:
+			score = value
+			best = path[-1]
+	_held_for = 0
+	if not best.is_finite():
+		_flank_cd = 3
+		return false
+	mode = Mode.FLANK
+	_watch_at = _last_seen
+	_flank_left = 4.5
+	_flank_cd = 14
+	_seek(best)
+	changed.emit("O Paciente Zero está dando a volta! Mude de posição.")
+	return true
+
+
 func _pace() -> float:
-	if _intercepting or mode == Mode.RETREAT:
+	if _intercepting or mode in [Mode.RETREAT, Mode.FLANK]:
 		return 10.5
 	if mode == Mode.INTERCEPT:
 		return 8.35

@@ -1058,8 +1058,17 @@ func _quarantine() -> void:
 	await _use_island(W.RADIO, "sirene", 0.6)
 	check("desvia só a horda", m.siren_used and not m._horn.enabled and z.lure_left <= 0 and main.enemies.any(func(e: Infected) -> bool: return e.lure_left > 0))
 	await _use_island(m.turret.position, "metralhadora", 0.3)
-	await hold("fire", 0.2)
+	var target := m._spawn(Infected.Stage.WALKER, m.turret.position + Vector3.FORWARD * 8)
+	target.mutate()
+	await wait(0.45)
+	var sight := target.body.head.global_position + Vector3.UP * 0.06 - player.camera.global_position
+	player.yaw = atan2(-sight.x, -sight.z)
+	player.pitch = atan2(sight.y, Vector2(sight.x, sight.z).length())
+	m.turret.mg_spread = 0
+	await calm_wait(0.3)
+	await hold("fire", 0.05)
 	check("metralhadora montada", player.vehicle == m.turret and m.turret.heat > 0)
+	check("metralhadora também impede a mutação com um tiro na cabeça", not target.is_alive())
 	if player.vehicle:
 		player.leave()
 	check("defesa dura dois minutos", m.remaining > 114 and not m._board.enabled)
@@ -1079,9 +1088,14 @@ func _quarantine() -> void:
 	await _load_main()
 	m = main.mission
 	check("reinício solo sem estado residual", not main.squad and not m.zero and not m.siren_used and m.infection == 0)
+	player.safe = true
+	freeze(true)
+	await _quarantine_scream(m)
 	m._start_power()
 	m._get_card()
 	m._release()
+	freeze(true)
+	await _quarantine_flank(m.zero)
 	m.zero.take_damage(4000, player.position)
 	check("chefe pode morrer e não impede a fuga", m.patient_dead and 0 in m.secrets and m._radio.enabled)
 	for i in 9:
@@ -1089,6 +1103,67 @@ func _quarantine() -> void:
 	check("infecção máxima provoca derrota", main.finished and not main._won)
 	Game.operation = null
 	Game.night = false
+
+
+func _quarantine_scream(m: QuarantineMission) -> void:
+	const PAD := QuarantineWorld.PAD
+	place(PAD + Vector3(0, 0.1, 3.6), PAD + Vector3.UP * 1.1)
+	var first := m._spawn(Infected.Stage.SCREAMER, PAD + Vector3(4, 0, -4))
+	await wait(0.5)
+	check("gritador avisa antes de chamar", first.windup > 0 and first._shrieking)
+	first.take_damage(25, player.position)
+	await wait(1.8)
+	check("acerto forte interrompe o grito", first.windup <= 0 and m._scream_left <= 0)
+	first.take_damage(200, player.position)
+	var pack: Array[Infected] = []
+	for offset: Vector3 in [Vector3(-1.6, 0, -0.6), Vector3(0, 0, -0.25), Vector3(1.6, 0, -1), Vector3(-6, 0, -2)]:
+		var walker := m._spawn(Infected.Stage.WALKER, PAD + offset)
+		walker.set_physics_process(false)
+		pack.append(walker)
+	var lured := m._spawn(Infected.Stage.WALKER, PAD + Vector3(1, 0, -4))
+	lured.divert(QuarantineWorld.TOWER, 12)
+	var caller := m._spawn(Infected.Stage.SCREAMER, PAD + Vector3(-0.8, 0, -3))
+	var total: int = main.enemies.size()
+	await wait(2.1)
+	check("grito transforma os três mais próximos sem somar reforços", pack[0].turning > 0 and pack[1].turning > 0
+		and pack[2].turning > 0 and pack[3].turning == 0 and main.enemies.size() == total)
+	check("sirene tem prioridade sobre a mutação", lured.lure_left > 0 and lured.turning == 0)
+	caller.set_physics_process(false)
+	for i in 3:
+		pack[i].set_physics_process(true)
+	pack[0].take_damage(30, player.position)
+	await wait(0.45)
+	await shot("zona_mutacao")
+	var victim := pack[1]
+	check("o tronco não conta como cabeça na mutação", not victim.is_head(victim.global_position + Vector3.UP * 0.8))
+	aim_at(victim.body.head.global_position + Vector3.UP * 0.06)
+	await wait(0.1)
+	press("fire")
+	await wait(0.05)
+	release("fire")
+	check("um tiro na cabeça abaixada interrompe a mutação", not victim.is_alive())
+	await wait(2.55)
+	check("corredor preserva o dano recebido", pack[0].stage == Infected.Stage.RUNNER and pack[0].health == Infected.LIFE[Infected.Stage.RUNNER] - 30)
+	freeze(true)
+
+
+func _quarantine_flank(z: PatientZero) -> void:
+	const PAD := QuarantineWorld.PAD
+	place(PAD, PAD + Vector3(10, 1.3, -4))
+	z.global_position = PAD + Vector3.FORWARD * 32
+	z.reset_physics_interpolation()
+	z.set_physics_process(true)
+	await wait(1.0)
+	check("observa antes de flanquear", z.mode != PatientZero.Mode.FLANK)
+	await wait(1.3)
+	check("flanqueia pelo lado oposto à mira", z.mode == PatientZero.Mode.FLANK and z._destination.x < PAD.x - 8, str(z._destination))
+	var side := z._destination
+	aim_at(PAD + Vector3(-10, 1.3, -4))
+	await wait(0.55)
+	check("mantém o flanco e se desloca pela ilha", z._destination == side and z.position.x < PAD.x - 2, str(z.position))
+	place(PAD + Vector3(7, 0.1, 3), z.mouth())
+	await wait(0.45)
+	check("retoma a perseguição se o alvo mudar de posição", z.mode != PatientZero.Mode.FLANK and z._destination.distance_to(player.position) < 2)
 
 
 func _city() -> void:

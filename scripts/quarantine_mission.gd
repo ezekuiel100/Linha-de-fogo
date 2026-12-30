@@ -6,6 +6,8 @@ const Island := preload("res://scripts/quarantine_world.gd")
 const Form := Infected.Stage
 const DEFENSE := 120.0
 const MAX_ACTIVE := 44
+const SCREAM_RADIUS := 22.0
+const SCREAM_TARGETS := 3
 const WAVES := [120, 105, 90, 75, 60, 45, 30, 18, 9]
 enum Phase { EXPLORE, ESCAPE, DEFEND, BOARD }
 var phase := Phase.EXPLORE
@@ -200,12 +202,28 @@ func _tree_falls() -> void:
 		Sfx.play_at("zm_stomp", PatientZero.ROAD_CUT, 7))
 
 
-func _scream() -> void:
-	if main.finished or _scream_left > 0:
+func _scream(source: Infected) -> void:
+	if main.finished or settled or _scream_left > 0:
 		return
 	_scream_left = 10
-	_hud.banner("Gritador! Os infectados ouviram o chamado.")
-	_reinforce(3, Form.RUNNER)
+	# Cada mutação ocupa o lugar de um reforço. A sirene mantém a prioridade.
+	var nearby: Array[Infected] = []
+	var origin := source.global_position
+	for e: Infected in main.enemies:
+		if e.stage != Form.WALKER or e.turning > 0 or e.lure_left > 0 or e.stationary:
+			continue
+		if origin.distance_to(e.global_position) <= SCREAM_RADIUS:
+			nearby.append(e)
+	nearby.sort_custom(func(a: Infected, b: Infected) -> bool:
+		return origin.distance_squared_to(a.global_position) < origin.distance_squared_to(b.global_position))
+	var count := mini(SCREAM_TARGETS, nearby.size())
+	for i in count:
+		nearby[i].mutate()
+	_reinforce(SCREAM_TARGETS - count, Form.RUNNER)
+	if count > 0:
+		_hud.banner("O grito provoca mutações! Mire na cabeça.")
+	else:
+		_hud.banner("Gritador! Os infectados ouviram o chamado.")
 
 
 func _reinforce(count: int, form: Infected.Stage) -> void:

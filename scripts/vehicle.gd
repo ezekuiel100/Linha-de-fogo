@@ -196,7 +196,8 @@ func _fire_machine_gun(delta: float) -> void:
 			var damage := mg_damage
 			if hit.collider is PatientZero:
 				damage *= hit.collider.bullet_scale(to)
-			hit.collider.take_damage(damage, global_position)
+			var head: bool = hit.collider is Infected and hit.collider.is_head(to)
+			hit.collider.take_damage(damage, global_position, head)
 			Fx.root.impact(to, hit.normal, Color(0.5, 0.08, 0.06))
 			var kills: Array[bool] = [not hit.collider.is_alive()]
 			hit_result.emit(kills)

@@ -77,7 +77,7 @@ const ALL: Array[Dictionary] = [
 		"title": "Operação Zona Morta", "feature": "Sobrevivência", "loadout": true,
 		"night_only": true, "optional": true, "weather": Night.STORM, "controls": ON_FOOT,
 		"text": "Ilha do Farol, 02h30. Pegue o cartão na delegacia e ligue o gerador. Recupere a amostra no laboratório e volte ao heliponto pela mata ou de caminhão. Defenda o pouso por dois minutos.",
-		"night_hint": "Os infectados seguem o barulho. Ligue a sirene do farol pelo rádio para desviar a horda. O Paciente Zero se cura escondido. Acerte a parte luminosa do peito ou escape.",
+		"night_hint": "O grito causa mutações. Atire quando a garganta brilhar. Use a sirene do farol para desviar a horda. O Paciente Zero se cura escondido. Mire no peito luminoso ou fuja.",
 		"order": "Procure a delegacia e o gerador. Use {night_vision} para enxergar na neblina.",
 		"won": "Equipe extraída com a amostra.",
 		"lost": "A ilha continua em quarentena.",

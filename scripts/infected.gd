@@ -8,9 +8,10 @@ const LIFE := [75, 85, 115, 370, 55, 165, 1850]
 const SPEED := [2.4, 6.7, 3.5, 4.35, 2.8, 3.35, 5.6]
 const SIZE := [1.0, 1.0, 1.14, 1.53, 1.0, 1.0, 2.1]
 const BITE := [10, 9, 11, 24, 8, 15, 35]
+const TURN_TIME := 2.8
 
 signal bitten(victim: Node)
-signal screamed
+signal screamed(source: Infected)
 
 var stage: Stage
 var body: InfectedBody
@@ -57,6 +58,7 @@ func _ready() -> void:
 	_destination = _home
 	_think = randf_range(0.0, 0.22)
 	_sway = randf_range(-1, 1)
+	body.time = _sway * PI
 	_target = player
 	var toward := player.global_position - global_position
 	rotation.y = atan2(-toward.x, -toward.z)
@@ -76,6 +78,9 @@ func raised_alarm() -> bool:
 
 
 func is_head(point: Vector3) -> bool:
+	# Ao se dobrar, a cabeça desce quase meio metro.
+	if turning > 0:
+		return absf(point.y - body.head.global_position.y - 0.06) < 0.22
 	return point.y - global_position.y > (0.62 if stage == Stage.CRAWLER else 1.39 * SIZE[stage])
 
 
@@ -138,7 +143,9 @@ func divert(to: Vector3, seconds: float) -> void:
 
 func mutate() -> void:
 	if stage == Stage.WALKER and is_alive() and turning <= 0:
-		turning = 2.8
+		turning = TURN_TIME
+		windup = 0
+		swing = 0
 		body.growth.show()
 		Sfx.play_at("zm_turn", global_position, -3, 35)
 
@@ -178,6 +185,7 @@ func _decide() -> void:
 		if stage == Stage.SCREAMER and _scream_cd <= 0 and _cooldown <= 0:
 			_shrieking = true
 			windup = 1.65
+			Sfx.play_at("zm_turn", mouth(), 0, 40)
 			return
 		if dist <= _reach() and _cooldown <= 0:
 			_striking_at = _target.global_position
@@ -213,7 +221,7 @@ func _strike() -> void:
 		_scream_cd = 12
 		Sfx.play_at("zm_scream", mouth(), 3, 90)
 		get_tree().call_group("enemies", "hear", global_position, 67.0)
-		screamed.emit()
+		screamed.emit(self)
 		return
 	swing = 0.36
 	_cooldown = 2.6 if stage == Stage.ZERO else 1.35
@@ -259,10 +267,12 @@ func _physics_process(delta: float) -> void:
 			return
 	var dir := Vector3.ZERO
 	if turning > 0:
-		turning -= delta
-		if turning <= 0:
+		turning = maxf(0, turning - delta)
+		if turning == 0:
+			# A transformação não apaga o dano recebido durante o aviso.
+			health += LIFE[Stage.RUNNER] - LIFE[stage]
 			stage = Stage.RUNNER
-			health = LIFE[stage]
+			_think = 0
 			hear(player.global_position, INF)
 	elif windup > 0:
 		windup -= delta

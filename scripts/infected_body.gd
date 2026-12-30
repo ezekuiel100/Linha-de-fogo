@@ -14,6 +14,7 @@ var head := Node3D.new()
 var legs: Array[Node3D] = []
 var hands: Array[Node3D] = []
 var growth := Node3D.new()
+var fissures: Array[MeshInstance3D] = []
 var heart: MeshInstance3D
 var jaw: MeshInstance3D
 var time := 0.0
@@ -60,6 +61,17 @@ func _init(stage: int) -> void:
 		for j in 2:
 			var plate := Kit.box(growth, Vector3(0.14, 0.26, 0.25), Vector3(s * (chest_width / 2 - 0.04), 0.46 + j * 0.13, 0.12), PLATE, Vector3(-0.45, 0, -s * 0.37))
 			plate.scale *= 1.2 if heavy else 0.7
+		if stage in [Infected.Stage.WALKER, Infected.Stage.RUNNER]:
+			# A crista nasce junto à ombreira e deixa a cabeça livre para a mira.
+			var ridge := Node3D.new()
+			growth.add_child(ridge)
+			ridge.position = Vector3(s * 0.21, 0.49, 0.02)
+			ridge.rotation = Vector3(0.42, 0, -s * 0.65)
+			Kit.cylinder(ridge, 0.01, 0.13, 0.52, Vector3.UP * 0.2, PLATE, Vector3.ZERO, 5)
+			Kit.cylinder(ridge, 0.01, 0.09, 0.31, Vector3(s * 0.14, 0.09, 0.02), BOOT, Vector3(0.25, 0, -s * 0.62), 5)
+			var fissure := Kit.cylinder(ridge, 0.006, 0.04, 0.32, Vector3(0, 0.15, -0.09), BAND, Vector3(0.2, 0, 0), 4)
+			fissure.material_override = Kit.mat(Color("ff571f"), 1.7)
+			fissures.append(fissure)
 		if heavy and (zero or s < 0):
 			arm.scale = Vector3(1.6, 1.35, 1.6)
 			Kit.box(arm, Vector3(0.35, 0.29, 0.39), Vector3(0.04 * s, 0.06, 0), Color("494659"), Vector3(-0.25, s * 0.25, -s * 0.29))
@@ -90,9 +102,10 @@ func pose(delta: float, stage: int, speed: float, windup: float, turning: float,
 	var run := stage == Infected.Stage.RUNNER
 	var low := stage == Infected.Stage.CRAWLER
 	var yell := stage == Infected.Stage.SCREAMER and windup > 0
+	var lift := minf(windup, 0.7) if yell else windup
 	var step := sin(stride) * minf(speed / 4, 1)
 	spine.position.y = 0.33 if low else 0.86 + absf(step) * 0.048 - turning * 0.36
-	spine.rotation.x = (-1.15 if low else -0.52 if run else -0.12) + windup * 0.27 - turning * 0.35 - swing * 0.34
+	spine.rotation.x = (-1.15 if low else -0.52 if run else -0.12) + lift * 0.27 - turning * 0.35 - swing * 0.34
 	spine.rotation.z = 0.055 * sin(time * 2.1) + turning * 0.15 * sin(time * 33)
 	head.rotation.x = 0.9 if low or yell else 0.26 if run else 0.03
 	head.rotation.z = 0.24 if stage == Infected.Stage.WALKER else 0.0
@@ -101,7 +114,12 @@ func pose(delta: float, stage: int, speed: float, windup: float, turning: float,
 		var s := 2 * i - 1
 		legs[i].position.y = spine.position.y
 		legs[i].rotation.x = -1.21 if low else step * s * 0.76 + turning * s * 0.9
-		hands[i].rotation.x = (1.75 if low else 0.42 if run else 0.58) - step * s * 0.59 + windup * 1.9 + swing
+		hands[i].rotation.x = (1.75 if low else 0.42 if run else 0.58) - step * s * 0.59 + lift * 1.9 + swing
 		hands[i].rotation.z = s * (0.21 + (0.7 if yell else 0.0))
+	if growth.visible and not fissures.is_empty():
+		var pulse := 1.0 + turning * (0.6 + 0.55 * sin(time * 13))
+		for fissure in fissures:
+			fissure.scale = Vector3(pulse, 1, pulse)
 	if heart:
-		heart.scale = Vector3.ONE * (1.3 if windup > 0 or swing > 0 else 0.38)
+		var size := 1.3 if windup > 0 or swing > 0 else 0.38
+		heart.scale = Vector3.ONE * (1.6 + 0.3 * sin(time * 19) if yell else size)
