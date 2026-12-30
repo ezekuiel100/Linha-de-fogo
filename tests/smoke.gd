@@ -1092,9 +1092,42 @@ func _quarantine() -> void:
 		m._bite(main.squad.members[0])
 	check("aliado infectado deixa o esquadrão", main.squad.members[0].health == 0 and not main.squad.members[0].is_in_group("squad"))
 	await shot("zona_pouso")
+	m._bite(main.squad.members[1])
+	m._bite(main.squad.members[2])
+	m._bite(main.squad.members[2])
+	main.hud.toggle_night_vision()
 	await _use_island(W.PAD, "embarcar", 0.7)
-	await wait(3.5)
+	if not m.flight:
+		check("iniciou a decolagem", false)
+		return
+	var f := m.flight
+	var time_at_pad: float = main._time
+	check("embarcam só os sobreviventes", m.airframe.passengers.size() == 2 and f.patient == Progress.Roster.surname(main.squad.members[2].soldier_id))
+	check("mesma amostra na cabine", m.island.sample_model.visible and m.island.sample_model.get_parent() == m.airframe)
+	await tap("night_vision")
+	check("voo sem visor nem painel de combate", main.hud.in_transit and not main.hud.night_vision_on() and not main.hud._canvas.visible)
+	await wait(2.0)
+	check("transmissão da Central", f._audio.stream == load(f.RADIO))
+	await shot("zona_decolagem")
+	main._pause()
+	var paused_at := f.elapsed
+	await tap("jump")
+	check("pausa também suspende o voo", f.elapsed == paused_at and not main.finished)
+	main._resume()
+	await tap("camera")
+	check("câmera alternativa no resgate", f._cabin)
+	await tap("camera")
+	await wait(f.RESPONSE + 0.33 - f.elapsed)
+	check("tosse do aliado mais exposto", f._audio.stream == load(f.COUGH) and f._subject == m.airframe.passengers[0] and f._subject.torso.rotation.x < -0.25)
+	await shot("zona_cabine")
+	await wait(2.7)
+	check("tempo da missão parou no embarque", not main.finished and main._time == time_at_pad)
+	await shot("zona_continua")
+	await wait(2.6)
 	check("extração sem matar o chefe", main.finished and main._won and z.is_alive() and player.seat != null)
+	check("resultado depois da cena", main.hud.screen is ResultMenu and not main.hud.in_transit and not m._air_sound.playing)
+	await shot("zona_resultado")
+	await _quarantine_passengers()
 	Game.operation = Game.Plan.new(6, true)
 	Game.operation.soldiers.fill("")
 	await _load_main()
@@ -1116,6 +1149,44 @@ func _quarantine() -> void:
 	check("infecção máxima provoca derrota", main.finished and not main._won)
 	Game.operation = null
 	Game.night = false
+
+
+func _quarantine_passengers() -> void:
+	for solo in [false, true]:
+		Game.operation = Game.Plan.new(6, true)
+		if solo:
+			Game.operation.soldiers.fill("")
+		await _load_main()
+		var m: QuarantineMission = main.mission
+		freeze(true)
+		player.safe = true
+		m._get_card()
+		m._start_power()
+		m._release()
+		m._defend()
+		m.remaining = 0
+		await wait(0.1)
+		freeze(true)
+		m._bite(player)
+		if not solo:
+			m._bite(main.squad.members[0])
+			m._kits[2].used.emit()
+			m._bite(main.squad.members[1])
+			main.squad.members[1].take_damage(500)
+		m._extract()
+		var f := m.flight
+		m._extract()
+		check("um voo por tentativa", m.flight == f and not main.finished)
+		await wait(f.RESPONSE + 0.33)
+		if solo:
+			check("tosse do jogador em missão solo", f.patient == "Você" and not f._subject and f._audio.stream == load(f.COUGH) and m.airframe.passengers.is_empty())
+			await shot("zona_solo")
+		else:
+			check("tratados e baixas não provocam tosse", f.patient.is_empty() and f._audio.stream == Sfx.stream("click") and m.airframe.passengers.size() == 2)
+			await shot("zona_equipe")
+		await tap("jump")
+		await wait(0.8)
+		check("pular encerra áudio e preserva a vitória", main.finished and main._won and main.hud.screen is ResultMenu and not f._audio.playing and not m._air_sound.playing)
 
 
 func _quarantine_scream(m: QuarantineMission) -> void:

@@ -33,7 +33,7 @@ const HIDES := [Vector3(53, 0, -80), Vector3(22, 0, -50), Vector3(75, 0, -46),
 	Vector3(-39, 0, 25), Vector3(-56, 0, -14), Vector3(-81, 0, 52)]
 
 var card_model: MeshInstance3D
-var sample_model: Node3D
+var sample_model: MeshInstance3D
 var film := Node3D.new()
 var lab_lights := Node3D.new()
 var power_light := Node3D.new()

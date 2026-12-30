@@ -3,6 +3,7 @@ extends Mission
 ## O estado da ilha pertence à tentativa. Baixas, mutações e o desvio da
 ## sirene não passam para a próxima partida.
 const Island := preload("res://scripts/quarantine_world.gd")
+const Flight := preload("res://scripts/quarantine_flight.gd")
 const Form := Infected.Stage
 const DEFENSE := 120.0
 const MAX_ACTIVE := 44
@@ -16,6 +17,7 @@ var truck: PatrolVehicle
 var turret: Emplacement
 var zero: PatientZero
 var airframe: Airframe
+var flight: Flight
 var power := false
 var card := false
 var connected := false
@@ -300,6 +302,7 @@ func _defense(delta: float) -> void:
 		_air_sound.stream = Sfx.stream("rotor")
 		_air_sound.bus = Settings.EFFECTS
 		_air_sound.unit_size = 12
+		_air_sound.max_db = -6
 		airframe.add_child(_air_sound)
 		_air_sound.play()
 		_hud.banner("Resgate à vista! Reúna o esquadrão.")
@@ -322,24 +325,44 @@ func _extract() -> void:
 	_player.safe = true
 	for e: Infected in main.enemies:
 		e.set_physics_process(false)
+	# O primeiro lugar da direita fica em foco na decolagem. Quem já caiu
+	# não embarca, mesmo que ainda tenha uma entrada na tabela de exposição.
+	var survivors: Array[SquadMember] = []
 	if main.squad:
 		main.squad.stand_down()
 		for ally: SquadMember in main.squad.members:
 			if ally.health > 0:
-				ally.hide()
-				airframe.take_aboard(SoldierBody.ally(ally.role), 1)
+				survivors.append(ally)
+	survivors.sort_custom(func(a: SquadMember, b: SquadMember) -> bool:
+		return _exposure.get(a, 0) > _exposure.get(b, 0))
+	for ally in survivors:
+		var body := SoldierBody.ally(SquadMember.KINDS[ally.role])
+		body.equip_squad(ally.gear, ally.role == SquadMember.Role.MEDIC)
+		airframe.take_aboard(body, 1)
+	var sick := ""
+	if not survivors.is_empty() and _exposure.get(survivors[0], 0) > 0:
+		sick = Progress.Roster.surname(survivors[0].soldier_id)
 	var seat := Node3D.new()
-	seat.position = Vector3(-1.1, 1.65, 0)
+	seat.position = Flight.EYE
 	airframe.add_child(seat)
 	_player.board(seat)
-	_player.yaw = PI / 2
-	_player.pitch = -0.34
 	_hud.markers.clear()
-	_hud.set_objectives("AMOSTRA A BORDO", [])
-	_hud.banner("Amostra a bordo. Voltando à base.")
-	var takeoff := create_tween()
-	takeoff.tween_property(airframe, "position", Island.PAD + Vector3(0, 23, -21), 3.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	takeoff.tween_callback(completed.emit)
+	if _hud.night_vision_on():
+		_hud.toggle_night_vision()
+	_hud.in_transit = true
+	_hud.hide_menu()
+	var layer := CanvasLayer.new()
+	layer.layer = 0
+	add_child(layer)
+	flight = Flight.new()
+	layer.add_child(flight)
+	flight.done.connect(_end_flight, CONNECT_ONE_SHOT)
+	flight.begin(airframe, _air_sound, island.sample_model, sick, infection > 0)
+
+
+func _end_flight() -> void:
+	_hud.in_transit = false
+	completed.emit()
 
 
 func enemy_down(e: Enemy, _called: bool) -> void:

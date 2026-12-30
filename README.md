@@ -402,6 +402,10 @@ Selecione **Zona Morta → Só à noite** na tela inicial ou escolha **Operaçã
 4. Atravesse a mata pelo cemitério ou use o caminhão da garagem na estrada leste. **F1** reúne a equipe para embarcar. Desvie pelo acostamento se o chefe derrubar uma árvore. As caixas médicas verdes na clínica, no gerador e no heliponto tratam infecção. Cada caixa vale uma vez. A 100% de infecção, um aliado se transforma ou, se for você, a missão termina em derrota.
 5. Chame o resgate pelo rádio e sobreviva por dois minutos. Use **E** para assumir ou deixar a metralhadora e o botão esquerdo para disparar. Se preparou o farol, use o rádio outra vez para atrair parte da horda por 30 segundos. Assim que o helicóptero pousar, segure **E** no centro da pista.
 
+No voo de volta, a Central pede uma confirmação pelo rádio. A cena muda conforme a infecção de quem embarcou. Se quiser sair da ilha sem sintomas, confira o estado da equipe antes de usar a última caixa médica. Ela trata todos os aliados e reduz sua infecção em 60 pontos.
+
+Use **V** para trocar de câmera, **Esc** para pausar ou **Espaço** para pular a cena. O relógio para no embarque. Assistir até o fim ou pular dá a mesma recompensa.
+
 #### Como despistar o Paciente Zero
 
 Quando perde você de vista, o chefe verifica o último lugar onde viu você e tenta prever a rota até o heliponto. Corridas, disparos, explosões e o motor do caminhão podem denunciar sua posição. Ao chamar o resgate, o rádio também revela o destino.
@@ -561,6 +565,7 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/ally.gd` | Movimento e modelo dos aliados e comportamento da equipe de resgate |
 | `scripts/squad.gd` e `scripts/squad_member.gd` | Formação, ordens, combate, cura e baixas |
 | `scripts/squad_radio.gd` e `audio/radio` | Falas do esquadrão geradas com Kokoro em português brasileiro, com filtro de rádio |
+| `scripts/quarantine_flight.gd` e `audio/radio/zm_*.ogg` | Voo de resgate da Zona Morta, com mensagens por escrito e efeitos de rádio e tosse gerados com Sound e editados com FFmpeg |
 | `scripts/soldier_body.gd` | Modelo de soldado, comum a inimigos e aliados |
 | `scripts/hud.gd` | Interface e menus |
 | `scripts/game.gd` | Preferências e estado que passa de uma missão para outra |
@@ -656,7 +661,7 @@ Use `--part=shadow` para conferir o visor, a cópia dos dados e a extração com
 
 Use `--part=city` para testar a Cidade de dia e acrescente `--night` para repetir à noite. O teste cobre a escolta, o embarque parcial e completo, a perda de um civil, a atuação do esquadrão e o combate na avenida.
 
-Use `--part=quarantine` para testar a operação noturna, o grito e as mutações, a perseguição, o flanco e o recuo do Paciente Zero, o sino, a sirene, o caminhão, a metralhadora, as ondas e a extração. O teste adianta o relógio entre ondas. Com vídeo, `--part=title_views --only-quarantine` refaz apenas o cartão da Zona Morta.
+Use `--part=quarantine` para testar a operação noturna, o grito e as mutações, a perseguição, o flanco e o recuo do Paciente Zero, o sino, a sirene, o caminhão, a metralhadora, as ondas e a extração. O teste adianta o relógio entre ondas. Também verifica o voo com um aliado infectado, a equipe tratada e o jogador sozinho, além da pausa e dos atalhos de câmera e de pular a cena. Com vídeo, `--part=title_views --only-quarantine` refaz apenas o cartão da Zona Morta.
 
 Para conferir no Godot os onze ambientes, o visor e as câmeras dos veículos, rode o teste abaixo com vídeo. A opção `--profile-weather` também registra a mediana do tempo de 60 quadros por condição na posição de teste. É uma amostra local, sem combate.
 

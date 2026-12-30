@@ -235,7 +235,7 @@ func _watch_dossiers() -> void:
 func _input(event: InputEvent) -> void:
 	if not ready_to_play or finished:
 		return
-	if event.is_action_pressed("night_vision") and Game.night and not trip and not get_tree().paused:
+	if event.is_action_pressed("night_vision") and Game.night and not hud.in_transit and not get_tree().paused:
 		hud.toggle_night_vision()
 	if event.is_action_pressed("pause") and Game.briefing_seen:
 		if get_tree().paused:
