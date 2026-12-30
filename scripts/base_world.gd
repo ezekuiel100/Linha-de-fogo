@@ -4,6 +4,7 @@ extends SeaWorld
 
 const Island := preload("res://scripts/island_base.gd")
 var island := Island.new()
+var field := TrainingField.new()
 
 var interior: BaseInterior
 var traffic: DeckTraffic
@@ -18,12 +19,24 @@ func _configure() -> void:
 func height(x: float, z: float) -> float:
 	if absf(x - Island.ORIGIN.x) <= 62 and absf(z) <= 98:
 		return Island.ORIGIN.y
+	if TrainingField.covers(x, z):
+		return TrainingField.height(x, z)
+	return super(x, z)
+
+
+## O que os aviões precisam sobrevoar, com as construções das duas ilhas.
+func top(x: float, z: float) -> float:
+	if absf(x - Island.ORIGIN.x) <= 72 and absf(z) <= 108:
+		return Island.ORIGIN.y + 28.0
+	if TrainingField.covers(x, z, 10.0):
+		return TrainingField.ORIGIN.y + 34.0
 	return super(x, z)
 
 
 func _build() -> void:
 	island.position = Island.ORIGIN
 	add_child(island)
+	add_child(field)
 	carrier = BaseCarrier.new()
 	add_child(carrier)
 	interior = BaseInterior.new()

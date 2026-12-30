@@ -53,6 +53,10 @@ const PAY_FIRST := Vector2i(300, 200)
 const PAY_SECRET := Vector2i(150, 200)
 const PAY_DOSSIER := Vector2i(50, 100)
 const MEDAL_CASH := 150
+
+## Provas do treinamento de veículos: tempo, em segundos, para ouro, prata e bronze.
+const TRIALS := {"tanque": [110.0, 150.0, 210.0], "helicoptero": [100.0, 135.0, 195.0], "caca": [110.0, 150.0, 210.0]}
+const GRADES: Array[String] = ["Ouro", "Prata", "Bronze"]
 const PROMOTION_CASH := 200
 
 
@@ -89,6 +93,22 @@ static func cash(n: int) -> String:
 
 static func clock(seconds: float) -> String:
 	return "%d:%02d" % [int(seconds) / 60, int(seconds) % 60]
+
+
+## Posição em GRADES do tempo de uma prova, ou -1 abaixo do bronze ou sem tempo.
+static func grade(trial: String, seconds: float) -> int:
+	if seconds <= 0.0:
+		return -1
+	for i in GRADES.size():
+		if seconds <= TRIALS[trial][i]:
+			return i
+	return -1
+
+
+## Tempo de prova, com décimos.
+static func lap(seconds: float) -> String:
+	var tenths := int(seconds * 10.0)
+	return "%d:%02d,%d" % [tenths / 600, tenths / 10 % 60, tenths % 10]
 
 
 static func gun_id(index: int) -> String:

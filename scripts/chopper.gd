@@ -3,6 +3,9 @@ extends Aircraft
 ## Helicóptero de combate: voo assistido, metralhadora no nariz, foguetes e iscas.
 ## Quem dirige (jogador ou ChopperAI) só preenche move, heading, aim_point e os gatilhos.
 
+## Bateu em algo com força.
+signal bumped
+
 const SPEED := 32.0
 const SURGE := 1.45
 const BACK := 17.0
@@ -30,6 +33,8 @@ var rocket_damage := 130.0
 var rockets := ROCKETS
 ## Fica no chão enquanto a equipe desce.
 var unloading := false
+## Área de voo, em (x, z). Vazia, vale o limite do mapa.
+var area := Rect2()
 var paint := Color(0.3, 0.35, 0.27)
 
 var _airframe: Airframe
@@ -205,6 +210,7 @@ func _fly(delta: float) -> void:
 			velocity += hit.get_normal() * impact * 0.5
 			take_damage((impact - SAFE_IMPACT) * 9.0, hit.get_position())
 			Sfx.play_at("crack", hit.get_position(), 4.0)
+			bumped.emit()
 
 	# O corpo inclina conforme o movimento, como num helicóptero de verdade.
 	var local := facing.inverse() * velocity
@@ -232,9 +238,13 @@ func _terrain_assist(flat: Vector3) -> float:
 
 ## O limite do mapa freia aos poucos, sem parede.
 func _keep_inside() -> void:
+	var zone := area if area.has_area() else Rect2(-world.limit, -world.limit, world.limit * 2.0, world.limit * 2.0)
+	var middle := Vector3(zone.get_center().x, 0, zone.get_center().y)
+	var reach := Vector3(zone.size.x, 0, zone.size.y) / 2.0
 	for axis: int in [Vector3.AXIS_X, Vector3.AXIS_Z]:
-		var over := absf(global_position[axis]) - (world.limit - 6.0)
-		if over > 0.0 and velocity[axis] * global_position[axis] > 0.0:
+		var at := global_position[axis] - middle[axis]
+		var over := absf(at) - (reach[axis] - 6.0)
+		if over > 0.0 and velocity[axis] * at > 0.0:
 			velocity[axis] = lerpf(velocity[axis], 0.0, clampf(over / 6.0, 0.0, 1.0))
 
 

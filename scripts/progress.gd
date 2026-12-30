@@ -25,6 +25,7 @@ const MEDALS: Array[Dictionary] = [
 	{"name": "Olho de Águia", "text": "Acerte 25 tiros na cabeça", "count": "headshots", "goal": 25, "ribbon": Color("e07b2c")},
 	{"name": "Quebra-aço", "text": "Destrua 40 veículos e canhões", "count": "wrecks", "goal": 40, "ribbon": Color("5b6470")},
 	{"name": "Mestre de Tiro", "text": "Faça 600 pontos no desafio do treino", "count": "range_best", "goal": 600, "ribbon": Color("d8c13a")},
+	{"name": "Piloto Completo", "text": "Ganhe ouro nas três provas de veículos", "count": "trials", "goal": 3, "ribbon": Color("3f8f8a")},
 	{"name": "Três Estrelas", "text": "Consiga três estrelas em uma missão", "count": "perfect", "goal": 1, "ribbon": Color("c99a2e")},
 	{"name": "Constelação", "text": "Consiga todas as estrelas, de dia e à noite", "count": "stars", "goal": 0, "ribbon": Color("3b57a8")},
 	{"name": "Segundas Intenções", "text": "Cumpra todos os objetivos secretos", "count": "secrets", "goal": 0, "ribbon": Color("5d3f73")},
@@ -44,6 +45,10 @@ var stars := {}
 ## Dificuldades já vencidas, um bit para cada, com as mesmas chaves.
 var levels := {}
 var range_best := 0
+## Melhor tempo em cada prova de veículos, com as chaves de Career.TRIALS.
+var trials := {}
+## Exercícios de veículos já concluídos, como "tanque_pista".
+var lessons: Array[String] = []
 var xp := 0
 var cash := 0
 ## Compras: ver gun_id() e part_id() em career.gd e os `id` de Career.GEAR.
@@ -77,12 +82,13 @@ func load_from(path: String) -> bool:
 		return false
 	for key: String in EMPTY:
 		stats[key] = cfg.get_value("numeros", key, EMPTY[key])
-	for part: Array in [["missoes", clears], ["estrelas", stars], ["dificuldades", levels]]:
+	for part: Array in [["missoes", clears], ["estrelas", stars], ["dificuldades", levels], ["provas", trials]]:
 		part[1].clear()
 		for key in (cfg.get_section_keys(part[0]) if cfg.has_section(part[0]) else PackedStringArray()):
 			part[1][key] = cfg.get_value(part[0], key)
 	range_best = int(cfg.get_value("base", "treino", 0))
 	visited.assign(cfg.get_value("base", "visitados", []))
+	lessons.assign(cfg.get_value("base", "aulas", []))
 	_has_career = cfg.has_section("carreira")
 	xp = int(cfg.get_value("carreira", "experiencia", 0))
 	cash = int(cfg.get_value("carreira", "dinheiro", 0))
@@ -103,11 +109,12 @@ func save_to(path: String) -> bool:
 	var cfg := ConfigFile.new()
 	for key: String in stats:
 		cfg.set_value("numeros", key, stats[key])
-	for part: Array in [["missoes", clears], ["estrelas", stars], ["dificuldades", levels]]:
+	for part: Array in [["missoes", clears], ["estrelas", stars], ["dificuldades", levels], ["provas", trials]]:
 		for key: String in part[1]:
 			cfg.set_value(part[0], key, part[1][key])
 	cfg.set_value("base", "treino", range_best)
 	cfg.set_value("base", "visitados", visited)
+	cfg.set_value("base", "aulas", lessons)
 	cfg.set_value("carreira", "experiencia", xp)
 	cfg.set_value("carreira", "dinheiro", cash)
 	cfg.set_value("carreira", "compras", owned)
@@ -320,6 +327,26 @@ func record_range(score: int) -> Array[String]:
 	return medals
 
 
+## Prova de veículos concluída. Devolve as medalhas novas; o tempo só muda se for melhor.
+func record_trial(trial: String, seconds: float) -> Array[String]:
+	var before := _earned()
+	trials[trial] = minf(trials.get(trial, INF), maxf(seconds, 0.1))
+	var medals := _news(before)
+	save()
+	return medals
+
+
+func learn(lesson: String) -> void:
+	if lesson not in lessons:
+		lessons.append(lesson)
+		save()
+
+
+## Provas de veículos em que o melhor tempo vale ouro.
+func golds() -> int:
+	return Career.TRIALS.keys().filter(func(id: String) -> bool: return Career.grade(id, trials.get(id, 0.0)) == 0).size()
+
+
 func visit(place: String) -> void:
 	if place not in visited:
 		visited.append(place)
@@ -358,6 +385,8 @@ func count(medal: Dictionary) -> int:
 			return clears.size()
 		"range_best":
 			return range_best
+		"trials":
+			return golds()
 		"stars":
 			return star_count()
 		"secrets":

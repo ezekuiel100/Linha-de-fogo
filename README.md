@@ -96,12 +96,36 @@ Use **E** no porto da ilha ou escolha **Ir ao porta-aviões** na tela inicial. N
 | Arsenal | Pegar emprestada ou comprar uma arma da parede, personalizá-la na bancada e comprar equipamentos nas estantes |
 | Campo de treinamento | Atirar em alvos parados e móveis, com munição que não acaba |
 | Sala de operações | Escolher a missão e o período em um mapa, com as estrelas e o melhor tempo de cada uma |
-| Alojamento | Ver a carreira, o esquadrão, as 18 medalhas, os segredos e os dossiês |
+| Alojamento | Ver a carreira, o esquadrão, as 20 medalhas, os segredos e os dossiês |
 | Hangar | Conhecer nove veículos e abrir a ficha de cada um. O elevador do fundo leva de volta ao convés |
 
 A arma só sai do coldre no campo de treinamento. Para treinar, vale qualquer arma da parede do arsenal: um toque em **E** pega emprestada a que ainda não é sua, e segurar **E** compra. A emprestada não vai para as missões. No campo, o console ao lado das cabines começa um desafio de 45 segundos: quanto mais longe o alvo, mais pontos, e a cabeça vale o dobro. O recorde fica gravado.
 
 Durante uma missão, use **Esc → Voltar à base**. O **Mapa das missões** também abre pelo Esc na base.
+
+### Treinamento de veículos
+
+O campo de instrução fica a leste da ilha: atravesse a pista pela faixa de pedestres e siga o aterro. Aperte **E** no balcão do instrutor, ao lado do tanque ou do helicóptero. O caça se treina no porta-aviões, na placa ao lado da catapulta. De qualquer lugar da base, **Esc → Treinamento de veículos** abre a mesma tela.
+
+O treinamento é opcional: nenhuma missão depende dele. Os foguetes e os mísseis não acabam, e o veículo é refeito se for destruído. Cada um tem os mesmos números das missões.
+
+| Veículo | Exercícios |
+|---|---|
+| Tanque | Pista de obstáculos, torre e canhão, alvos em movimento |
+| Helicóptero | Decolar e pousar, voo parado, voo entre obstáculos, disparo de foguetes |
+| Caça | Decolagem, manobras aéreas, mira travada e mísseis, combate aéreo, pouso no porta-aviões |
+
+Comece por qualquer exercício: os seguintes vêm em sequência. No **Treino livre**, os alvos voltam sempre e o relógio não corre. Para trocar de exercício, recomeçar ou sair, use **Esc**. Sair do veículo com **E** também encerra o treino.
+
+A **prova cronometrada** junta todos os exercícios do veículo. O relógio começa no primeiro movimento, e os erros somam segundos: 2 por cone derrubado, 5 por batida do helicóptero, 10 pelo tanque ou helicóptero refeito e 20 pelo caça abatido. O melhor tempo fica gravado.
+
+| Prova | Ouro | Prata | Bronze |
+|---|---|---|---|
+| Tanque | 1:50 | 2:30 | 3:30 |
+| Helicóptero | 1:40 | 2:15 | 3:15 |
+| Caça | 1:50 | 2:30 | 3:30 |
+
+O ouro nas três provas rende a medalha **Piloto Completo**.
 
 **Peças da bancada.** Cada arma guarda a própria montagem, que vale no treino e nas missões. Toda peça tem um custo, menos a pintura.
 
@@ -121,7 +145,7 @@ Cada vitória rende experiência e dinheiro, inclusive ao repetir uma missão. O
 - **Estrelas** — A primeira é por cumprir a missão, a segunda pelo tempo e a terceira por uma regra própria da missão, como não ficar com menos de 50% da vida. As instruções mostram as três. Dia e noite contam à parte, em um total de 36.
 - **Objetivos secretos:** dois por missão. As instruções dão só uma pista, e o texto aparece depois de cumprido. Só valem com vitória.
 - **Dossiês:** três por missão, com uma pista do lugar. O marcador aparece a 12 m. Eles continuam com você mesmo que a missão fracasse, e juntos contam quem é a Legião Cinzenta.
-- Há **19 medalhas**. Cada uma rende $ 150.
+- Há **20 medalhas**. Cada uma rende $ 150.
 
 O dinheiro compra armas, peças da bancada e equipamento permanente em **Equipamentos**, nos menus ou nas estantes do arsenal. No começo, você tem o fuzil e a pistola. Quem já jogava antes da carreira mantém a arma e as peças que estava usando.
 
@@ -481,7 +505,8 @@ Regra: só avançamos quando a etapa atual estiver divertida.
 - [x] Personalização das armas, medalhas e estatísticas
 - [x] Treino de tiro com alvos móveis e desafio
 - [x] Convés com tripulação, caças e helicópteros em atividade
-- [ ] Treino de veículos
+- [x] Treino de veículos, com exercícios, treino livre e provas cronometradas
+- [ ] Jogar e ajustar os tempos das provas de veículos
 - [ ] Jogar e ajustar a base, as peças das armas e as metas das medalhas
 
 ### 5. Demais missões
@@ -523,6 +548,9 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/base_carrier.gd`, `base_interior.gd`, `hangar.gd` e `deck_lift.gd` | Convés com aberturas, salas, veículos em exposição e elevador |
 | `scripts/deck_traffic.gd`, `deck_jet.gd` e `crew.gd` | Movimento do convés: helicópteros, caças e tripulação |
 | `scripts/training_range.gd` e `practice_target.gd` | Desafio do treino e alvos |
+| `scripts/vehicle_training.gd` e `training_panel.gd` | Treinamento de veículos: exercícios, provas e a tela de escolha |
+| `scripts/training_field.gd` | Campo de instrução: relevo, pista do tanque, helipontos e obstáculos |
+| `scripts/training_ring.gd`, `training_target.gd` e `training_drone.gd` | Portais e argolas, alvos de madeira e alvos voadores |
 | `scripts/base_panels.gd` e `ops_map.gd` | Bancada, loja, fichas, carreira e mapa das missões |
 | `scripts/gun_mods.gd` | Peças das armas e o efeito de cada uma |
 | `scripts/progress.gd` | Campanha gravada: experiência, dinheiro, compras, estrelas, medalhas e recordes |
@@ -598,7 +626,7 @@ Na selva, o dano das balas antiaéreas (`shell_damage`) está em `scripts/flak.g
 
 No mar, o tamanho das ondas (`WAVES`) e a vida e o dano dos aviões e do navio estão em `scripts/sea_mission.gd`. A vida do porta-aviões está em `scripts/carrier.gd`, e a pontaria dos pilotos (`error_rate`), em `scripts/jet_ai.gd`.
 
-Na base, o efeito das peças está em `scripts/gun_mods.gd`, as metas das medalhas em `MEDALS`, no início de `scripts/progress.gd`, e a duração do desafio (`TIME`) em `scripts/training_range.gd`. A base é a missão de índice -1 (`Game.BASE`) e não aparece em `MissionList.ALL`. O histórico fica em `user://progresso.cfg`: apague esse arquivo e a cópia `progresso.cfg.bak` para recomeçar a carreira. Ao criar uma missão, acrescente o lugar dela em `PLACES`, em `scripts/ops_map.gd`, e as estrelas, os segredos e os dossiês em `scripts/secrets.gd`.
+Na base, o efeito das peças está em `scripts/gun_mods.gd`, as metas das medalhas em `MEDALS`, no início de `scripts/progress.gd`, e a duração do desafio (`TIME`) em `scripts/training_range.gd`. Os tempos das provas de veículos estão em `TRIALS`, em `scripts/career.gd`, os exercícios e as penalidades no início de `scripts/vehicle_training.gd`, e o traçado da pista e das argolas no início de `scripts/training_field.gd`. A base é a missão de índice -1 (`Game.BASE`) e não aparece em `MissionList.ALL`. O histórico fica em `user://progresso.cfg`: apague esse arquivo e a cópia `progresso.cfg.bak` para recomeçar a carreira. Ao criar uma missão, acrescente o lugar dela em `PLACES`, em `scripts/ops_map.gd`, e as estrelas, os segredos e os dossiês em `scripts/secrets.gd`.
 
 ### Teclas e sons novos
 
@@ -650,6 +678,12 @@ Use `--part=handling` para verificar a direção dos veículos de rodas, as muni
 Use `--part=effects` para verificar a ejeção, a marca de tiro, a explosão, a passagem pela brecha e a acústica da casa. Com vídeo, esse teste salva as imagens `fx_*.png` em `tests/out`. O teste `--part=chopper` confere se a posição e a potência do rotor chegam ao material da vegetação.
 
 Use `--part=base` para percorrer as salas a pé e conferir a bancada, o treino, o mapa, as fichas, o elevador e o convés. Com vídeo, `--part=base_views` fotografa cada lugar e cada tela, e `--view=` limita a um grupo (`salas`, `movimento` ou `telas`) ou a uma sala, como `--view=hangar`.
+
+Para o treinamento de veículos, use `res://tests/training.tscn` com `--part=menu`, `tank`, `heli` ou `jet`. Um robô faz cada prova só com as teclas e mostra o tempo de cada etapa, o que ajuda a ajustar as medalhas. Com vídeo, `--part=views` fotografa o campo, a tela e cada exercício.
+
+```powershell
+Godot_v4.8-stable_win64_console.exe --headless --fixed-fps 60 --path . --quit-after 40000 res://tests/training.tscn -- --test --part=tank
+```
 
 Use `--part=career` para conferir recompensas, compras, gravação e menus, `--part=secrets` para os objetivos secretos e `--part=dossiers` para chegar a cada dossiê. Com vídeo, `--part=career_views` fotografa as telas da carreira.
 

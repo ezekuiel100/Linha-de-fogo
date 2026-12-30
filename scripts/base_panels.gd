@@ -603,7 +603,8 @@ func _fill_career(body: Control) -> void:
 			["Inimigos abatidos", str(s.kills)], ["Tiros na cabeça", str(s.headshots)],
 			["Veículos e canhões", str(s.wrecks)],
 			["Precisão a pé", "%d%%" % roundi(Progress.accuracy() * 100.0) if s.shots > 0 else "sem tiros"],
-			["Recorde do treino", "%d pontos" % Progress.range_best]]:
+			["Recorde do treino", "%d pontos" % Progress.range_best],
+			["Provas de veículos com ouro", "%d de %d" % [Progress.golds(), Career.TRIALS.size()]]]:
 		var item := HBoxContainer.new()
 		_column.add_child(item)
 		_label(item, line[0], 19, DIM).size_flags_horizontal = Control.SIZE_EXPAND_FILL

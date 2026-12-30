@@ -4,6 +4,7 @@ extends Mission
 ## e as fichas, o mapa e a bancada, que abrem com o jogo parado.
 
 const PLACES: Array[String] = ["Arsenal", "Sala de operações", "Alojamento", "Hangar", "Campo de treinamento"]
+const FIELD := "Campo de instrução"
 const GRENADE_REFILL := 2.5
 ## Abaixo desta altura o jogador já não vê o convés, a não ser perto das aberturas.
 const BELOW := 14.5
@@ -19,6 +20,7 @@ var _departing := false
 var world: BaseWorld
 var interior: BaseInterior
 var training: TrainingRange
+var drills := VehicleTraining.new()
 ## Lugar em que o jogador está.
 var place := ""
 
@@ -71,6 +73,7 @@ func _begin() -> void:
 	_challenge = _add(interior.range_console + Vector3(0, 1.2, 0.3), 1.8, "", 0.0, _toggle_challenge)
 	_build_lift_posts()
 	_setup_island()
+	_setup_drills()
 	if Game.start_on_carrier:
 		Game.start_on_carrier = false
 		transfer(true)
@@ -91,6 +94,23 @@ func _setup_island() -> void:
 	_boarding.enabled = false
 
 
+## O treinamento de veículos começa no balcão do instrutor, ao lado de cada veículo ou pela pausa.
+func _setup_drills() -> void:
+	drills.setup(main, world)
+	add_child(drills)
+	_hud.training = drills
+	var field := TrainingField
+	_add(field.spot(field.BOOTH) + Vector3.UP * 1.2, 3.4, "escolher um treino de veículos", 0, drills.choose).needs_sight = false
+	_add(field.spot(field.TANK_STAND) + Vector3.UP, 5.0, "treinar com o tanque", 0,
+		drills.choose.bind(VehicleTraining.Kind.TANK)).needs_sight = false
+	_add(field.spot(field.PAD_A) + Vector3.UP, 7.0, "treinar com o helicóptero", 0,
+		drills.choose.bind(VehicleTraining.Kind.HELI)).needs_sight = false
+	var post := VehicleTraining.DECK_POST
+	Kit.solid_box(Kit.body(world, post), Vector3(0.1, 2.1, 0.1), Vector3.UP * 1.05, Carrier.YELLOW)
+	world.add_child(BaseInterior.sign_board("TREINO DE CAÇA", post + Vector3.UP * 2.1, PI / 2, 0.5))
+	_add(post + Vector3.UP, 3.0, "treinar com o caça", 0, drills.choose.bind(VehicleTraining.Kind.JET)).needs_sight = false
+
+
 func transfer(to_ship: bool) -> void:
 	_player.global_position = (Vector3(0.6, Carrier.DECK, 33) if to_ship else Island.ORIGIN + Island.START) + Vector3.UP * 0.1
 	_player.velocity = Vector3.ZERO
@@ -104,6 +124,10 @@ func transfer(to_ship: bool) -> void:
 
 func _on_island() -> bool:
 	return _player.global_position.x > 45.0
+
+
+func _on_field() -> bool:
+	return TrainingField.covers(_player.global_position.x, _player.global_position.z) and _on_island()
 
 
 func _prepare(index: int, night: bool) -> void:
@@ -199,6 +223,11 @@ func _process(delta: float) -> void:
 		_hud.markers.clear()
 		_hud.set_objectives("EM TRÂNSITO", [])
 		return
+	if drills.active():
+		_update_view()
+		_hud.set_objectives(drills.title(), drills.goals())
+		_hud.markers = drills.marks()
+		return
 	_update_place()
 	_update_view()
 	_restock(delta)
@@ -207,7 +236,7 @@ func _process(delta: float) -> void:
 
 
 func _update_place() -> void:
-	var now := "Ilha" if _on_island() else BaseInterior.place_at(_player.global_position)
+	var now := FIELD if _on_field() else ("Ilha" if _on_island() else BaseInterior.place_at(_player.global_position))
 	if now == place:
 		return
 	place = now
@@ -219,7 +248,7 @@ func _update_place() -> void:
 	elif training.running():
 		training.cancel()
 		_hud.banner("Desafio cancelado")
-	if place in PLACES and place not in Progress.visited:
+	if (place in PLACES or place == FIELD) and place not in Progress.visited:
 		Progress.visit(place)
 		Sfx.play("done", -8.0, 0.0)
 
@@ -249,6 +278,17 @@ func _restock(delta: float) -> void:
 func _refresh() -> void:
 	var goals: Array[Dictionary] = []
 	var marks: Array[Dictionary] = []
+	if _on_field():
+		goals.append({"text": "Treino opcional, com munição infinita", "plain": true})
+		for c in VehicleTraining.COURSES:
+			var best: float = Progress.trials.get(c.id, 0.0)
+			goals.append({"text": "Prova de %s: %s" % [c.title.to_lower(), Career.lap(best) if best > 0.0 else "sem tempo"], "plain": true})
+		marks.append({"pos": TrainingField.spot(TrainingField.BOOTH) + Vector3.UP * 5.6, "text": "Instrutor"})
+		marks.append({"pos": TrainingField.spot(TrainingField.TANK_STAND) + Vector3.UP * 4.0, "text": "Tanque"})
+		marks.append({"pos": TrainingField.spot(TrainingField.PAD_A) + Vector3.UP * 5.0, "text": "Helicóptero"})
+		_hud.set_objectives("BASE MILITAR  ·  INSTRUÇÃO", goals)
+		_hud.markers = marks
+		return
 	if _on_island():
 		var table := Island.ORIGIN + Island.TABLE + Vector3.UP * 1.7
 		if plan and _boarding.enabled:
@@ -260,6 +300,8 @@ func _refresh() -> void:
 			goals.append({"text": "Escolha uma missão na mesa de operações", "plain": true})
 			marks.append({"pos": table, "text": "Planejar missão"})
 			marks.append({"pos": Island.ORIGIN + Island.PORT + Vector3.UP * 2, "text": "Porta-aviões"})
+			if FIELD not in Progress.visited:
+				marks.append({"pos": Island.ORIGIN + Island.GATE + Vector3.UP * 3, "text": "Treino de veículos"})
 		_hud.set_objectives("BASE MILITAR  ·  ILHA", goals)
 		_hud.markers = marks
 		return
@@ -278,6 +320,8 @@ func _refresh() -> void:
 	# Os marcadores são só para quem ainda não conhece o lugar.
 	if _player.global_position.y > BaseInterior.ROOF:
 		marks.append({"pos": SHUTTLE + Vector3.UP * 2.8, "text": "Ilha"})
+		if not Progress.lessons.any(func(id: String) -> bool: return id.begins_with("caca")):
+			marks.append({"pos": VehicleTraining.DECK_POST + Vector3.UP * 2.8, "text": "Treino de caça"})
 		if not PLACES.all(func(p: String) -> bool: return p in Progress.visited):
 			marks.append({"pos": BaseCarrier.DOOR + Vector3(0, 1.8, 0), "text": "Descer às salas"})
 	elif place == "" or place == "Hangar":

@@ -439,6 +439,14 @@ func _find_target() -> Armor:
 	return best
 
 
+## Repõe todos os mísseis de uma vez, como no treino.
+func rearm() -> void:
+	missiles = MISSILES
+	_missile_refill = 0.0
+	for rail in _body.rails:
+		rail.visible = true
+
+
 func launch_missile(prey: Armor) -> Missile:
 	if missiles <= 0 or not alive:
 		return null

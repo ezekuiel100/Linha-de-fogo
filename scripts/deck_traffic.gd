@@ -56,6 +56,14 @@ func raise_barrier(on: bool) -> void:
 	_barrier_up = on
 
 
+## Libera a pista e a catapulta para o caça do treino, ou as devolve aos outros.
+func suspend(on: bool) -> void:
+	for i in jets.size():
+		jets[i]._leave()
+		jets[i].timer = INF if on else 12.0 + i * 25.0
+	raise_barrier(true)
+
+
 ## Algum caça usando a pista ou a catapulta.
 func deck_busy() -> bool:
 	return jets.any(func(j: DeckJet) -> bool: return j.busy())

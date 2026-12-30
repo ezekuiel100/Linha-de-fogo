@@ -21,6 +21,8 @@ const DANGER := Color(0.9, 0.2, 0.15)
 const FRIEND := Color("85dfff")
 
 var squad: Squad
+## Treinamento de veículos da base, que tem a própria pausa.
+var training: VehicleTraining
 var in_transit := false
 var player: Player
 var enemies: Array[Enemy] = []
@@ -232,9 +234,17 @@ func show_briefing(index: int) -> void:
 	_open(briefing)
 
 
-## Pausa na base, com atalho para as missões.
+## Pausa na base, com atalho para as missões e para o treinamento de veículos.
 func _show_base_pause() -> void:
+	if training and training.active():
+		_open(PauseMenu.new(training.title(), [["Continuar", resume_pressed.emit],
+			["Recomeçar a prova" if training.mode == VehicleTraining.Mode.TRIAL else "Recomeçar o exercício", training.restart],
+			["Escolher outro exercício", training.choose], ["Encerrar o treinamento", training.quit],
+			["Tela inicial", title_pressed.emit], ["Opções", _open_options.bind(show_pause)], ["Sair do jogo", get_tree().quit]],
+			training.facts(), [], training.lesson_text(), training.controls()))
+		return
 	_open(PauseMenu.new("Base militar", [["Continuar", resume_pressed.emit], ["Mapa das missões", map_pressed.emit],
+		["Treinamento de veículos", training.choose],
 		["Tela inicial", title_pressed.emit], ["Opções", _open_options.bind(show_pause)], ["Sair do jogo", get_tree().quit]],
 		[], [], "A arma só sai do coldre no campo de treinamento.", MissionList.ON_FOOT))
 
@@ -579,7 +589,7 @@ func _draw_lead(v: Vehicle, speed: float, reach: float) -> void:
 	var space := v.get_world_3d().direct_space_state
 	for a: Armor in get_tree().get_nodes_in_group("armor"):
 		var dist := a.center().distance_to(v.center())
-		if a.team == v.team or not a is Vehicle or a.velocity.length() < 1.5 or dist > reach:
+		if a.team == v.team or a.velocity.length() < 1.5 or dist > reach:
 			continue
 		var at := a.center() + a.velocity * dist / speed
 		if cam.is_position_behind(at) or space.intersect_ray(PhysicsRayQueryParameters3D.create(

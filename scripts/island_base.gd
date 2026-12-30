@@ -10,6 +10,8 @@ const PORT := Vector3(-58, 0, 12)
 const PAD := Vector3(-26, 0, 30)
 const GARAGE := Vector3(20, 0, 29)
 const STRIP := Vector3(41, 0, 12)
+## Saída leste, que leva ao campo de instrução.
+const GATE := Vector3(62, 0, 26)
 const ASPHALT := Color("393f41")
 const STEEL := Color("27353a")
 const WALL := Color("b7b49b")
@@ -36,15 +38,15 @@ func _ready() -> void:
 		# Muretas e limites para o jogador não pular no mar.
 		for axis: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
 			var at := axis * side * (61.6 if axis.x else 97.6)
-			var span := Vector3(0.65, 0.85, 196) if axis.x else Vector3(124, 0.85, 0.65)
-			Kit.solid_box(_ground, span, at + Vector3.UP * 0.4, WALL)
-			var limit := Kit.body(self, at)
-			limit.collision_layer = Game.LAYER_LIMIT
-			var edge := BoxShape3D.new()
-			edge.size = span + Vector3.UP * 6
-			Kit.collider(limit, edge, Vector3.ZERO)
+			var gate := axis.x and side > 0
+			if gate:
+				# O muro se abre para o aterro do campo de instrução.
+				for ends: Vector2 in [Vector2(-98, GATE.z - TrainingField.ROAD), Vector2(GATE.z + TrainingField.ROAD, 98)]:
+					_edge(at + Vector3.BACK * (ends.x + ends.y) / 2.0, Vector3(0.65, 0.85, ends.y - ends.x))
+			else:
+				_edge(at, Vector3(0.65, 0.85, 196) if axis.x else Vector3(124, 0.85, 0.65))
 			for i in range(-88, 90, 7):
-				if axis.x and side < 0 and abs(i - PORT.z) < 10:
+				if axis.x and side < 0 and abs(i - PORT.z) < 10 or gate and abs(i - GATE.z) < 12:
 					continue
 				var coast := at + axis * 2 + axis.cross(Vector3.UP) * i * (1.0 if axis.x else 0.65)
 				Kit.rock(self, coast + Vector3.DOWN * 3, Vector3(6, rng.randf_range(2, 4), 6), Color("747067"), rng)
@@ -78,6 +80,15 @@ func _ready() -> void:
 	_port()
 	_scenery(rng)
 	add_child(team)
+
+
+func _edge(at: Vector3, span: Vector3) -> void:
+	Kit.solid_box(_ground, span, at + Vector3.UP * 0.4, WALL)
+	var limit := Kit.body(self, at)
+	limit.collision_layer = Game.LAYER_LIMIT
+	var edge := BoxShape3D.new()
+	edge.size = span + Vector3.UP * 6
+	Kit.collider(limit, edge, Vector3.ZERO)
 
 
 func _paint(x: float, z: float, w: float, d: float, color: Color, y := 0.02) -> void:
@@ -134,6 +145,11 @@ func _aviation() -> void:
 	_crew(STRIP + Vector3(0, 0, -1.8), Crew.YELLOW, Crew.Pose.SIGNAL)
 	add_child(BaseInterior.sign_board("06    /    PISTA", STRIP + Vector3(-4, 2.8, -4), -PI / 2, 0.8))
 	Kit.solid_box(_ground, Vector3(0.14, 2.8, 0.14), STRIP + Vector3(-4, 1.4, -4), STEEL)
+	# Travessia da pista até o campo de instrução
+	for x in range(39, 61, 2):
+		_paint(x, GATE.z, 1, 4, WHITE, 0.055)
+	add_child(BaseInterior.sign_board("08    /    INSTRUÇÃO", Vector3(36, 2.8, GATE.z - 4.5), -PI / 2, 0.8))
+	Kit.solid_box(_ground, Vector3(0.14, 2.8, 0.14), Vector3(36, 1.4, GATE.z - 4.5), STEEL)
 	Kit.cylinder(self, 10, 10, 0.06, PAD, ASPHALT, Vector3.ZERO, 48)
 	Kit.cylinder(self, 8.6, 8.6, 0.075, PAD, WHITE, Vector3.ZERO, 48)
 	Kit.cylinder(self, 8.3, 8.3, 0.09, PAD, ASPHALT, Vector3.ZERO, 48)
@@ -176,6 +192,8 @@ func _park(kind: PatrolVehicle.Kind, at: Vector3) -> PatrolVehicle:
 	var v := PatrolVehicle.new()
 	v.position = at
 	v.kind = kind
+	# Um tiro perdido do campo de instrução não tira o veículo da missão.
+	v.safe = true
 	add_child(v)
 	v.set_physics_process(false)
 	v.remove_from_group("armor")

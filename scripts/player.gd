@@ -241,22 +241,28 @@ func leave() -> void:
 		q.collision_mask = Game.LAYER_SOLID | Game.LAYER_VEHICLE
 		if not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
 			continue
-		vehicle = null
-		v.driver = null
-		v.disembarked()
-		v.entry.enabled = true
-		v.show_inside(false)
-		v.hit_result.disconnect(_on_vehicle_hit)
-		v.damaged.disconnect(_on_vehicle_damaged)
-		global_position = at
-		collision_layer = Game.LAYER_PLAYER
-		collision_mask = BODY_MASK
-		_sight = 0.0
-		weapon.draw()
-		reset_physics_interpolation()
-		Sfx.play("swap")
+		step_out(at)
 		return
 	prompt = "Sem espaço para sair"
+
+
+## Deixa o veículo e aparece em `at`, sem conferir se ele está parado ou se há espaço.
+func step_out(at: Vector3) -> void:
+	var v := vehicle
+	vehicle = null
+	v.driver = null
+	v.disembarked()
+	v.entry.enabled = true
+	v.show_inside(false)
+	v.hit_result.disconnect(_on_vehicle_hit)
+	v.damaged.disconnect(_on_vehicle_damaged)
+	global_position = at
+	collision_layer = Game.LAYER_PLAYER
+	collision_mask = BODY_MASK
+	_sight = 0.0
+	weapon.draw()
+	reset_physics_interpolation()
+	Sfx.play("swap")
 
 
 ## De onde os inimigos tentam enxergar a cabeça do jogador.

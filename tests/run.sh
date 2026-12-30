@@ -17,6 +17,11 @@ done
 parts+=(deployment)
 timeout 120 "$GODOT" --headless --fixed-fps 60 --path . res://tests/deployment.tscn -- --test > tests/out/deployment.log 2>&1 &
 pids+=($!)
+for p in menu tank heli jet; do
+	parts+=("training_$p")
+	timeout 120 "$GODOT" --headless --fixed-fps 60 --path . res://tests/training.tscn -- --test --part="$p" > "tests/out/training_$p.log" 2>&1 &
+	pids+=($!)
+done
 status=0
 for i in "${!parts[@]}"; do
 	wait "${pids[$i]}" || status=1

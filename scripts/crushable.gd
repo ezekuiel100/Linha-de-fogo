@@ -2,6 +2,8 @@ class_name Crushable
 extends StaticBody3D
 ## Algo frágil: para balas e pessoas, mas cede a um tanque ou a uma explosão.
 
+signal crushed
+
 ## Alto tomba inteiro (árvore); baixo fica achatado (fardo, cerca).
 var tall := false
 
@@ -26,6 +28,7 @@ func crush(dir: Vector3) -> void:
 	_down = true
 	collision_layer = 0
 	remove_from_group("crushable")
+	crushed.emit()
 	Fx.root.impact(global_position + Vector3(0, 0.6, 0), Vector3.UP, World.dirt)
 	Sfx.play_at("crack", global_position, 0.0)
 	var tw := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)

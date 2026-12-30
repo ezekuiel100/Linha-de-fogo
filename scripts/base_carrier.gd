@@ -11,6 +11,12 @@ const DOOR := Vector3(11.4, DECK, 8.6)
 const HELIPAD := Vector3(11.0, DECK, -58.0)
 
 
+func _ready() -> void:
+	super()
+	# Um tiro perdido no treino de veículos não afunda a base.
+	safe = true
+
+
 func _physics_process(delta: float) -> void:
 	# Sem inimigos por perto: só o radar trabalha.
 	_dish.rotation.y = fposmod(_dish.rotation.y + delta * 1.3, TAU)
