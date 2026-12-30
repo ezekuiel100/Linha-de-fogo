@@ -1,8 +1,8 @@
 class_name PatientZero
 extends Infected
 ## Um só corpo durante toda a fuga. Cada ferimento grave permite um único recuo.
-enum Mode { HUNT, INTERCEPT, SEARCH, RETREAT, HEAL, FLANK }
-const ORDERS := ["Caçando", "Cortando caminho", "Procurando", "Recuando", "Regenerando", "Flanqueando"]
+enum Mode { HUNT, INTERCEPT, SEARCH, RETREAT, HEAL, FLANK, SOUND }
+const ORDERS := ["Caçando", "Cortando caminho", "Procurando", "Recuando", "Regenerando", "Flanqueando", "Seguindo som"]
 const THRESHOLDS := [0.68, 0.32]
 const HEAL_LIMIT := 0.13
 const ROAD_CUT := Vector3(77, 0, 5)
@@ -13,6 +13,7 @@ signal changed(message: String)
 var mode := Mode.HUNT
 var retreats := 0
 var tree_down := false
+var fooled_by_bell := false
 var _hide_at := Vector3.ZERO
 var _escape_time := 0.0
 var _recover_to := 0.0
@@ -20,6 +21,9 @@ var _unhurt := 0.0
 var _unseen := 0.0
 var _predicted := Vector3.ZERO
 var _search_time := 0.0
+var _sound_at := Vector3.ZERO
+var _sound_left := 0.0
+var _bell_clue := false
 var _intercepting := false
 var _watch_at := Vector3.INF
 var _held_for := 0.0
@@ -34,9 +38,35 @@ func _init() -> void:
 
 func _ready() -> void:
 	super()
-	_last_seen = player.global_position
+	_last_seen = QuarantineWorld.SAMPLE
 	_predicted = _last_seen
 	_think = 0
+
+
+## A pista fica onde o som foi produzido. Um disparo audível após atingir o
+## sino revela a origem do tiro, mesmo se os dois sons chegarem no mesmo quadro.
+func hear(pos: Vector3, radius: float) -> void:
+	if not is_alive() or global_position.distance_to(pos) > radius:
+		return
+	_sound_at = Vector3(pos.x, 0, pos.z)
+	_sound_left = 5.0
+	_bell_clue = false
+	_think = 0
+
+
+func hear_bell(at: Vector3, duration: float) -> void:
+	if fooled_by_bell or mode in [Mode.RETREAT, Mode.HEAL]:
+		return
+	_sound_at = at
+	_sound_left = duration
+	_bell_clue = true
+	_think = 0
+
+
+func action_text() -> String:
+	if mode == Mode.SOUND and _bell_clue:
+		return "Indo ao sino"
+	return ORDERS[mode]
 
 
 func bullet_scale(at: Vector3) -> float:
@@ -101,6 +131,7 @@ func _physics_process(delta: float) -> void:
 	_unseen += delta
 	_escape_time -= delta
 	_search_time -= delta
+	_sound_left -= delta
 	_flank_cd -= delta
 	_flank_left -= delta
 	if _sees and mode in [Mode.HUNT, Mode.INTERCEPT]:
@@ -113,6 +144,19 @@ func _physics_process(delta: float) -> void:
 			body.pose(delta, stage, 0, 0, 0.64, 0)
 			return
 	super(delta)
+	if mode in [Mode.SOUND, Mode.SEARCH] and _agent.is_navigation_finished():
+		# Ao chegar à pista, olha em volta antes de seguir pela ilha.
+		rotate_y(1.25 * delta)
+
+
+func _spots_player(distance: float) -> bool:
+	if distance >= 64:
+		return false
+	if distance >= 7 and mode in [Mode.SOUND, Mode.SEARCH]:
+		var toward := global_position.direction_to(player.global_position)
+		if -global_basis.z.dot(toward) < FOV_COS:
+			return false
+	return _clear_line(mouth(), player.chest())
 
 
 func _decide() -> void:
@@ -130,19 +174,36 @@ func _decide() -> void:
 			_seek(_hide_at)
 			return
 	var distance := global_position.distance_to(player.global_position)
-	var seen := distance < 64 and _clear_line(mouth(), player.chest())
+	var seen := _spots_player(distance)
 	var engine := player.vehicle is PatrolVehicle and distance < 82
 	if seen or engine:
+		_sound_left = 0
 		_unseen = 0
 		_search_time = 0
 		_last_seen = player.global_position
 		var motion := player.vehicle.velocity if player.vehicle else player.velocity
 		motion.y = 0
 		_predicted = _last_seen + motion * clampf(distance / 9, 0.0, 2.5)
+	elif _sound_left > 0:
+		_intercepting = false
+		_sees = false
+		_held_for = 0
+		_watch_at = Vector3.INF
+		state = State.SEARCH
+		mode = Mode.SOUND
+		_last_seen = _sound_at
+		_predicted = _sound_at
+		_search_time = 0
+		if _bell_clue and not fooled_by_bell:
+			fooled_by_bell = true
+			changed.emit("Ele seguiu o sino. Saia em silêncio!")
+		_seek(_sound_at)
+		return
 	# Antecipa a saída pela estrada ao ver a corrida até a garagem ou ouvir
 	# o caminhão. Só derruba o tronco se chegar antes do veículo.
 	var to_garage := seen and player.velocity.x > 2 and player.global_position.distance_to(QuarantineWorld.GARAGE) < 30
-	if not tree_down and (to_garage or engine or (_intercepting and _unseen < 3.0)) and player.global_position.z < ROAD_CUT.z and player.global_position.x > 57 and distance > 6:
+	var on_road := _last_seen.z < ROAD_CUT.z and _last_seen.x > 57
+	if not tree_down and on_road and (to_garage or engine or (_intercepting and _unseen < 3.0)) and global_position.distance_to(_last_seen) > 6:
 		_intercepting = true
 		mode = Mode.INTERCEPT
 		_sees = false
@@ -173,16 +234,32 @@ func _decide() -> void:
 	if seen or engine:
 		mode = Mode.INTERCEPT if distance > 13 else Mode.HUNT
 		_seek(_predicted if mode == Mode.INTERCEPT else _last_seen)
-	elif _unseen < 2.5:
-		mode = Mode.SEARCH
-		_seek(_last_seen)
 	else:
-		mode = Mode.SEARCH
-		if _search_time <= 0:
-			# Retoma o rastro em intervalos, sem se teletransportar.
-			_search_time = 3.5
-			_last_seen = player.global_position + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3))
+		_search_route()
+
+
+## Sem contato, verifica a última posição e a direção de fuga. Depois percorre
+## a saída mais provável da ilha. Só uma nova pista pode revelar um desvio.
+func _search_route() -> void:
+	mode = Mode.SEARCH
+	state = State.SEARCH
+	if _unseen < 2.5:
 		_seek(_last_seen)
+	elif _unseen < 7:
+		_seek(_predicted)
+	elif _search_time <= 0:
+		_search_time = 2.0
+		var route := QuarantineWorld.ROAD_PATH if _last_seen.x > 57 else QuarantineWorld.TRAIL
+		for point: Vector3 in route:
+			if point.z > maxf(global_position.z, _last_seen.z) + 3:
+				_seek(point)
+				return
+		# Vasculha o perímetro enquanto aguarda o resgate.
+		var pad := QuarantineWorld.PAD
+		if global_position.distance_to(pad) > 15:
+			_seek(pad)
+		elif global_position.distance_to(_destination) < 2 or _agent.is_navigation_finished():
+			_seek(pad + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * 10)
 
 
 func _try_flank() -> bool:

@@ -357,7 +357,11 @@ func _fire_bullets() -> void:
 			var target: Object = hit.collider
 			var amount := gun.damage * gun.damage_share(from.distance_to(to))
 			var sound := "impact"
-			if target is Hostage:
+			if target is CemeteryBell:
+				target.strike()
+				Fx.root.impact(to, hit.normal, CemeteryBell.RIM)
+				sound = "ping"
+			elif target is Hostage:
 				# Não soma acerto, baixa nem experiência por fogo amigo.
 				target.take_damage(amount)
 				sound = "body"

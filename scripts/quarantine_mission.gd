@@ -47,6 +47,7 @@ var _air_sound: AudioStreamPlayer3D
 func _begin() -> void:
 	island = main.world
 	Sfx.prepare_quarantine()
+	island.bell.rang.connect(_ring_bell)
 	truck = PatrolVehicle.new()
 	truck.kind = PatrolVehicle.Kind.TRUCK
 	truck.world = island
@@ -248,7 +249,26 @@ func _defend() -> void:
 	phase = Phase.DEFEND
 	_radio.enabled = false
 	_horn.enabled = connected
+	if is_instance_valid(zero) and zero.is_alive():
+		zero.hear(Island.RADIO, INF)
 	_advance("Piloto a dois minutos. Defenda a zona de pouso!")
+
+
+func _ring_bell() -> void:
+	if main.finished or settled:
+		return
+	for e: Infected in main.enemies:
+		if e.global_position.distance_to(Island.BELFRY) > CemeteryBell.RADIUS or e.lure_left > 0 or e.stationary:
+			continue
+		if e is PatientZero:
+			e.hear_bell(Island.BELFRY, CemeteryBell.DURATION)
+		else:
+			e.divert(Island.BELFRY, CemeteryBell.DURATION)
+	if is_instance_valid(zero) and zero.is_alive() and zero.fooled_by_bell:
+		_hud.banner("Ele já conhece o truque do sino.")
+	else:
+		_hud.banner("Sino tocando! Passe pela horda.")
+	_refresh()
 
 
 func _siren() -> void:
@@ -454,8 +474,15 @@ func _refresh() -> void:
 	else:
 		title = "EMBARQUE COM A AMOSTRA"
 		marks.append({"pos": Island.PAD + Vector3.UP, "text": "Embarcar", "color": Island.GREEN})
+	var bell := island.bell
+	var ringing := bell.cooldown - (CemeteryBell.COOLDOWN - CemeteryBell.DURATION)
+	if ringing > 0:
+		goals.append({"text": "Sino · %d s" % ceili(ringing), "plain": true})
+	elif phase in [Phase.EXPLORE, Phase.ESCAPE] and not _player.vehicle and _player.position.distance_to(Island.BELFRY) < 42:
+		var hint := "Sino · atire com a pistola" if bell.cooldown <= 0 else "Sino em %d s" % ceili(bell.cooldown)
+		marks.append({"pos": bell.global_position + Vector3.UP, "text": hint, "color": Island.BLUE})
 	if is_instance_valid(zero) and zero.is_alive():
-		goals.append({"text": "Paciente Zero · %s · %d%%" % [PatientZero.ORDERS[zero.mode], ceili(100 * zero.health / Infected.LIFE[Form.ZERO])], "plain": true})
+		goals.append({"text": "Paciente Zero · %s · %d%%" % [zero.action_text(), ceili(100 * zero.health / Infected.LIFE[Form.ZERO])], "plain": true})
 	if infection > 0:
 		goals.append({"text": "Infecção · %d%%" % infection, "plain": true})
 	var worst := infection
@@ -501,6 +528,11 @@ class Emplacement extends Vehicle:
 
 	func control(_driver: Player) -> void:
 		machine_gun = Input.is_action_pressed("fire") or Input.is_action_pressed("machine_gun")
+
+	func _physics_process(delta: float) -> void:
+		super(delta)
+		if machine_gun and not overheated:
+			_make_noise(delta, 80)
 
 	func status() -> String:
 		return "TRAVADA" if overheated else "Calor %d%%" % int(heat * 100)

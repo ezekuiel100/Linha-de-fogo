@@ -394,6 +394,14 @@ Selecione **Zona Morta → Só à noite** na tela inicial ou escolha **Operaçã
 4. Atravesse a mata pelo cemitério ou use o caminhão da garagem na estrada leste. **F1** reúne a equipe para embarcar. Desvie pelo acostamento se o chefe derrubar uma árvore. As caixas médicas verdes na clínica, no gerador e no heliponto tratam infecção. Cada caixa vale uma vez. A 100% de infecção, um aliado se transforma ou, se for você, a missão termina em derrota.
 5. Chame o resgate pelo rádio e sobreviva por dois minutos. Use **E** para assumir ou deixar a metralhadora e o botão esquerdo para disparar. Se preparou o farol, use o rádio outra vez para atrair parte da horda por 30 segundos. Assim que o helicóptero pousar, segure **E** no centro da pista.
 
+#### Como despistar o Paciente Zero
+
+Quando perde você de vista, o chefe verifica o último lugar onde viu você e tenta prever a rota até o heliponto. Corridas, disparos, explosões e o motor do caminhão podem denunciar sua posição. Ao chamar o resgate, o rádio também revela o destino.
+
+No cemitério, use o muro como cobertura. Suspenda o fogo dos aliados com **F5**, selecione a pistola silenciada com **2** e atire no **sino**. O som atrai os infectados num raio de 52 m por 8 segundos. Os Brutamontes e os que já seguem a sirene ignoram o toque.
+
+O Paciente Zero só cai nesse truque uma vez por tentativa. Se ele enxergar você ou ouvir o tiro, continua atrás de você. Quando o painel indicar **Indo ao sino**, passe pelas costas dele sem correr e mantenha pelo menos 7 m de distância. Ao chegar, ele olha em volta. O sino pode ser usado de novo após 20 segundos para desviar a horda.
+
 ## Missões da versão 1.0
 
 | # | Local | Missão | Destaque |
@@ -624,7 +632,7 @@ Use `--part=shadow` para conferir o visor, a cópia dos dados e a extração com
 
 Use `--part=city` para testar a Cidade de dia e acrescente `--night` para repetir à noite. O teste cobre a escolta, o embarque parcial e completo, a perda de um civil, a atuação do esquadrão e o combate na avenida.
 
-Use `--part=quarantine` para testar a operação noturna, o grito e as mutações, a perseguição, o flanco e o recuo do Paciente Zero, a sirene, o caminhão, a metralhadora, as ondas e a extração. O teste adianta o relógio entre ondas. Com vídeo, `--part=title_views --only-quarantine` refaz apenas o cartão da Zona Morta.
+Use `--part=quarantine` para testar a operação noturna, o grito e as mutações, a perseguição, o flanco e o recuo do Paciente Zero, o sino, a sirene, o caminhão, a metralhadora, as ondas e a extração. O teste adianta o relógio entre ondas. Com vídeo, `--part=title_views --only-quarantine` refaz apenas o cartão da Zona Morta.
 
 Para conferir no Godot os onze ambientes, o visor e as câmeras dos veículos, rode o teste abaixo com vídeo. A opção `--profile-weather` também registra a mediana do tempo de 60 quadros por condição na posição de teste. É uma amostra local, sem combate.
 

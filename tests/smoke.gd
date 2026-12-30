@@ -1055,6 +1055,9 @@ func _quarantine() -> void:
 		player.leave()
 	freeze(true)
 	await _use_island(W.RADIO, "helicóptero", 1.2)
+	z.set_physics_process(true)
+	await wait(0.3)
+	check("rádio revela o heliponto após perder o rastro", z._destination.distance_to(W.RADIO) < 2, str(z._destination))
 	await _use_island(W.RADIO, "sirene", 0.6)
 	check("desvia só a horda", m.siren_used and not m._horn.enabled and z.lure_left <= 0 and main.enemies.any(func(e: Infected) -> bool: return e.lure_left > 0))
 	await _use_island(m.turret.position, "metralhadora", 0.3)
@@ -1096,6 +1099,7 @@ func _quarantine() -> void:
 	m._release()
 	freeze(true)
 	await _quarantine_flank(m.zero)
+	await _quarantine_bell(m)
 	m.zero.take_damage(4000, player.position)
 	check("chefe pode morrer e não impede a fuga", m.patient_dead and 0 in m.secrets and m._radio.enabled)
 	for i in 9:
@@ -1164,6 +1168,75 @@ func _quarantine_flank(z: PatientZero) -> void:
 	place(PAD + Vector3(7, 0.1, 3), z.mouth())
 	await wait(0.45)
 	check("retoma a perseguição se o alvo mudar de posição", z.mode != PatientZero.Mode.FLANK and z._destination.distance_to(player.position) < 2)
+
+
+func _quarantine_bell(m: QuarantineMission) -> void:
+	const W := preload("res://scripts/quarantine_world.gd")
+	var z := m.zero
+	var bell := m.island.bell
+	var last := z._last_seen
+	m._chase_in = 60
+	place(W.STATION, W.CARD)
+	await wait(4.3)
+	check("sem visão nem ruído, não adivinha a posição", z.mode == PatientZero.Mode.SEARCH
+		and z._last_seen.is_equal_approx(last) and z._destination.distance_to(player.position) > 70)
+	var lookout := W.RUIN + Vector3(0, 0, -15)
+	var cover := W.RUIN + Vector3(0, 0, 4)
+	var aim := bell.global_position + Vector3.DOWN * 1.2
+	z.global_position = lookout
+	z.rotation.y = PI
+	z.reset_physics_interpolation()
+	place(lookout + Vector3.FORWARD * 12, z.mouth())
+	z.hear(lookout + Vector3.BACK * 10, 15)
+	await wait(0.35)
+	check("permite passar em silêncio pelas costas enquanto investiga", z.mode == PatientZero.Mode.SOUND
+		and not z._sees and z._clear_line(z.mouth(), player.chest()))
+	place(lookout + Vector3.BACK * 11, z.mouth())
+	bell.strike()
+	await wait(0.35)
+	check("contato visual vence o sino e preserva o truque", z._sees and not z.fooled_by_bell)
+	bell.cooldown = 0.1
+	place(cover, aim)
+	z.global_position = lookout
+	z.reset_physics_interpolation()
+	z.hear(lookout, 5)
+	await tap("weapon_2")
+	await wait(0.55)
+	check("muro do cemitério bloqueia a visão do chefe", not z._sees and not z._clear_line(z.mouth(), player.chest()))
+	var path := long_path(W.TRAIL[1], W.BELFRY)
+	check("rota da trilha até o sino", not path.is_empty() and path[-1].distance_to(W.BELFRY) < 1)
+	var runner := m._spawn(Infected.Stage.RUNNER, W.BELFRY + Vector3(7, 0, -6))
+	var brute := m._spawn(Infected.Stage.BRUTE, W.BELFRY + Vector3(4, 0, -7))
+	var diverted := m._spawn(Infected.Stage.WALKER, W.BELFRY + Vector3(6, 0, -9))
+	diverted.divert(W.TOWER, 25)
+	var far := m._spawn(Infected.Stage.WALKER, W.GARAGE)
+	var hits := player.weapon.hits
+	await tap("fire")
+	await wait(0.32)
+	check("tiro no sino faz o bronze balançar sem contar acerto", bell.cooldown > 0 and absf(bell.rotation.z) > 0.1 and player.weapon.hits == hits)
+	check("sino desvia só infectados próximos e preserva a sirene", runner.lure_left > 0 and runner._lure_at == W.BELFRY
+		and brute.lure_left <= 0 and far.lure_left <= 0 and diverted._lure_at == W.TOWER)
+	check("pistola silenciada despista o chefe", z.fooled_by_bell and z.action_text() == "Indo ao sino" and z._destination == W.BELFRY, str(z._destination))
+	await shot("zona_sino")
+	var delay := bell.cooldown
+	bell.strike()
+	check("tiros seguidos não renovam o sino", bell.cooldown == delay)
+	await tap("weapon_1")
+	await wait(0.55)
+	aim_at(cover + Vector3(0, 50, 8))
+	await wait(0.1)
+	await tap("fire")
+	await wait(0.12)
+	check("disparo audível denuncia a posição atrás do muro", not z._sees and z._destination.distance_to(cover) < 1, str(z._destination))
+	place(W.STATION, W.CARD)
+	await wait(CemeteryBell.DURATION)
+	check("fim do toque libera a horda e o chefe volta a buscar", runner.lure_left <= 0 and z.mode == PatientZero.Mode.SEARCH)
+	bell.cooldown = 0.1
+	await wait(0.2)
+	bell.strike()
+	await wait(0.25)
+	check("segundo toque ainda desvia a horda, mas o chefe aprendeu", runner.lure_left > 0 and z.mode != PatientZero.Mode.SOUND)
+	freeze(true)
 
 
 func _city() -> void:

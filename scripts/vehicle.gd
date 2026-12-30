@@ -192,7 +192,10 @@ func _fire_machine_gun(delta: float) -> void:
 		PhysicsRayQueryParameters3D.create(from, to, mask, [get_rid()]))
 	if hit:
 		to = hit.position
-		if hit.collider is Enemy:
+		if hit.collider is CemeteryBell:
+			hit.collider.strike()
+			Fx.root.impact(to, hit.normal, CemeteryBell.RIM)
+		elif hit.collider is Enemy:
 			var damage := mg_damage
 			if hit.collider is PatientZero:
 				damage *= hit.collider.bullet_scale(to)

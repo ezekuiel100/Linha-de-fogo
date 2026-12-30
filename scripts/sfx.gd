@@ -132,6 +132,7 @@ func prepare_quarantine() -> void:
 		return
 	_sounds["zm_stomp"] = _noise_hit(0.53, 9.0, 0.035, 1.0)
 	_sounds["zm_turn"] = _noise_hit(1.1, 2.6, 0.13, 0.74)
+	_sounds["zm_bell"] = _bell()
 	for alarm: bool in [false, true]:
 		var samples := PackedFloat32Array()
 		samples.resize(int(RATE * (3.6 if alarm else 1.4)))
@@ -144,6 +145,20 @@ func prepare_quarantine() -> void:
 			var rasp := 0.0 if alarm else _rng.randf_range(-0.18, 0.18)
 			samples[i] = amp * (0.4 * sin(phase) + 0.21 * sin(phase * 2.01) + 0.14 * sin(phase * 3.04) + rasp)
 		_sounds["zm_siren" if alarm else "zm_scream"] = _wav(samples)
+
+
+## Impacto de metal e ressonâncias do bronze. Os agudos se apagam primeiro.
+func _bell() -> AudioStreamWAV:
+	var out := PackedFloat32Array()
+	out.resize(int(5.0 * RATE))
+	for i in out.size():
+		var t := float(i) / RATE
+		var strike := _rng.randf_range(-0.38, 0.38) * exp(-t * 82)
+		var hum := 0.34 * sin(TAU * 147 * t) * exp(-t * 0.86)
+		hum += (0.22 * sin(TAU * 301 * t) + 0.14 * sin(TAU * 303 * t)) * exp(-t * 1.15)
+		hum += 0.17 * sin(TAU * 723 * t) * exp(-t * 2.4) + 0.13 * sin(TAU * 1112 * t) * exp(-t * 4.7)
+		out[i] = (strike + hum) * minf(1, t * 400) * minf(1, (5.0 - t) * 4)
+	return _wav(out)
 
 
 func stream(sound: String) -> AudioStream:

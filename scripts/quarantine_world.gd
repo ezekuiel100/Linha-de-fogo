@@ -9,6 +9,8 @@ const POWER := Vector3(-31, 0, -45)
 const CINEMA := Vector3(6, 0, -36)
 const LAB := Vector3(41, 0, -74)
 const GARAGE := Vector3(83, 0, -36)
+const BELFRY := Vector3(5, 0, 9)
+const RUIN := Vector3(25, 0, 5)
 const PAD := Vector3(46, 0, 81)
 const RADIO := PAD + Vector3(-9, 1.2, 2)
 const CARD := STATION + Vector3(3, 1.1, -2)
@@ -36,6 +38,7 @@ var film := Node3D.new()
 var lab_lights := Node3D.new()
 var power_light := Node3D.new()
 var road_tree := Node3D.new()
+var bell: CemeteryBell
 var _beam := SpotLight3D.new()
 
 
@@ -85,6 +88,7 @@ func _build() -> void:
 	_village()
 	_lab()
 	_forest()
+	_cemetery_gate()
 	_helipad()
 	for p: Vector3 in [Vector3(-54, 0, 34), Vector3(-28, 0, -39), Vector3(50, 0, -66), Vector3(77, 0, -35), PAD + Vector3(8, 0, -3)]:
 		_ammo_crate(p)
@@ -264,8 +268,10 @@ func _forest() -> void:
 				if Geometry3D.get_closest_point_to_segment(p, route[j - 1], route[j]).distance_to(p) < 6:
 					clear = false
 		if clear:
-			var tree := Kit.body(self, p)
 			var h := _rng.randf_range(5, 10)
+			if p.distance_to(BELFRY) < 7 or p.distance_to(RUIN) < 7:
+				continue
+			var tree := Kit.body(self, p)
 			Kit.solid_box(tree, Vector3(0.55, h, 0.55), Vector3.UP * h / 2, WOOD)
 			for j in 2:
 				Kit.cylinder(tree, 0.18, 2.6 - j * 0.6, h * 0.65, Vector3.UP * h * (0.7 + j * 0.3), Color("234a3c") if j else Color("1d4035"), Vector3.ZERO, 6)
@@ -284,6 +290,46 @@ func _forest() -> void:
 	add_child(road_tree)
 	Kit.cylinder(road_tree, 0.29, 0.54, 11, Vector3.UP * 5.5, WOOD)
 	Kit.cylinder(road_tree, 0.1, 2, 5, Vector3.UP * 10, Color("203d32"))
+
+
+func _cemetery_gate() -> void:
+	var stone := Color("737679")
+	var trim := Color("aaac9f")
+	var slate := Color("293742")
+	var tower := Kit.body(self, BELFRY, -0.77)
+	for s: int in [-1, 1]:
+		var foot := Vector3.RIGHT * (2.65 * s)
+		Kit.solid_box(tower, Vector3(1.2, 7.8, 1.7), foot + Vector3.UP * 3.9, stone)
+		for y: float in [0.35, 3.75, 7.46]:
+			Kit.box(tower, Vector3(1.48, 0.36, 2), foot + Vector3.UP * y, trim)
+		for face in [-1, 1]:
+			Kit.box(tower, Vector3(0.48, 2.24, 0.08), foot + Vector3(0, 2.1, face * 0.86), slate)
+			Night.beacon(tower, foot + Vector3(0, 2.95, face * 0.97), ACCENT)
+			Kit.box(tower, Vector3(0.2, 1.65, 0.23), Vector3(1.52 * s, 7.1, 0.54 * face), WOOD, Vector3(0, 0, s * 0.78))
+	Kit.solid_box(tower, Vector3(6.75, 0.58, 2.14), Vector3.UP * 7.94, trim)
+	Kit.box(tower, Vector3(7.1, 0.28, 2.5), Vector3.UP * 8.3, slate)
+	var roof := Node3D.new()
+	tower.add_child(roof)
+	roof.scale.z = 0.38
+	Kit.cylinder(roof, 0.23, 4.78, 2.5, Vector3.UP * 9.68, slate, Vector3.UP * PI / 4, 4)
+	Kit.box(tower, Vector3(0.18, 1.95, 0.18), Vector3.UP * 11.45, trim)
+	Kit.box(tower, Vector3(1.16, 0.18, 0.18), Vector3.UP * 11.81, trim)
+	bell = CemeteryBell.new()
+	bell.position = Vector3.UP * 7.6
+	tower.add_child(bell)
+	for face in [-1, 1]:
+		Night.light(tower, Vector3(0, 5, face * 2.8), ACCENT, 10, 2.35)
+	# O jogador pode quebrar a linha de visão no muro e mirar no sino a oeste.
+	var wall := Kit.body(self, RUIN)
+	Kit.solid_box(wall, Vector3(8, 3.25, 0.8), Vector3.UP * 1.625, stone)
+	for i in 5:
+		Kit.box(wall, Vector3(1.57, 0.23, 1.04), Vector3((i - 2) * 1.6, 3.35, 0), trim)
+	for s in [-1, 1]:
+		Kit.solid_box(wall, Vector3(1.04, 3.84, 1.18), Vector3(s * 4, 1.92, 0), stone)
+		Kit.box(wall, Vector3(1.32, 0.34, 1.49), Vector3(s * 4, 3.88, 0), trim)
+		Night.beacon(wall, Vector3(s * 4, 4.14, 0), GREEN)
+	_sign(wall, Vector3(0, 2.35, -0.48), "CEMITÉRIO", Color("fff3c5"), PI)
+	Night.light(wall, Vector3(0, 3.6, -1.5), GREEN, 8, 1.45)
 
 
 func _helipad() -> void:
