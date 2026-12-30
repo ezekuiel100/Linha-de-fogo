@@ -13,6 +13,8 @@ var radius := 5.0
 var splash := 150.0
 var kind := Kind.SHELL
 var life := 4.5
+## Blindado que levou o impacto direto.
+var struck: Armor
 
 var _friendly_rocket := false
 var _origin := Vector3.ZERO
@@ -99,6 +101,7 @@ func _land(hit: Dictionary) -> void:
 	var kills: Array[bool] = []
 	var target := hit.collider as Armor
 	if target and target.alive:
+		struck = target
 		target.direct_hit(damage, _origin, hit.position)
 		kills.append(not target.alive)
 	if hit.collider is Crushable and kind != Kind.FLAK:

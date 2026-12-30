@@ -3,10 +3,17 @@ extends Vehicle
 ## Base do que voa: aviso de mísseis, iscas e queda em chamas.
 
 const FLARE_RELOAD := 8.0
+## Duração do impulso evasivo e tempo para recuperá-lo.
+const SURGE_TIME := 2.5
+const SURGE_RELOAD := 8.0
 
 enum Threat { NONE, LOCK, MISSILE }
 
 var flares_left := 0.0
+## Reserva do impulso, de 0 a 1. O helicóptero corre mais; o caça fecha a curva.
+var surge := 1.0
+var wants_surge := false
+var surging := false
 var landed := true
 ## Altura acima do que estiver embaixo.
 var altitude := 0.0
@@ -26,6 +33,9 @@ func _physics_process(delta: float) -> void:
 		return
 	super(delta)
 	flares_left = maxf(flares_left - delta, 0.0)
+	# Para começar é preciso um pouco de reserva, senão ele ficaria piscando no fim.
+	surging = wants_surge and not landed and surge > (0.0 if surging else 0.25)
+	surge = clampf(surge + (-delta / SURGE_TIME if surging else delta / SURGE_RELOAD), 0.0, 1.0)
 	if driver:
 		_watch_threats(delta)
 

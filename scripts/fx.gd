@@ -5,6 +5,9 @@ extends Node3D
 const MAX_HOLES := 100
 const MAX_CASINGS := 48
 const MAX_DEBRIS := 40
+const SCREEN_REACH := 17.0
+const SCREEN_RADIUS := 4.2
+const SCREEN_TIME := 9.0
 
 static var root: Fx
 
@@ -12,6 +15,8 @@ var _holes: Array[Node3D] = []
 var _casings: Array[Node3D] = []
 var _debris: Array[Node3D] = []
 var _scorches: Array[Node3D] = []
+## Nuvens das cortinas de fumaça que ainda tapam a visão.
+var _screens: Array[Node3D] = []
 var _rng := RandomNumberGenerator.new()
 var _dust_mesh: QuadMesh
 
@@ -238,6 +243,45 @@ func flares(pos: Vector3, speed: Vector3) -> Node3D:
 	tw.tween_interval(1.7)
 	tw.tween_callback(decoy.queue_free)
 	return decoy
+
+
+## Cortina de fumaça: um arco de nuvens baixas na direção `yaw`, que tapa a visão por alguns segundos.
+func smoke_screen(pos: Vector3, yaw: float) -> void:
+	for i in 5:
+		var out := Vector3.FORWARD.rotated(Vector3.UP, yaw + (i - 2) * 0.42) * SCREEN_REACH
+		var cloud := puffs(Color(0.74, 0.75, 0.74), 90, 3.0)
+		cloud.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		cloud.emission_sphere_radius = 3.4
+		# Já nasce encorpada, para a fumaça que se vê ser a que tapa a visão.
+		cloud.preprocess = 1.3
+		cloud.initial_velocity_max = 0.7
+		cloud.gravity = Vector3(0.12, 0.25, 0.05)
+		cloud.scale_amount_min = 1.8
+		cloud.scale_amount_max = 3.1
+		add_child(cloud)
+		var at := pos + out + Vector3(0, 1.8, 0)
+		cloud.global_position = at
+		tracer(pos + Vector3(0, 2.2, 0), at, Color(0.9, 0.9, 0.85), 45.0, 0.12)
+		var tw := cloud.create_tween()
+		tw.tween_interval(0.35)
+		tw.tween_callback(func() -> void: cloud.emitting = true)
+		tw.tween_interval(0.5)
+		tw.tween_callback(func() -> void: _screens.append(cloud))
+		tw.tween_interval(SCREEN_TIME)
+		tw.tween_callback(func() -> void:
+			_screens.erase(cloud)
+			cloud.emitting = false)
+		tw.tween_interval(3.2)
+		tw.tween_callback(cloud.queue_free)
+
+
+## Se alguma cortina de fumaça fica entre os dois pontos.
+func smoke_blocks(from: Vector3, to: Vector3) -> bool:
+	for cloud in _screens:
+		var at := cloud.global_position
+		if Geometry3D.get_closest_point_to_segment(at, from, to).distance_to(at) < SCREEN_RADIUS:
+			return true
+	return false
 
 
 ## Coluna de água de algo que caiu no mar.

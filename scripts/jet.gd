@@ -8,6 +8,8 @@ const CRUISE := 120.0
 const FAST := 190.0
 ## Curva máxima, em radianos por segundo.
 const TURN := 1.05
+## Curva fechada do impulso: vira mais e gasta velocidade.
+const SURGE := 1.6
 const SLIDE := 32.0
 const CEILING := 620.0
 ## Altura mínima que o piloto automático mantém sobre o mar e o relevo.
@@ -118,6 +120,7 @@ func airborne() -> void:
 func control(player: Player) -> void:
 	throttle = Input.get_axis("move_back", "move_forward")
 	slide = Input.get_axis("move_left", "move_right")
+	wants_surge = phase == Phase.FLYING and Input.is_action_pressed("sprint")
 	wish_dir = Basis.from_euler(Vector3(player.pitch, player.yaw, 0)) * Vector3.FORWARD
 	machine_gun = phase == Phase.FLYING and Input.is_action_pressed("fire")
 	notice = ""
@@ -150,6 +153,7 @@ func _idle() -> void:
 	super()
 	throttle = 0.0
 	slide = 0.0
+	wants_surge = false
 
 
 func eye() -> Vector3:
@@ -237,13 +241,18 @@ func _fly(delta: float) -> void:
 		wish = Vector3(-global_position.x, 0, -global_position.z).normalized()
 	var pitch_goal := _safe_pitch(clampf(asin(clampf(wish.y, -1.0, 1.0)), -MAX_PITCH, MAX_PITCH))
 	var error := Vector2(angle_difference(rotation.y, atan2(-wish.x, -wish.z)), pitch_goal - rotation.x)
-	var goal := (error * 3.2).limit_length(turn_speed())
-	_rate = _rate.move_toward(goal, 4.5 * agility * delta)
+	var hard := SURGE if surging else 1.0
+	var goal := (error * 3.2).limit_length(turn_speed() * hard)
+	_rate = _rate.move_toward(goal, 4.5 * agility * hard * delta)
 	rotation.y = wrapf(rotation.y + _rate.x * delta, -PI, PI)
 	rotation.x = clampf(rotation.x + _rate.y * delta, -MAX_PITCH, MAX_PITCH)
-	_bank = lerpf(_bank, _rate.x / TURN * 1.15 - slide * 0.5, 1.0 - exp(-5.0 * delta))
+	_bank = lerpf(_bank, clampf(_rate.x / TURN * 1.15, -1.4, 1.4) - slide * 0.5, 1.0 - exp(-5.0 * delta))
 
 	var fast := lerpf(CRUISE, FAST if throttle > 0.0 else SLOW, absf(throttle)) * pace
+	if surging and _rate.length() > 0.5:
+		fast = SLOW * pace
+		if driver:
+			driver.add_shake(delta * 1.9)
 	speed = move_toward(speed, fast * lerpf(1.0, power_factor(), 0.45), (38.0 if fast > speed else 46.0) * delta)
 	velocity = -global_basis.z * speed + global_basis.x * slide * SLIDE
 	var before := velocity

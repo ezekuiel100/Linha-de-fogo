@@ -4,6 +4,8 @@ extends Armor
 ## Quem dirige (jogador ou IA) só preenche os comandos; o movimento fica em cada veículo.
 
 const REPAIR_DELAY := 6.0
+const SMOKE_RELOAD := 22.0
+const GRAVITY := 13.0
 
 var world: World
 var driver: Player
@@ -39,6 +41,9 @@ var mg_tracer := Vector2(260.0, 0.018)
 var look_range := 400.0
 ## Aviso para quem dirige, como a tecla para decolar.
 var notice := ""
+## Lança cortina de fumaça.
+var has_smoke := false
+var smoke_left := 0.0
 
 var _coax := Marker3D.new()
 var _mg_cd := 0.0
@@ -49,6 +54,11 @@ var broken_track := 0.0
 var engine_pos := Vector3(0, 1.5, 2.4)
 var _damage_smoke: CPUParticles3D
 var _damage_smoke_level := 0
+## Inclinação do terreno e balanço da suspensão por cima dela: x levanta o nariz, y tomba para a esquerda.
+var _slope := Vector3.ZERO
+var _sway := Vector2.ZERO
+var _sway_rate := Vector2.ZERO
+var _ram_query := PhysicsShapeQueryParameters3D.new()
 
 
 func direct_hit(amount: float, from: Vector3, point: Vector3) -> void:
@@ -146,6 +156,7 @@ func leave_block() -> String:
 func _physics_process(delta: float) -> void:
 	super(delta)
 	_since_hit += delta
+	smoke_left = maxf(smoke_left - delta, 0.0)
 	_condition(delta)
 	if team == Team.PLAYER:
 		var crew := Progress.has_gear("oficina")
@@ -158,6 +169,54 @@ func _physics_process(delta: float) -> void:
 		entry.pos = center()
 	if driver:
 		_update_gun_hit()
+
+
+## Cortina de fumaça na direção `yaw`: quem está do outro lado perde a mira. Devolve se estava pronta.
+func deploy_smoke(yaw: float) -> bool:
+	if not has_smoke or smoke_left > 0.0 or not alive:
+		return false
+	smoke_left = SMOKE_RELOAD
+	Fx.root.smoke_screen(global_position, yaw)
+	Sfx.play_at("rocket", center(), -2.0)
+	return true
+
+
+## Altura e inclinação do terreno debaixo do veículo; `reach` é a meia distância entre eixos e entre rodas.
+func _read_ground(reach: Vector2) -> Dictionary:
+	var p := global_position
+	var ahead := -global_basis.z * reach.y
+	var side := global_basis.x * reach.x
+	var front := world.height(p.x + ahead.x, p.z + ahead.z)
+	var back := world.height(p.x - ahead.x, p.z - ahead.z)
+	var right := world.height(p.x + side.x, p.z + side.z)
+	var left := world.height(p.x - side.x, p.z - side.z)
+	var ends := (front + back) / 2.0
+	return {"level": maxf(ends, lerpf(world.height(p.x, p.z), ends, 0.3)),
+		"slope": Vector3(atan2(front - back, reach.y * 2.0), 0.0, atan2(right - left, reach.x * 2.0))}
+
+
+## Mola da suspensão: `push` é a inclinação pedida pela aceleração e pela curva.
+func _spring(delta: float, push: Vector2) -> void:
+	_sway_rate += ((push - _sway) * 90.0 - _sway_rate * 9.0) * delta
+	_sway = (_sway + _sway_rate * delta).limit_length(0.16)
+	model.rotation = _slope + Vector3(_sway.x, 0.0, _sway.y)
+
+
+## O que está na frente do casco: objetos frágeis e pessoas.
+func _in_the_way(ahead: Vector3) -> Array[Object]:
+	_ram_query.transform = Transform3D(global_basis, global_position + Vector3(0, 1.1, 0) + ahead * 0.4)
+	var list: Array[Object] = []
+	for found in get_world_3d().direct_space_state.intersect_shape(_ram_query, 12):
+		list.append(found.collider)
+	return list
+
+
+func _set_ram(size: Vector3) -> void:
+	var box := BoxShape3D.new()
+	box.size = size
+	_ram_query.shape = box
+	_ram_query.collision_mask = Game.LAYER_WORLD | Game.LAYER_ENEMY | Game.LAYER_PLAYER
+	_ram_query.exclude = [get_rid()]
 
 
 ## Barulho que atrai a infantaria, uma vez por segundo.

@@ -5,11 +5,11 @@ class_name MissionList
 const Night := preload("res://scripts/night.gd")
 
 const ON_FOOT := "{move}  mover      {sprint+}  correr      {crouch+}  agachar      {jump+}  pular\n{fire+}  atirar      {aim+}  mirar      {reload+}  recarregar      {grenade+}  granada\n{weapon_1}, {weapon_2} ou {weapon_swap}  trocar de arma      {interact+}  usar      Esc  pausar"
-const IN_TANK := "{move}  dirigir      Mouse  mirar      {fire+}  canhão      {machine_gun+}  metralhadora\n{aim+}  luneta      {camera+}  câmera externa      {interact+}  entrar e sair      Esc  pausar"
+const IN_TANK := "{move}  dirigir      Mouse  mirar      {fire+}  canhão      {machine_gun+}  metralhadora\n{weapon_1}, {weapon_2}  explosiva e perfurante      {grenade+}  fumaça      {aim+}  luneta\n{camera+}  câmera externa      {interact+}  entrar e sair      Esc  pausar"
 
-const IN_CHOPPER := "{move}  voar      Mouse  apontar      {jump+}  subir      {crouch+}  descer\n{fire+}  metralhadora      {aim+}  foguetes      {grenade+}  iscas\n{camera+}  câmera externa      {interact+}  entrar e sair (pousado)      Esc  pausar"
+const IN_CHOPPER := "{move}  voar      Mouse  apontar      {jump+}  subir      {crouch+}  descer\n{fire+}  metralhadora      {aim+}  foguetes      {grenade+}  iscas      {sprint+}  impulso\n{camera+}  câmera externa      {interact+}  entrar e sair (pousado)      Esc  pausar"
 
-const IN_JET := "Mouse  apontar o nariz      {move_forward+}  acelerar      {move_back+}  frear      {move_left} {move_right}  deslizar\n{fire+}  canhão      {aim+}  míssil, com o alvo travado      {grenade+}  iscas\n{camera+}  câmera externa      {interact+}  entrar e sair (pousado)      Esc  pausar"
+const IN_JET := "Mouse  apontar o nariz      {move_forward+}  acelerar      {move_back+}  frear      {move_left} {move_right}  deslizar\n{fire+}  canhão      {aim+}  míssil, com o alvo travado      {grenade+}  iscas      {sprint+}  curva fechada\n{camera+}  câmera externa      {interact+}  entrar e sair (pousado)      Esc  pausar"
 
 ## `loadout`: a missão tem trechos a pé, e o menu deixa escolher a arma.
 const ALL: Array[Dictionary] = [

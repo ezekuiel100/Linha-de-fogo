@@ -4,6 +4,7 @@ extends Aircraft
 ## Quem dirige (jogador ou ChopperAI) só preenche move, heading, aim_point e os gatilhos.
 
 const SPEED := 32.0
+const SURGE := 1.45
 const BACK := 17.0
 const SIDE := 22.0
 const CLIMB := 12.0
@@ -76,6 +77,7 @@ func control(player: Player) -> void:
 	if unloading:
 		move = Vector3.ZERO
 	heading = player.yaw
+	wants_surge = Input.is_action_pressed("sprint") and not unloading
 	machine_gun = Input.is_action_pressed("fire")
 	fire_rockets = Input.is_action_pressed("aim")
 	if Input.is_action_just_pressed("grenade"):
@@ -86,6 +88,7 @@ func control(player: Player) -> void:
 func _idle() -> void:
 	super()
 	move = Vector3(0, -1, 0)
+	wants_surge = false
 	fire_rockets = false
 
 
@@ -176,9 +179,11 @@ func _fly(delta: float) -> void:
 		# Diagonal não é mais rápida do que ir reto.
 		var stick := Vector2(move.x, move.z).limit_length(1.0)
 		wish = facing * Vector3(stick.x * SIDE, 0, -stick.y * (SPEED if stick.y > 0.0 else BACK))
+		if surging:
+			wish *= SURGE
 		turn = clampf(angle_difference(rotation.y, heading) * 4.0, -TURN, TURN)
 		rotate_y(turn * delta)
-	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(wish * power_factor(), ACCEL * (3.0 if landed else 1.0) * delta)
+	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(wish * power_factor(), ACCEL * (3.0 if landed else (1.7 if surging else 1.0)) * delta)
 	var climb := move.y * CLIMB
 	if climb < 0.0:
 		# Freia perto do chão: todo pouso é suave.

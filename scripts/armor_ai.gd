@@ -33,6 +33,8 @@ var _path_i := 0
 var _move_cd := 0.0
 var _stuck := 0.0
 var _back_off := 0.0
+## Recuo de frente para o jogador, para recarregar com pouca vida.
+var _withdraw := 0.0
 
 
 func _ready() -> void:
@@ -74,6 +76,8 @@ func _look() -> void:
 		return
 	if not player.vehicle and not armor.spots_infantry():
 		return
+	if Fx.root.smoke_blocks(eye, player.chest()):
+		return
 	for target: Vector3 in [player.chest(), player.eyes()]:
 		var q := PhysicsRayQueryParameters3D.create(eye, target, Game.LAYER_SIGHT)
 		if armor.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
@@ -113,14 +117,26 @@ func _drive(tank: Tank, delta: float) -> void:
 		tank.throttle = -0.8
 		tank.steer = 0.5
 		return
+	var foe := _flat(_last_seen - tank.global_position)
+	var off := _flat(-tank.global_basis.z).angle_to(foe)
+	# Com pouca vida, recua devagar enquanto recarrega, sempre mostrando a frente.
+	if tank.health < tank.max_health * 0.45 and _sees and tank.reload_left > 1.0 and foe.length() < 90.0 and _withdraw < 6.0:
+		_withdraw += delta
+		tank.steer = clampf(-off * 2.5, -1.0, 1.0)
+		tank.throttle = -0.7 if absf(off) < 0.6 else 0.0
+		return
 	_move_cd -= delta
 	if _move_cd <= 0.0:
+		_withdraw = 0.0
 		_move_cd = randf_range(6.0, 11.0)
 		_path = world.tank_path(tank.global_position, _pick_position(tank))
 		_path_i = 0
 	while _path_i < _path.size() and _flat(_path[_path_i] - tank.global_position).length() < 3.0:
 		_path_i += 1
 	if _path_i >= _path.size():
+		# Parado, a blindagem forte fica virada para o jogador.
+		if absf(off) > 0.08:
+			tank.steer = clampf(-off * 2.5, -1.0, 1.0)
 		return
 	var to := _flat(_path[_path_i] - tank.global_position)
 	var ahead := _flat(-tank.global_basis.z)
@@ -149,6 +165,10 @@ func _pick_position(tank: Tank) -> Vector3:
 		var q := PhysicsRayQueryParameters3D.create(p, _last_seen + Vector3(0, 1.6, 0), Game.LAYER_WORLD)
 		if armor.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
 			score += 12.0
+		# Prefere os lados do tanque do jogador, onde a blindagem é mais fraca.
+		if player.vehicle is Tank:
+			var bearing := _flat(-player.vehicle.global_basis.z).angle_to(_flat(p - _last_seen))
+			score += 7.0 * minf(absf(bearing) / 1.2, 1.0)
 		if score > best_score:
 			best_score = score
 			best = p

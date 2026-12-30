@@ -77,6 +77,7 @@ func _play(delta: float) -> void:
 	_fire_cd -= delta
 	_alarm_t = _alarm_t + delta if jet.threat == Aircraft.Threat.MISSILE else 0.0
 	_hold("grenade", _alarm_t > 0.6 + aim_error * 20.0 and jet.flares_left <= 0.0)
+	_hold("sprint", _alarm_t > 0.9 + aim_error * 20.0 and jet.flares_left > 0.0 and jet.flares_left < 6.0)
 	_hold("fire", false)
 	if _tapped:
 		_hold("aim", false)

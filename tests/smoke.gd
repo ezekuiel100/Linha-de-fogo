@@ -27,11 +27,11 @@ func _ready() -> void:
 		"effects": _effects, "movement": _movement, "views": _views, "shooting": _shooting,
 		"pistol": _pistol, "arsenal": _arsenal, "hands": _hands, "grenade": _grenade, "mission": _mission, "antenna": _antenna,
 		"stealth": _stealth_and_patrol, "combat": _combat_and_defeat, "kinds": _kinds, "kinds_views": _kinds_views, "voices": _voices,
-		"patrol": _patrol, "boat": _patrol, "tank": _tank, "crew": _gun_crew, "flak": _flak_crew, "plains": _plains, "chopper": _chopper, "missile": _missile,
+		"patrol": _patrol, "boat": _patrol, "handling": _handling, "tank": _tank, "crew": _gun_crew, "flak": _flak_crew, "plains": _plains, "chopper": _chopper, "missile": _missile,
 		"jungle": _jungle, "jungle_views": _jungle_views, "desert_views": _desert_views,
 		"jet": _jet, "jet_safety": _jet_safety, "dogfight": _dogfight, "sea": _sea, "sea_views": _sea_views, "fps": _fps, "options": _options, "options_views": _options_views, "restart": _restart,
 		"base": _base, "base_views": _base_views}
-	var missions := {"patrol": 1, "boat": 2, "tank": 1, "crew": 1, "flak": 2, "plains": 1, "chopper": 2, "missile": 2, "jungle": 2, "jungle_views": 2,
+	var missions := {"patrol": 1, "handling": 1, "boat": 2, "tank": 1, "crew": 1, "flak": 2, "plains": 1, "chopper": 2, "missile": 2, "jungle": 2, "jungle_views": 2,
 		"jet": 3, "jet_safety": 3, "dogfight": 3, "sea": 3, "sea_views": 3, "shadow": 4, "city": 5,
 		"base": Game.BASE, "base_views": Game.BASE, "career_views": Game.BASE, "title_views": Game.BASE, "quarantine": 6}
 	check("parte existe", part == "" or parts.has(part), part)
@@ -2715,6 +2715,19 @@ func _chopper() -> void:
 	await wait(0.1)
 	release("camera")
 
+	# Impulso: corre mais por pouco tempo e depois recupera.
+	fly_at(c, w.ground(-22, 178, 45), w.ground(-22, 0, 45))
+	press("move_forward")
+	press("sprint")
+	await wait(2.0)
+	await shot("impulso_helicoptero")
+	check("impulso passa da velocidade normal", c.velocity.length() > Chopper.SPEED * 1.2, "%.0f m/s" % c.velocity.length())
+	await wait(1.5)
+	check("impulso acaba", c.surge < 0.5 and not (c.surging and c.surge <= 0.0), "reserva %.2f" % c.surge)
+	release("sprint")
+	release("move_forward")
+	await wait(2.0)
+
 	# Teto e limite do mapa.
 	press("jump")
 	await wait(6.0)
@@ -3139,6 +3152,21 @@ func _jet() -> void:
 	release("move_right")
 	check("escorrega para o lado", j.global_position.x > 20.0 and absf(j.rotation.y) < 0.05, "%.0f m" % j.global_position.x)
 
+	# Curva fechada com o impulso
+	var turned: Array[float] = []
+	for hard: bool in [false, true]:
+		jet_at(j, Vector3(0, 250, 1200), Vector3(0, 250, 0))
+		j.surge = 1.0
+		if hard:
+			press("sprint")
+		player.yaw = 2.8
+		await wait(1.6)
+		turned.append(absf(j.rotation.y))
+		if hard:
+			await shot("impulso_caca")
+		release("sprint")
+	check("impulso fecha a curva", turned[1] > turned[0] * 1.25, str(turned))
+
 	# Limites
 	jet_at(j, Vector3(0, 500, 1200), Vector3(0, 900, 800))
 	player.pitch = 1.2
@@ -3463,10 +3491,10 @@ func _options() -> void:
 	panel._wait_key("grenade", 0)
 	await _click(MOUSE_BUTTON_XBUTTON1)
 	check("botão lateral do mouse", Settings.key("grenade") == "Mouse 4", Settings.key("grenade"))
-	# Espaço pula a pé e atira no tanque: não é conflito.
+	# Shift corre a pé e pode atirar no tanque: não é conflito.
 	panel._wait_key("machine_gun", 1)
-	await _press_key(KEY_CTRL)
-	check("teclas de lugares diferentes convivem", KEY_CTRL in Settings.keys.crouch and KEY_CTRL in Settings.keys.machine_gun)
+	await _press_key(KEY_SHIFT)
+	check("teclas de lugares diferentes convivem", KEY_SHIFT in Settings.keys.sprint and KEY_SHIFT in Settings.keys.machine_gun)
 	panel._wait_key("weapon_swap", 1)
 	await _press_key(KEY_DELETE)
 	check("Delete deixa vazio", Settings.keys.weapon_swap == [KEY_Q, 0, 0])
@@ -3809,6 +3837,183 @@ func _hands() -> void:
 	await tap("weapon_2")
 	await wait(0.5)
 	check("troca interrompe sem gastar cartucho", w.gun == w.guns[1] and w.guns[0].ammo == 6 and w.guns[0].reserve == 35)
+
+
+## Direção dos veículos de rodas e as armas novas do tanque.
+func _handling() -> void:
+	freeze(true)
+	freeze_armor(true)
+	var w: PlainsWorld = main.world
+	var m: PlainsMission = main.mission
+	main.squad.holding = true
+	var fleet := {}
+	for v in get_tree().get_nodes_in_group("armor"):
+		if v is PatrolVehicle:
+			fleet[v.kind] = v
+	var pad := _open_ground(w)
+	for kind: int in [PatrolVehicle.Kind.JEEP, PatrolVehicle.Kind.TRUCK, PatrolVehicle.Kind.APC, PatrolVehicle.Kind.BIKE]:
+		var v: PatrolVehicle = fleet[kind]
+		var label: String = PatrolVehicle.LABELS[kind]
+		player.enter(v)
+		_reset_car(v, pad, 0.0)
+		press("move_left")
+		await wait(1.0)
+		check(label + " não gira parado", absf(v.rotation.y) < 0.01, "%.2f rad" % v.rotation.y)
+		press("move_forward")
+		await wait(1.4)
+		# Depois de um salto, os pneus levam um instante para segurar.
+		var normal := INF
+		for i in 5:
+			await wait(0.05)
+			normal = minf(normal, absf(v._slip))
+		check(label + " vira andando", v.rotation.y > 0.35, "%.2f rad" % v.rotation.y)
+		check(label + " segura na curva", normal < 1.0, "%.1f m/s de lado" % normal)
+		check(label + " olhar acompanha a curva", absf(angle_difference(player.yaw, v.rotation.y)) < 0.05)
+		player.third_person = true
+		press("crouch")
+		var slide := 0.0
+		for i in 8:
+			await wait(0.05)
+			slide = maxf(slide, absf(v._slip))
+		await shot("derrapagem_%d" % kind)
+		check(label + " derrapa com o freio de mão", slide > normal + 1.0, "%.1f m/s de lado" % slide)
+		release("move_forward")
+		await wait(2.5)
+		check(label + " freio de mão para", absf(v._speed) < 0.5, "%.1f m/s" % v._speed)
+		release("crouch")
+		_reset_car(v, pad, 0.0)
+		press("move_back")
+		await wait(1.6)
+		check(label + " inverte na ré", v._speed < -1.0 and v.rotation.y < -0.1, "%.2f rad" % v.rotation.y)
+		release("move_back")
+		release("move_left")
+		await wait(0.1)
+
+		# Bater machuca pouco, e a velocidade vai embora.
+		_reset_car(v, pad, 0.0)
+		v.health = v.max_health
+		var wall := Kit.body(w, v.global_position - v.global_basis.z * 22.0, 0.0)
+		Kit.solid_box(wall, Vector3(14, 8, 1), Vector3(0, 1, 0), World.METAL)
+		press("move_forward")
+		await wait(3.2)
+		release("move_forward")
+		check(label + " sente a batida", v.alive and v.health < v.max_health and v.health > v.max_health * 0.5 and absf(v._speed) < 2.0,
+			"vida %d%%, %.1f m/s" % [100 * v.health / v.max_health, v._speed])
+		wall.queue_free()
+		await wait(0.1)
+		var victim: Enemy = main.enemies[kind]
+		_reset_car(v, pad, 0.0)
+		victim.global_position = w.ground(v.global_position.x, v.global_position.z - 20.0)
+		press("move_forward")
+		await wait(2.4)
+		release("move_forward")
+		check(label + " atropela", not victim.is_alive())
+		v.global_position = w.ground(150, 150)
+		player.leave()
+		await wait(0.1)
+
+	player.third_person = false
+	# Tanque: munições, aviso do lado atingido e fumaça.
+	var t := m.player_tank
+	var foe := m.tanks[0]
+	player.enter(t)
+	t.global_position = pad
+	t.rotation.y = 0.0
+	t.reset_physics_interpolation()
+	var taken := []
+	for load_type in 2:
+		for yaw: float in [PI, 0.0]:
+			foe.global_position = w.ground(pad.x, pad.z - 38.0)
+			foe.rotation.y = yaw
+			foe.health = foe.max_health
+			foe.reset_physics_interpolation()
+			t.choose_load(load_type)
+			t.reload_left = 0.0
+			await wait(0.1)
+			aim_from_hatch(foe.center())
+			await wait(2.4)
+			aim_from_hatch(foe.center())
+			await wait(0.5)
+			press("fire")
+			await wait(0.1)
+			release("fire")
+			await wait(0.6)
+			if load_type == 0 and yaw == PI:
+				check("aviso do lado atingido", t.report == Tank.SIDES[0], t.report)
+				await shot("tanque_aviso")
+			taken.append(int(foe.max_health - foe.health))
+			if not foe.alive:
+				break
+	check("perfurante fura mais que explosiva", taken.size() == 4 and taken[2] > taken[0], str(taken))
+	check("traseira cai com um perfurante", not foe.alive, str(taken))
+	# Com o nariz numa rampa, o cano ainda baixa até o alvo.
+	t.global_position = w.ground(12, -66)
+	t.rotation.y = -0.2
+	t.reset_physics_interpolation()
+	press("move_left")
+	await wait(0.1)
+	release("move_left")
+	await wait(0.4)
+	for i in 2:
+		aim_from_hatch(m.guns[5].center())
+		await wait(1.6)
+	check("mira para baixo na rampa", t.on_target(0.03), "nariz a %.2f rad, cano a %.2f" % [t.model.rotation.x, t.gun.rotation.x])
+	t.global_position = pad
+	t.rotation.y = 0.0
+	t.reset_physics_interpolation()
+	t.choose_load(1)
+	t.reload_left = 0.0
+	await tap("weapon_1")
+	check("trocar a munição custa parte da recarga", t.load_type == 0 and t.reload_left > t.reload_time * 0.4, "%.1f s" % t.reload_left)
+	var hidden := t.global_position + Vector3(0, 1.6, -35)
+	check("sem fumaça há visão", not Fx.root.smoke_blocks(hidden, t.center()))
+	player.yaw = 0.0
+	await tap("grenade")
+	await wait(1.2)
+	await shot("tanque_fumaca")
+	check("fumaça tapa a visão da frente", Fx.root.smoke_blocks(hidden, t.center()) and t.smoke_left > 15.0)
+	check("fumaça não cobre as costas", not Fx.root.smoke_blocks(t.global_position + Vector3(0, 1.6, 35), t.center()))
+	await wait(9.5)
+	check("fumaça se desfaz", not Fx.root.smoke_blocks(hidden, t.center()))
+
+
+## Trecho aberto e quase plano, com espaço para manobrar.
+func _open_ground(w: PlainsWorld) -> Vector3:
+	var best := Vector3.ZERO
+	var best_score := INF
+	var space := player.get_world_3d().direct_space_state
+	var box := BoxShape3D.new()
+	box.size = Vector3(56, 5, 84)
+	for x in range(-120, 121, 15):
+		for z in range(-90, 121, 15):
+			var p := w.ground(x, z)
+			var rough := 0.0
+			for s: Vector2 in [Vector2(0, -38), Vector2(-24, -20), Vector2(0, -20), Vector2(24, -20), Vector2(0, 12)]:
+				rough = maxf(rough, absf(w.height(x + s.x, z + s.y) - p.y))
+			var q := PhysicsShapeQueryParameters3D.new()
+			q.shape = box
+			q.transform = Transform3D(Basis(), p + Vector3(0, 3.5, -12))
+			q.collision_mask = Game.LAYER_SOLID | Game.LAYER_WORLD | Game.LAYER_VEHICLE
+			for found in space.intersect_shape(q, 32):
+				rough += 0.0 if found.collider.collision_layer & Game.LAYER_GROUND else 1.0
+			if rough < best_score:
+				best_score = rough
+				best = p
+	print("        área de manobra em %s, irregularidade %.1f" % [best.round(), best_score])
+	return best
+
+
+func _reset_car(v: PatrolVehicle, at: Vector3, yaw: float) -> void:
+	v.global_position = at
+	v.rotation.y = yaw
+	v._speed = 0.0
+	v._slip = 0.0
+	v._yaw_rate = 0.0
+	v._wheel_turn = 0.0
+	v._level = at.y
+	v.reset_physics_interpolation()
+	player.yaw = yaw
+	player.pitch = -0.1
 
 
 func _patrol() -> void:

@@ -205,10 +205,12 @@ Na **Planície**, procure os veículos junto ao tanque na base. Na **Selva**, si
 |---|---|
 | Jipe militar | Mire com o mouse e use o botão esquerdo ou Espaço para disparar a metralhadora. |
 | Caminhão | Leva até três aliados. Ao entrar, embarcam os companheiros em modo Seguir a até 22 m. Eles desembarcam quando você sai. |
-| Blindado | Transporta o esquadrão como o caminhão, resiste a armas leves e tem metralhadora. |
+| Blindado | Transporta o esquadrão como o caminhão, resiste a armas leves, tem metralhadora e lança fumaça com G. |
 | Moto | É o veículo terrestre mais rápido e tem pouca proteção. |
 | Drone | Use WASD para voar, Espaço para subir e Ctrl para descer. O visor marca contatos com linha de visão a até 155 m. E devolve o controle ao operador na base. |
 | Lancha | Siga as curvas do rio. A metralhadora usa os mesmos controles do jipe. |
+
+Os veículos de rodas só viram andando, e a direção se inverte na ré. **Ctrl** ou **C** puxa o freio de mão, que solta a traseira nas curvas. O olhar acompanha a curva, mas fica preso ao alvo enquanto você mira ou atira. Bater tira vida, e árvores freiam os veículos leves. A partir de 18 km/h, dá para atropelar soldados. Ladeiras reduzem a velocidade, e lombadas podem tirar as rodas do chão.
 
 Impactos diretos na parte baixa das laterais do tanque podem quebrar a esteira e imobilizá-lo por cinco segundos. Acertos no motor reduzem a potência. Após seis segundos sem sofrer dano, o motor começa a se recuperar. A fumaça escurece quando o motor ou o casco está em estado crítico.
 
@@ -219,10 +221,14 @@ No tanque:
 | W A S D | Dirigir: W anda para o lado que você está olhando, S recua, A e D viram |
 | Mouse | Mirar (a torre leva um tempo para acompanhar) |
 | Mouse esquerdo | Canhão |
+| 1, 2, Q ou roda do mouse | Munição explosiva (infantaria e canhões) ou perfurante (blindados). Trocar custa parte da recarga |
+| G | Cortina de fumaça na direção do olhar: tapa a visão dos inimigos por 9 s e recarrega em 22 s |
 | Mouse direito | Luneta |
 | Espaço | Metralhadora (esquenta e trava se abusar) |
 | V | Alternar entre escotilha e câmera externa |
 | E | Entrar e sair |
+
+Depois de um tiro em um blindado, o aviso perto da mira diz se ele pegou na frente, na lateral ou na traseira. O losango indica onde mirar em um veículo em movimento, no tanque e nos foguetes do helicóptero. Os blindados inimigos param de frente para você, procuram os lados do seu tanque e recuam para recarregar quando estão com pouca vida.
 
 No helicóptero:
 
@@ -234,6 +240,7 @@ No helicóptero:
 | Ctrl ou C | Descer e pousar |
 | Mouse esquerdo | Metralhadora |
 | Mouse direito | Foguetes (recarregam sozinhos) |
+| Shift | Impulso: 45% mais rápido por até 2,5 s |
 | G | Iscas contra mísseis (recarregam em 8 s) |
 | V | Alternar entre cabine e câmera externa |
 | E | Entrar e sair, com o helicóptero pousado |
@@ -248,6 +255,7 @@ No caça:
 | A D | Escorregar para os lados |
 | Mouse esquerdo | Canhão |
 | Mouse direito | Míssil, quando o alvo estiver travado |
+| Shift | Curva fechada por até 2,5 s, perdendo velocidade |
 | G | Iscas contra mísseis (recarregam em 8 s) |
 | V | Alternar entre cabine e câmera externa |
 | E | Entrar e sair, parado no convés |
@@ -617,6 +625,8 @@ No PowerShell, rode os testes do esquadrão com `--test` para manter o progresso
 Godot_v4.8-stable_win64_console.exe --headless --fixed-fps 60 --path . --quit-after 15000 res://tests/smoke.tscn -- --test --part=roster
 Godot_v4.8-stable_win64_console.exe --headless --fixed-fps 60 --path . --quit-after 15000 res://tests/deployment.tscn -- --test
 ```
+
+Use `--part=handling` para verificar a direção dos veículos de rodas, as munições e a fumaça do tanque.
 
 Use `--part=effects` para verificar a ejeção, a marca de tiro, a explosão, a passagem pela brecha e a acústica da casa. Com vídeo, esse teste salva as imagens `fx_*.png` em `tests/out`. O teste `--part=chopper` confere se a posição e a potência do rotor chegam ao material da vegetação.
 

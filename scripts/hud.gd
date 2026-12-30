@@ -254,9 +254,11 @@ func show_pause(skip_action := "jump") -> void:
 	if player.vehicle is QuarantineMission.Emplacement:
 		controls = "Mouse  mirar      {fire+}  metralhadora      {camera+}  câmera      {interact+}  sair"
 	if player.vehicle is PatrolVehicle and player.vehicle.kind in Game.Plan.VEHICLES:
-		controls = "{move}  dirigir      Mouse  olhar em volta      {camera+}  câmera      {interact+}  sair"
+		controls = "{move}  dirigir      {crouch+}  freio de mão      Mouse  olhar em volta      {camera+}  câmera      {interact+}  sair"
 		if player.vehicle.armed:
-			controls += "      {fire+}  metralhadora      {aim+}  aproximar"
+			controls += "\n{fire+}  metralhadora      {aim+}  aproximar"
+		if player.vehicle.has_smoke:
+			controls += "      {grenade+}  fumaça"
 	if status.is_valid():
 		facts.append_array(status.call())
 	_open(PauseMenu.new("%s  ·  %s" % [m.title, _period(m)], [["Continuar", resume_pressed.emit], ["Reiniciar missão", restart_pressed.emit],
@@ -398,7 +400,12 @@ func _draw_hud() -> void:
 			fault = "ESTEIRA QUEBRADA  %.1fs   " % player.vehicle.broken_track
 		if player.vehicle.engine_damage > 0:
 			fault += "MOTOR DANIFICADO"
-		_string(bar.position - Vector2(0, 38), fault, 16, DANGER)
+		# Em voo, a linha de cima é da altitude.
+		_string(bar.position - Vector2(0, 72 if player.vehicle is Aircraft else 38), fault, 16, DANGER)
+		if player.vehicle is Aircraft:
+			_draw_gauge("IMPULSO" if player.vehicle is Chopper else "CURVA", "sprint", player.vehicle.surge, player.vehicle.surge > 0.25 or player.vehicle.surging)
+		elif player.vehicle is Tank:
+			_draw_gauge("FUMAÇA", "grenade", 1.0 - player.vehicle.smoke_left / Vehicle.SMOKE_RELOAD, player.vehicle.smoke_left <= 0.0)
 	if player.vehicle is Chopper:
 		_draw_chopper_panel(player.vehicle)
 	elif player.vehicle is Jet:
@@ -559,6 +566,32 @@ func _draw_infantry_panel(w: Weapon) -> void:
 	_string(Vector2(size.x - 260, size.y - 28), "GRANADAS", 16, INK, HORIZONTAL_ALIGNMENT_RIGHT, 140)
 
 
+## Reserva de uma manobra, com a tecla dela, embaixo da vida.
+func _draw_gauge(title: String, action: String, ratio: float, ready: bool) -> void:
+	var y := _canvas.size.y - 24.0
+	_string(Vector2(38, y), "%s  [%s]" % [title, Settings.key(action)], 14, INK if ready else ACCENT)
+	_bar(Rect2(180, y - 9.0, 118, 6), ratio, INK if ready else ACCENT)
+
+
+## Losango onde o alvo em movimento vai estar quando o tiro chegar.
+func _draw_lead(v: Vehicle, speed: float, reach: float) -> void:
+	var cam := player.camera
+	var space := v.get_world_3d().direct_space_state
+	for a: Armor in get_tree().get_nodes_in_group("armor"):
+		var dist := a.center().distance_to(v.center())
+		if a.team == v.team or not a is Vehicle or a.velocity.length() < 1.5 or dist > reach:
+			continue
+		var at := a.center() + a.velocity * dist / speed
+		if cam.is_position_behind(at) or space.intersect_ray(PhysicsRayQueryParameters3D.create(
+				cam.global_position, a.center(), Game.LAYER_SIGHT, [v.get_rid(), a.get_rid()])):
+			continue
+		var p := cam.unproject_position(at)
+		var shape := PackedVector2Array([p + Vector2(0, -9), p + Vector2(9, 0), p + Vector2(0, 9), p + Vector2(-9, 0), p + Vector2(0, -9)])
+		_canvas.draw_line(cam.unproject_position(a.center()), p, Color(ACCENT, 0.4), 1.5, true)
+		_canvas.draw_polyline(shape, Color(0, 0, 0, 0.5), 5.0, true)
+		_canvas.draw_polyline(shape, ACCENT, 2.5, true)
+
+
 ## A cruz é para onde o jogador olha; o círculo é para onde o cano aponta agora.
 func _gun_sight(v: Vehicle) -> void:
 	var cam := player.camera
@@ -597,13 +630,21 @@ func _draw_tank_sight(tank: Tank) -> void:
 		else:
 			var done := 1.0 - tank.reload_left / tank.reload_time
 			_canvas.draw_arc(at, 22.0, -PI / 2.0, -PI / 2.0 + TAU * done, 40, ACCENT, 3.5, true)
+	_draw_lead(tank, tank.shell_speed, 170.0)
+	if tank.report_left > 0.0:
+		_string(c + Vector2(-200, 74), tank.report, 18, Color(ACCENT, minf(tank.report_left * 2.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER, 400)
 
 
-## Canhão, metralhadora e a posição do casco em relação ao olhar.
+## Canhão, munição, metralhadora e a posição do casco em relação ao olhar.
 func _draw_tank_panel(tank: Tank) -> void:
 	var size := _canvas.size
 	var x := size.x - 260.0
 	var loaded := tank.reload_left <= 0.0
+	for i in Tank.LOADS.size():
+		var chosen := i == tank.load_type
+		_string(Vector2(x + i * 112.0, size.y - 118), "%s  %s" % [Settings.key("weapon_%d" % (i + 1)), Tank.LOADS[i].title], 14,
+			ACCENT if chosen else Color(INK, 0.45))
+	_string(Vector2(38, size.y - 74), "%d km/h" % roundi(absf(tank.speed) * 3.6), 16, INK, HORIZONTAL_ALIGNMENT_RIGHT, 260)
 	_string(Vector2(x, size.y - 88), "CANHÃO", 16)
 	_string(Vector2(x, size.y - 88), "PRONTO" if loaded else "%.1f s" % tank.reload_left, 16,
 		INK if loaded else ACCENT, HORIZONTAL_ALIGNMENT_RIGHT, 222)
@@ -640,6 +681,7 @@ func _draw_chopper_sight(c: Chopper) -> void:
 		var at := cam.unproject_position(c.gun_hit)
 		if at.distance_to(mid) > 14.0:
 			_canvas.draw_arc(at, 7.0, 0.0, TAU, 20, Color(INK, 0.7), 2.0, true)
+	_draw_lead(c, Chopper.ROCKET_SPEED, Chopper.ROCKET_RANGE)
 	_draw_threat(c)
 
 

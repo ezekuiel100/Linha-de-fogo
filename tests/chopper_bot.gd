@@ -87,6 +87,7 @@ func _play(delta: float) -> void:
 	_alarm_t = _alarm_t + delta if chopper.threat == Aircraft.Threat.MISSILE else 0.0
 	_hold("grenade", _alarm_t > 0.7 + aim_error * 20.0 and chopper.flares_left <= 0.0)
 
+	_hold("sprint", _alarm_t > 0.7 + aim_error * 20.0 or _retreat)
 	_pick_target(delta)
 	if chopper.health < 330.0 and not _retreat and mission.step == JungleMission.Step.RADARS:
 		_retreat = true

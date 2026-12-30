@@ -8,6 +8,8 @@ signal damaged(from: Vector3)
 signal hit_result(kills: Array[bool])
 
 enum Team { PLAYER, ENEMY }
+## Lado da blindagem atingido.
+enum Side { FRONT, FLANK, REAR }
 
 const SHELL_SPEED := 120.0
 const BURNT := Color(0.12, 0.11, 0.1)
@@ -35,6 +37,7 @@ var pitch_min := -0.36
 var pitch_max := 0.5
 var aim_point := Vector3.ZERO
 var last_damage := 0.0
+var last_side := Side.FRONT
 
 ## Não leva dano, como no fim da missão.
 var safe := false
@@ -114,11 +117,17 @@ func fire() -> bool:
 	# Sai do começo do cano: encostado num muro, o tiro não atravessa.
 	var shell := Shell.launch(gun.global_position, dir * shell_speed, shell_damage, self)
 	shell.landed.connect(func(kills: Array[bool]) -> void: hit_result.emit(kills))
+	_load_shell(shell)
 	Fx.root.muzzle_blast(muzzle.global_position, dir)
 	Sfx.play_at("cannon", muzzle.global_position, 6.0, 500.0)
 	if team == Team.PLAYER:
 		get_tree().call_group("enemies", "hear", global_position, 90.0)
 	return true
+
+
+## Ajusta o projétil recém-disparado, conforme a munição.
+func _load_shell(_shell: Shell) -> void:
+	pass
 
 
 func take_damage(amount: float, from: Vector3) -> void:
@@ -127,10 +136,8 @@ func take_damage(amount: float, from: Vector3) -> void:
 	if directional:
 		var to := global_basis.inverse() * (from - global_position)
 		var angle := absf(atan2(to.x, -to.z))
-		if angle > 2.2:
-			amount *= 1.6
-		elif angle > 0.9:
-			amount *= 1.25
+		last_side = Side.REAR if angle > 2.2 else (Side.FLANK if angle > 0.9 else Side.FRONT)
+		amount *= [1.0, 1.25, 1.6][last_side]
 	if team == Team.PLAYER:
 		amount *= Game.level().hurt
 	last_damage = amount

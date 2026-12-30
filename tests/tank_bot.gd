@@ -96,6 +96,10 @@ func _play(delta: float) -> void:
 	else:
 		player.pitch = rotate_toward(player.pitch, 0.0, delta)
 	var ready := _target != null and _seen_for > REACTION
+	# Perfurante contra blindados; explosiva contra canhões e o posto.
+	_hold("weapon_2", _target is Tank and tank.load_type == 0)
+	_hold("weapon_1", heavy and not _target is Tank and tank.load_type == 1)
+	_hold("grenade", _retreat and heavy and tank.smoke_left <= 0.0)
 	_hold("fire", ready and heavy and tank.reload_left <= 0.0 and tank.on_target(0.02))
 	_hold("machine_gun", ready and not heavy and not tank.overheated)
 
@@ -175,7 +179,7 @@ func _aim(delta: float) -> void:
 		_error = Vector2(randfn(0, aim_error), randfn(0, aim_error))
 	var at: Vector3 = _target.center() if _target is Armor else _target.global_position + Vector3(0, 1.1, 0)
 	if _target is Tank:
-		at += _target.velocity * at.distance_to(tank.global_position) / Armor.SHELL_SPEED
+		at += _target.velocity * at.distance_to(tank.global_position) / tank.shell_speed
 	var to := at - player.camera.global_position
 	player.yaw = rotate_toward(player.yaw, atan2(-to.x, -to.z) + _error.x, 3.5 * delta)
 	player.pitch = rotate_toward(player.pitch, atan2(to.y, Vector2(to.x, to.z).length()) + _error.y, 2.5 * delta)

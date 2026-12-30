@@ -855,6 +855,8 @@ func _eye_pos() -> Vector3:
 
 
 func _clear_line(from: Vector3, to: Vector3) -> bool:
+	if Fx.root.smoke_blocks(from, to):
+		return false
 	var q := PhysicsRayQueryParameters3D.create(from, to, Game.LAYER_SIGHT)
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 

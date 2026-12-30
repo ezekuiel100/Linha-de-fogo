@@ -7,6 +7,19 @@ const SPEED := 11.0
 const REVERSE := 6.0
 const ACCEL := 7.0
 const TURN := 0.95
+## Quanto o giro do casco ganha por segundo: são quarenta toneladas.
+const TURN_ACCEL := 3.2
+## Apoio no terreno: metade da largura e do comprimento entre as rodas.
+const REACH := Vector2(1.45, 2.5)
+
+## `damage` multiplica o dano do canhão; o resto é do projétil.
+const LOADS: Array[Dictionary] = [
+	{"title": "EXPLOSIVA", "damage": 0.8, "speed": 120.0, "radius": 6.5, "splash": 170.0},
+	{"title": "PERFURANTE", "damage": 1.25, "speed": 175.0, "radius": 2.5, "splash": 70.0},
+]
+## Trocar a munição já carregada custa esta parte da recarga.
+const SWAP_COST := 0.6
+const SIDES := ["FRENTE: BLINDAGEM FORTE", "LATERAL: DANO MAIOR", "TRASEIRA: DANO MÁXIMO"]
 
 ## De -1 (ré) a 1 (frente).
 var throttle := 0.0
@@ -14,6 +27,11 @@ var throttle := 0.0
 var steer := 0.0
 var speed := 0.0
 var paint := Color(0.36, 0.41, 0.27)
+## Munição escolhida, como posição em LOADS. Os inimigos usam só o tiro comum.
+var load_type := 0
+## Onde pegou o último tiro num blindado, para o aviso perto da mira.
+var report := ""
+var report_left := 0.0
 
 var _engine := AudioStreamPlayer3D.new()
 var _dust: Array[CPUParticles3D] = []
@@ -21,18 +39,20 @@ var _dust: Array[CPUParticles3D] = []
 var _pressed := 0.0
 ## 1 se o W anda para a frente do casco, -1 se para a traseira.
 var _side := 1.0
-var _hull_query := PhysicsShapeQueryParameters3D.new()
+var _turning := 0.0
 
 
 func _ready() -> void:
 	entry_action = "entrar no tanque"
 	has_sight = true
+	has_smoke = true
 	super()
-	var box := BoxShape3D.new()
-	box.size = Vector3(3.7, 1.8, 7.2)
-	_hull_query.shape = box
-	_hull_query.collision_mask = Game.LAYER_WORLD | Game.LAYER_ENEMY | Game.LAYER_PLAYER
-	_hull_query.exclude = [get_rid()]
+	_set_ram(Vector3(3.7, 1.8, 7.2))
+	if team == Team.PLAYER:
+		choose_load(0)
+		reload_left = 0.0
+		# Folga para mirar para baixo mesmo com o nariz numa rampa.
+		pitch_min = -0.52
 	_engine.stream = Sfx.stream("engine")
 	_engine.bus = Settings.EFFECTS
 	_engine.unit_size = 9.0
@@ -42,6 +62,7 @@ func _ready() -> void:
 	_engine.play(randf() * 0.5)
 	if world:
 		_settle(1.0)
+		model.rotation = _slope
 		reset_physics_interpolation()
 
 
@@ -55,9 +76,50 @@ func control(player: Player) -> void:
 	throttle = wish * _side
 	steer = Input.get_axis("move_right", "move_left")
 	machine_gun = Input.is_action_pressed("machine_gun")
+	if Input.is_action_just_pressed("weapon_1"):
+		choose_load(0)
+	elif Input.is_action_just_pressed("weapon_2"):
+		choose_load(1)
+	elif Input.is_action_just_pressed("weapon_swap"):
+		choose_load(1 - load_type)
+	if Input.is_action_just_pressed("grenade"):
+		deploy_smoke(player.yaw)
 	if Input.is_action_pressed("fire") and fire():
 		player.add_shake(0.45)
 		player.recoil += Vector2(0, 0.012)
+
+
+## Põe outra munição no canhão. Devolve se mudou.
+func choose_load(index: int) -> bool:
+	shell_speed = LOADS[index].speed
+	if index == load_type:
+		return false
+	load_type = index
+	reload_left = maxf(reload_left, reload_time * SWAP_COST)
+	Sfx.play("swap", -4.0)
+	return true
+
+
+func fire() -> bool:
+	if not super():
+		return false
+	# O coice empurra o casco para o lado oposto ao do cano.
+	var kick := (global_basis.inverse() * barrel_dir()) * 0.5
+	_sway_rate += Vector2(-kick.z, kick.x)
+	return true
+
+
+func _load_shell(shell: Shell) -> void:
+	if team != Team.PLAYER:
+		return
+	var kind := LOADS[load_type]
+	shell.damage *= kind.damage
+	shell.radius = kind.radius
+	shell.splash = kind.splash
+	shell.landed.connect(func(_kills: Array[bool]) -> void:
+		if shell.struck and shell.struck.directional and shell.struck.alive:
+			report = SIDES[shell.struck.last_side]
+			report_left = 1.8)
 
 
 ## 1 se o jogador olha para a frente do casco, -1 se para a traseira.
@@ -83,18 +145,23 @@ func pivot() -> Vector3:
 
 func _physics_process(delta: float) -> void:
 	super(delta)
+	report_left = maxf(report_left - delta, 0.0)
 	var goal := throttle * (SPEED if throttle > 0.0 else REVERSE)
 	# Girar no lugar é mais lento do que em movimento reto; frear é mais rápido que acelerar.
 	goal *= power_factor() * (1.0 - 0.3 * absf(steer))
+	# Ladeira acima pesa; abaixo, ajuda um pouco.
+	goal *= clampf(1.0 - 0.9 * sin(_slope.x) * signf(goal), 0.55, 1.12)
 	if broken_track > 0.0:
 		speed = 0.0
 		goal = 0.0
 		steer = 0.0
 	var braking := absf(goal) < absf(speed) or goal * speed < 0.0
+	var was := speed
 	speed = move_toward(speed, goal, ACCEL * (2.0 if braking else 1.0) * delta)
-	if steer != 0.0:
-		rotate_y(steer * TURN * delta)
-	if absf(speed) > 0.05 or steer != 0.0:
+	_turning = move_toward(_turning, steer * TURN, TURN_ACCEL * (2.0 if steer * _turning <= 0.0 else 1.0) * delta)
+	if _turning != 0.0:
+		rotate_y(_turning * delta)
+	if absf(speed) > 0.05 or _turning != 0.0:
 		var ahead := -global_basis.z
 		var before := global_position
 		velocity = ahead * speed
@@ -106,6 +173,8 @@ func _physics_process(delta: float) -> void:
 		_trample()
 	else:
 		velocity = Vector3.ZERO
+	var pull := clampf((speed - was) / delta, -18.0, 18.0)
+	_spring(delta, Vector2(pull * 0.0035, -_turning * speed * 0.004))
 
 	if driver and absf(speed) > 2.0:
 		_make_noise(delta, 40.0)
@@ -117,17 +186,9 @@ func _physics_process(delta: float) -> void:
 
 ## Apoia o tanque no relevo: altura pela média e inclinação pela diferença entre as pontas.
 func _settle(blend: float) -> void:
-	var p := global_position
-	var ahead := -global_basis.z * 2.5
-	var side := global_basis.x * 1.45
-	var front := world.height(p.x + ahead.x, p.z + ahead.z)
-	var back := world.height(p.x - ahead.x, p.z - ahead.z)
-	var right := world.height(p.x + side.x, p.z + side.z)
-	var left := world.height(p.x - side.x, p.z - side.z)
-	var level := maxf((front + back) / 2.0, lerpf(world.height(p.x, p.z), (front + back) / 2.0, 0.3))
-	global_position.y = lerpf(p.y, level, blend)
-	model.rotation = model.rotation.lerp(Vector3(
-		atan2(front - back, 5.0), 0.0, atan2(right - left, 2.9)), blend * 0.7)
+	var rest := _read_ground(REACH)
+	global_position.y = lerpf(global_position.y, rest.level, blend)
+	_slope = _slope.lerp(rest.slope, blend * 0.7)
 
 
 ## Derruba o que é frágil e atropela quem estiver na frente.
@@ -135,12 +196,11 @@ func _trample() -> void:
 	if absf(speed) < 1.0:
 		return
 	var ahead := -global_basis.z * signf(speed)
-	_hull_query.transform = Transform3D(global_basis, global_position + Vector3(0, 1.1, 0) + ahead * 0.4)
-	for found in get_world_3d().direct_space_state.intersect_shape(_hull_query, 12):
-		var it: Object = found.collider
+	for it in _in_the_way(ahead):
 		if it is Crushable:
 			it.crush(ahead)
 			speed *= 0.92
+			_sway_rate.x += 0.12
 			if driver:
 				driver.add_shake(0.18)
 		elif it is Enemy and team == Team.PLAYER:
