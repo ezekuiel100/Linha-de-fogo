@@ -323,18 +323,36 @@ func start_trip(plan: Game.Plan, outbound: bool) -> void:
 	trip = Trip.new()
 	hud.in_transit = true
 	hud.hide_menu()
+	add_child(trip)
+	trip.done.connect(_end_trip.bind(plan, outbound), CONNECT_ONE_SHOT)
+	trip.begin(world, mission, plan, outbound)
+	if player.seat:
+		if world is DesertWorld:
+			hold_until_shot()
+			if squad:
+				squad.stand_down()
+		elif outbound:
+			player.weapon.equip(plan.weapon)
+		return
 	player.hide()
-	# A ilha segue viva durante o voo. No Deserto nem os inimigos nem os
-	# companheiros podem se mover ou atirar antes de o jogador assumir.
 	if world is DesertWorld:
 		_level.process_mode = Node.PROCESS_MODE_DISABLED
 		if squad:
 			squad.hide()
 	else:
 		player.process_mode = Node.PROCESS_MODE_DISABLED
-	add_child(trip)
-	trip.done.connect(_end_trip.bind(plan, outbound), CONNECT_ONE_SHOT)
-	trip.begin(world, mission, plan, outbound)
+
+
+## Mantém o cenário e os alvos na física para que o primeiro tiro já possa acertar.
+func hold_until_shot() -> void:
+	for enemy in enemies:
+		enemy.set_physics_process(false)
+	player.weapon.fired.connect(_wake_enemies, CONNECT_ONE_SHOT)
+
+
+func _wake_enemies() -> void:
+	for enemy in enemies:
+		enemy.set_physics_process(true)
 
 
 func _end_trip(skipped: bool, plan: Game.Plan, outbound: bool) -> void:
@@ -344,6 +362,13 @@ func _end_trip(skipped: bool, plan: Game.Plan, outbound: bool) -> void:
 			Game.arrival = plan
 		deploy(plan)
 		return
+	if player.seat:
+		player.disembark()
+		if player.weapon.fired.is_connected(_wake_enemies):
+			player.weapon.fired.disconnect(_wake_enemies)
+			_wake_enemies()
+		if squad:
+			squad.disembark()
 	trip.queue_free()
 	trip = null
 	_level.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -406,6 +431,8 @@ func _finish(won: bool) -> void:
 	var checks := star_checks(won)
 	finished = true
 	_won = won
+	if player.at_door():
+		player.door_view(false)
 	if squad:
 		for member in squad.members:
 			_survivors[member.soldier_id] = member.health > 0

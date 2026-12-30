@@ -89,9 +89,18 @@ func _ready() -> void:
 	add_child(_dust)
 
 
+## Olhos do jogador voltados para fora, junto à abertura da porta.
+func door(side: float, rear := false) -> Marker3D:
+	var seat := Marker3D.new()
+	seat.position = Vector3(side * 0.18, 1.76, 0.87 if rear else -0.62)
+	seat.rotation.y = -side * PI / 2.0
+	add_child(seat)
+	return seat
+
+
 ## Senta um soldado, de preferência na porta do lado pedido (-1 ou 1).
-func take_aboard(body: SoldierBody, side: float) -> void:
-	var free := range(SEATS.size()).filter(func(i: int) -> bool: return not passengers.has(i))
+func take_aboard(body: SoldierBody, side: float, reserved := -1) -> void:
+	var free := range(SEATS.size()).filter(func(i: int) -> bool: return i != reserved and not passengers.has(i))
 	if free.is_empty():
 		body.queue_free()
 		return

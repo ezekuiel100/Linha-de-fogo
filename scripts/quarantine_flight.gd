@@ -17,6 +17,7 @@ const EYE := Airframe.SEATS[3] + Vector3.UP * 0.8
 
 var elapsed := 0.0
 var patient := ""
+var _player: Player
 var _craft: Airframe
 var _rotor: AudioStreamPlayer3D
 var _origin: Vector3
@@ -26,12 +27,16 @@ var _audio := AudioStreamPlayer.new()
 var _cabin := false
 var _beacon := Node3D.new()
 var _keys: String
+var _door_hint: String
 
 
-func begin(craft: Airframe, rotor: AudioStreamPlayer3D, sample: MeshInstance3D, sick: String, exposed: bool) -> void:
+func begin(player: Player, craft: Airframe, rotor: AudioStreamPlayer3D, sample: MeshInstance3D, sick: String, exposed: bool) -> void:
+	process_priority = -1
+	_player = player
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	_keys = Settings.hint("{camera+}  Câmera       {jump+}  Pular cena")
+	_door_hint = Settings.hint("{fire}  Atirar da porta       ")
 	_craft = craft
 	_rotor = rotor
 	_origin = craft.position
@@ -74,15 +79,24 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("jump"):
 		_finish()
 	elif event.is_action_pressed("camera"):
-		_cabin = not _cabin
+		if _player.at_door():
+			_resume_scene()
+		else:
+			_cabin = not _cabin
 	else:
 		return
 	get_viewport().set_input_as_handled()
 
 
+func _resume_scene() -> void:
+	_player.door_view(false)
+	_camera.make_current()
+
+
 func _finish() -> void:
 	set_process(false)
 	set_process_input(false)
+	_resume_scene()
 	_audio.stop()
 	_rotor.stop()
 	elapsed = END
@@ -96,6 +110,11 @@ func _process(delta: float) -> void:
 	if elapsed >= END:
 		_finish()
 		return
+	if elapsed >= FADE:
+		if _player.at_door():
+			_resume_scene()
+	elif _player.door_requested() and not _player.at_door():
+		_player.door_view(true)
 	if previous < CALL and elapsed >= CALL:
 		_play(load(RADIO), -2)
 	if previous < CABIN and elapsed >= CABIN:
@@ -173,7 +192,8 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, w, 64), Color.BLACK)
 	draw_rect(Rect2(0, h - 104, w, 104), Color.BLACK)
 	draw_string(font, Vector2(44, 40), "ILHA DO FAROL    /    AMOSTRA A BORDO", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, GREEN)
-	draw_string(font, Vector2(0, 40), _keys, HORIZONTAL_ALIGNMENT_RIGHT, w - 166, 17, Hud.INK)
+	var controls := _keys if _player.at_door() or elapsed >= FADE else _door_hint + _keys
+	draw_string(font, Vector2(0, 40), controls, HORIZONTAL_ALIGNMENT_RIGHT, w - 166, 17, Hud.INK)
 	var sender := ""
 	var line := ""
 	if elapsed >= CALL and elapsed < RESPONSE - 0.3:

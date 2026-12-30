@@ -3,6 +3,7 @@ extends Node3D
 ## Mãos do jogador: tiro, recarga, mira, troca de arma e granadas.
 
 signal hit_enemy(killed: bool, headshot: bool)
+signal fired
 
 const Motion := preload("res://scripts/gun_motion.gd")
 const THROW_ORIGIN := Vector3(-0.2, -0.05, -0.55)
@@ -27,7 +28,7 @@ var grenades := max_grenades
 var aim_amount := 0.0
 var spread := 0.01
 var reloading := false
-## Guardada: as mãos somem e nada responde. Na base, só se atira no campo de treinamento.
+## Guardada: as mãos somem e nada responde.
 var holstered := false:
 	set(on):
 		if on == holstered:
@@ -153,6 +154,11 @@ func busy_aiming() -> bool:
 	return Input.is_action_pressed("aim") or Input.is_action_pressed("fire")
 
 
+## A nova direção da câmera no chão não deve receber a rajada da porta.
+func wait_for_release() -> void:
+	_latched = Input.is_action_pressed("fire")
+
+
 func hands_free() -> bool:
 	return _swap_t <= 0.0 and _throw_t <= 0.0
 
@@ -180,7 +186,7 @@ func select(index: int) -> void:
 
 
 func _process(delta: float) -> void:
-	if not player.alive or player.seat or player.vehicle or holstered:
+	if not player.alive or player.vehicle or holstered:
 		return
 	_cooldown = maxf(_cooldown - delta, 0.0)
 	_kick *= exp(-lerpf(21.0, 12.0, clampf(gun.kick / 3.2, 0, 1)) * delta)
@@ -229,7 +235,7 @@ func _process(delta: float) -> void:
 	var goal := lerpf(gun.hip_spread, gun.aim_spread, aim_amount) + moving * lerpf(0.0035, 0.001, aim_amount)
 	if player.crouching:
 		goal *= 0.65
-	if not player.is_on_floor():
+	if not player.seat and not player.is_on_floor():
 		goal += 0.04
 	spread = lerpf(spread, goal, 1.0 - exp(-8.0 * delta))
 	_animate(delta, moving)
@@ -243,7 +249,7 @@ func _update_hands(delta: float) -> void:
 		select(1)
 	elif Input.is_action_just_pressed("weapon_swap"):
 		select((guns.find(gun) + 1) % guns.size())
-	elif Input.is_action_just_pressed("grenade") and hands_free() and grenades > 0:
+	elif not player.seat and Input.is_action_just_pressed("grenade") and hands_free() and grenades > 0:
 		_cancel_reload()
 		grenades -= 1
 		_throw_t = THROW_TIME
@@ -297,6 +303,7 @@ func _start_reload() -> void:
 
 
 func _fire() -> void:
+	fired.emit()
 	_cooldown = gun.interval
 	_cycling = gun.slide_travel > 0.0
 	gun.ammo -= 1

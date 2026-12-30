@@ -194,7 +194,7 @@ func _on_board() -> void:
 		helicopter.take_aboard(main.squad)
 		main.squad.stand_down()
 	_player.board(helicopter.seat)
-	_player.yaw = helicopter.rotation.y - PI / 2.0
+	_player.door_view(true)
 	_player.pitch = -0.12
 	helicopter.take_off()
 	_after(6.5, completed.emit)

@@ -246,14 +246,17 @@ func _show_base_pause() -> void:
 	_open(PauseMenu.new("Base militar", [["Continuar", resume_pressed.emit], ["Mapa das missões", map_pressed.emit],
 		["Treinamento de veículos", training.choose],
 		["Tela inicial", title_pressed.emit], ["Opções", _open_options.bind(show_pause)], ["Sair do jogo", get_tree().quit]],
-		[], [], "A arma só sai do coldre no campo de treinamento.", MissionList.ON_FOOT))
+		[], [], "A pé, você só pode atirar no campo de treinamento.", MissionList.ON_FOOT))
 
 
 func show_pause(skip_action := "jump") -> void:
 	if in_transit:
+		var keys := "{%s+}  pular viagem     {camera+}  mudar câmera" % skip_action
+		if player.seat:
+			keys += "\n{fire}  atirar da porta     {aim}  mirar     {reload}  recarregar"
 		_open(PauseMenu.new("Em trânsito", [["Continuar", resume_pressed.emit],
 			["Tela inicial", title_pressed.emit], ["Sair do jogo", get_tree().quit]],
-			[], [], "A viagem está pausada.", Settings.hint("{%s+}  pular viagem     {camera+}  mudar câmera" % skip_action)))
+			[], [], "A viagem está pausada.", Settings.hint(keys)))
 		return
 	if Game.at_base():
 		_show_base_pause()
@@ -309,6 +312,9 @@ func _process(delta: float) -> void:
 			h.t -= delta
 		_hits_from = _hits_from.filter(func(h: Dictionary) -> bool: return h.t > 0.0)
 	var w := player.weapon
+	if in_transit:
+		_canvas.visible = player.at_door() and not _menu.visible
+	_banner.visible = not player.seat
 	_ammo.visible = player.seat == null and player.vehicle == null and not w.holstered
 	_reserve.visible = _ammo.visible
 	_ammo.text = str(w.ammo)
@@ -321,7 +327,12 @@ func _process(delta: float) -> void:
 
 
 func _draw_hud() -> void:
-	if player == null or _menu.visible or player.seat:
+	if player == null or _menu.visible:
+		return
+	if player.seat:
+		if player.at_door():
+			_draw_sight()
+			_draw_door_panel()
 		return
 	var size := _canvas.size
 	var c := size / 2.0
@@ -364,34 +375,7 @@ func _draw_hud() -> void:
 		_canvas.draw_arc(c, 160.0, angle - half, angle + half, 12, Color(1.0, 0.85, 0.3, 0.35 + e.awareness * 0.6), 5.0, true)
 
 	var w := player.weapon
-	if w.scoped() and player.alive and not player.vehicle:
-		_draw_scope()
-	if player.vehicle:
-		if player.alive:
-			if player.vehicle is Chopper:
-				_draw_chopper_sight(player.vehicle)
-			elif player.vehicle is Jet:
-				_draw_jet_sight(player.vehicle)
-			elif player.vehicle is Tank:
-				_draw_tank_sight(player.vehicle)
-			elif player.vehicle is PatrolVehicle:
-				_patrol_sight(player.vehicle)
-			elif player.vehicle is QuarantineMission.Emplacement:
-				_gun_sight(player.vehicle)
-	elif w.holstered:
-		_canvas.draw_circle(c, 3.5, Color(0, 0, 0, 0.45))
-		_canvas.draw_circle(c, 2.2, INK)
-	# Mira
-	elif w.aim_amount < 0.6 and player.alive and not player.sprinting:
-		var px_per_rad := size.y / (2.0 * tan(deg_to_rad(player.camera.fov / 2.0)))
-		var gap := 4.0 + w.spread * px_per_rad
-		for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-			_canvas.draw_line(c + d * gap, c + d * (gap + 10.0), Color(0, 0, 0, 0.5), 4.0)
-			_canvas.draw_line(c + d * gap, c + d * (gap + 10.0), INK, 2.0)
-	if _hit_t > 0.0:
-		var color := DANGER if _hit_kill else Color.WHITE
-		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
-			_canvas.draw_line(c + d * 9.0, c + d * 18.0, color, 3.0)
+	_draw_sight()
 
 	# Vida
 	var bar := Rect2(38, size.y - 62, 260, 14)
@@ -535,6 +519,55 @@ func _draw_squad() -> void:
 		var at := Vector2((_canvas.size.x - width) * 0.5, _canvas.size.y - 97)
 		_canvas.draw_rect(Rect2(at - Vector2(10, 22), Vector2(width + 20, 30)), Color(0.02, 0.04, 0.055, 0.6))
 		_string(at, line, 20, FRIEND)
+
+
+func _draw_door_panel() -> void:
+	var w := player.weapon
+	var at := Vector2(40, _canvas.size.y - (205 if in_transit else 95))
+	var title := "RECARREGANDO" if w.reloading else w.gun.title.to_upper()
+	var color := DANGER if w.ammo <= w.gun.mag_size / 5 else INK
+	_canvas.draw_rect(Rect2(at, Vector2(480, 70)), Color(0.03, 0.06, 0.08, 0.8))
+	_string(at + Vector2(16, 29), title, 18, ACCENT)
+	_string(at + Vector2(310, 30), "%d / %d" % [w.ammo, w.reserve], 23, color, HORIZONTAL_ALIGNMENT_RIGHT, 154)
+	var hint := Settings.hint("{fire}  Atirar     {aim}  Mirar     {reload}  Recarregar")
+	if w.ammo + w.reserve == 0:
+		hint = Settings.hint("Sem munição     {weapon_swap}  Trocar arma")
+	_string(at + Vector2(16, 56), hint, 16)
+	if w.reloading:
+		_bar(Rect2(at + Vector2(0, 68), Vector2(480, 4)), w.reload_progress(), ACCENT)
+
+
+func _draw_sight() -> void:
+	var size := _canvas.size
+	var c := size / 2.0
+	var w := player.weapon
+	if w.scoped() and player.alive and not player.vehicle:
+		_draw_scope()
+	if player.vehicle:
+		if player.alive:
+			if player.vehicle is Chopper:
+				_draw_chopper_sight(player.vehicle)
+			elif player.vehicle is Jet:
+				_draw_jet_sight(player.vehicle)
+			elif player.vehicle is Tank:
+				_draw_tank_sight(player.vehicle)
+			elif player.vehicle is PatrolVehicle:
+				_patrol_sight(player.vehicle)
+			elif player.vehicle is QuarantineMission.Emplacement:
+				_gun_sight(player.vehicle)
+	elif w.holstered:
+		_canvas.draw_circle(c, 3.5, Color(0, 0, 0, 0.45))
+		_canvas.draw_circle(c, 2.2, INK)
+	elif w.aim_amount < 0.6 and player.alive and not player.sprinting:
+		var px_per_rad := size.y / (2.0 * tan(deg_to_rad(player.camera.fov / 2.0)))
+		var gap := 4.0 + w.spread * px_per_rad
+		for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			_canvas.draw_line(c + d * gap, c + d * (gap + 10.0), Color(0, 0, 0, 0.5), 4.0)
+			_canvas.draw_line(c + d * gap, c + d * (gap + 10.0), INK, 2.0)
+	if _hit_t > 0.0:
+		var color := DANGER if _hit_kill else Color.WHITE
+		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			_canvas.draw_line(c + d * 9.0, c + d * 18.0, color, 3.0)
 
 
 func _draw_scope() -> void:

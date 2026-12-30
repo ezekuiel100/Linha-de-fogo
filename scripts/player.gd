@@ -36,6 +36,9 @@ var safe := false
 var interactables: Array[Interactable] = []
 ## Preenchido a bordo do helicóptero: a câmera acompanha este ponto.
 var seat: Node3D
+var _before_flight: Vector3
+var _before_yaw: float
+var _trigger_held := false
 ## Veículo que está dirigindo.
 var vehicle: Vehicle
 var third_person := false
@@ -89,7 +92,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if alive and event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if alive and camera.is_current() and event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var k := MOUSE_SCALE * Game.sensitivity * (camera.fov / Settings.fov)
 		# Com a câmera inclinada numa curva, o mouse continua valendo pelo que se vê na tela.
 		var moved: Vector2 = event.screen_relative.rotated(-camera.rotation.z)
@@ -103,7 +106,14 @@ func _process(delta: float) -> void:
 	var eye_goal := 0.35 if not alive else (1.0 if crouching else 1.62)
 	_eye = lerpf(_eye, eye_goal, 1.0 - exp(-(5.0 if not alive else 12.0) * delta))
 	if seat:
-		_rig.global_position = seat.global_position
+		# Ao olhar para baixo ou para os lados, incline-se para fora da porta
+		# para a linha de tiro não cruzar o piso ou as colunas da cabine.
+		var facing := seat.global_rotation.y
+		var turn := clampf(angle_difference(facing, yaw), -1.28, 1.28)
+		yaw = facing + turn
+		pitch = clampf(pitch, -1.3, 0.32)
+		var lean_out := maxf(smoothstep(0.24, 0.96, absf(turn)), smoothstep(0.32, 1.02, -pitch))
+		_rig.global_position = seat.to_global(Vector3.FORWARD * 0.94 * lean_out)
 	elif vehicle:
 		_rig.global_position = _vehicle_eye(delta)
 	else:
@@ -143,6 +153,8 @@ func _physics_process(delta: float) -> void:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		_update_crouch()
 		_update_interact(delta)
+		if seat:
+			return
 	sprinting = alive and Input.is_action_pressed("sprint") and input.y < -0.3 \
 		and not crouching and not weapon.busy_aiming()
 
@@ -272,9 +284,15 @@ func eyes() -> Vector3:
 	return camera.global_position
 
 
-## Embarca: daqui em diante só olha em volta, sem levar dano.
+## A bordo, o assento controla o movimento e a câmera ativa controla a arma.
 func board(target: Node3D) -> void:
+	_before_flight = global_position
+	_before_yaw = yaw
 	seat = target
+	_trigger_held = weapon.busy_aiming()
+	yaw = seat.global_rotation.y
+	pitch = -0.25
+	recoil = Vector2.ZERO
 	collision_layer = 0
 	collision_mask = 0
 	velocity = Vector3.ZERO
@@ -282,7 +300,40 @@ func board(target: Node3D) -> void:
 	crouching = false
 	prompt = ""
 	use_progress = 0.0
-	weapon.stow()
+	weapon.holstered = true
+
+
+func at_door() -> bool:
+	return seat != null and not weapon.holstered
+
+
+## Também acompanha o gatilho durante o mapa e na porta. Assim é possível
+## voltar à câmera externa sem soltar o botão no meio de uma rajada.
+func door_requested() -> bool:
+	var held := weapon.busy_aiming()
+	var pressed := held and not _trigger_held
+	_trigger_held = held
+	return pressed
+
+
+func door_view(on: bool) -> void:
+	weapon.holstered = not on
+	if on:
+		camera.make_current()
+
+
+## A posição de desembarque já foi escolhida pelo mapa antes da aproximação.
+func disembark() -> void:
+	seat = null
+	global_position = _before_flight
+	reset_physics_interpolation()
+	collision_layer = Game.LAYER_PLAYER
+	collision_mask = BODY_MASK
+	yaw = _before_yaw
+	pitch = 0.0
+	recoil = Vector2.ZERO
+	weapon.holstered = Game.at_base()
+	weapon.wait_for_release()
 
 
 func chest() -> Vector3:

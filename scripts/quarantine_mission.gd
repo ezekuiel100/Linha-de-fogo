@@ -323,8 +323,7 @@ func _extract() -> void:
 	settled = true
 	_board.enabled = false
 	_player.safe = true
-	for e: Infected in main.enemies:
-		e.set_physics_process(false)
+	main.hold_until_shot()
 	# O primeiro lugar da direita fica em foco na decolagem. Quem já caiu
 	# não embarca, mesmo que ainda tenha uma entrada na tabela de exposição.
 	var survivors: Array[SquadMember] = []
@@ -342,10 +341,7 @@ func _extract() -> void:
 	var sick := ""
 	if not survivors.is_empty() and _exposure.get(survivors[0], 0) > 0:
 		sick = Progress.Roster.surname(survivors[0].soldier_id)
-	var seat := Node3D.new()
-	seat.position = Flight.EYE
-	airframe.add_child(seat)
-	_player.board(seat)
+	_player.board(airframe.door(-1.0, true))
 	_hud.markers.clear()
 	if _hud.night_vision_on():
 		_hud.toggle_night_vision()
@@ -357,7 +353,7 @@ func _extract() -> void:
 	flight = Flight.new()
 	layer.add_child(flight)
 	flight.done.connect(_end_flight, CONNECT_ONE_SHOT)
-	flight.begin(airframe, _air_sound, island.sample_model, sick, infection > 0)
+	flight.begin(_player, airframe, _air_sound, island.sample_model, sick, infection > 0)
 
 
 func _end_flight() -> void:

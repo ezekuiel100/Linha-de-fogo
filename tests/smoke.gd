@@ -1109,11 +1109,20 @@ func _quarantine() -> void:
 	await wait(2.0)
 	check("transmissão da Central", f._audio.stream == load(f.RADIO))
 	await shot("zona_decolagem")
+	var rounds := player.weapon.ammo
+	await tap("fire")
+	check("atirar abre a porta no resgate", player.at_door() and player.camera.is_current() and player.weapon.ammo < rounds)
+	check("mira sem interromper o rádio", main.hud._canvas.visible and f._audio.stream == load(f.RADIO))
+	await shot("zona_tiro_na_porta")
 	main._pause()
 	var paused_at := f.elapsed
+	rounds = player.weapon.ammo
+	await tap("fire")
 	await tap("jump")
-	check("pausa também suspende o voo", f.elapsed == paused_at and not main.finished)
+	check("pausa suspende voo e disparos", f.elapsed == paused_at and not main.finished and player.weapon.ammo == rounds)
 	main._resume()
+	await tap("camera")
+	check("volta à cena sem arma", f._camera.is_current() and player.weapon.holstered and not main.hud._canvas.visible)
 	await tap("camera")
 	check("câmera alternativa no resgate", f._cabin)
 	await tap("camera")
@@ -1566,9 +1575,30 @@ func _mission() -> void:
 	check("esquadrão sentado no helicóptero", m.helicopter._model.passengers.size() == alive, "%d a bordo" % alive)
 	player.take_damage(500.0, Vector3.ZERO, true)
 	check("a bordo não leva dano", player.alive)
-	await calm_wait(1.0)
+	check("porta direita livre e arma pronta", 0 not in m.helicopter._model.passengers and player.at_door() and player.weapon.is_visible_in_tree())
+	var target := Enemy.new()
+	target.position = m.landing() + m.helicopter.global_basis.x * 7.5
+	main.add_enemy(target)
+	var health := target.health
+	var rounds := player.weapon.ammo
+	var hits := player.weapon.hits
+	press("aim")
+	await calm_wait(0.3)
+	check("mira a bordo", player.weapon.aim_amount > 0.9 and player.camera.fov < Settings.fov)
+	aim_at(target.position + Vector3.UP)
+	await tap("fire")
+	release("aim")
+	check("tiro da porta acerta o inimigo", target.health < health and player.weapon.hits == hits + 1 and main.hud._hit_t > 0)
+	check("gasta uma bala a bordo", player.weapon.ammo == rounds - 1)
+	var grenades := player.weapon.grenades
+	await tap("grenade")
+	check("granada guardada na cabine", player.weapon.grenades == grenades)
+	await calm_wait(0.4)
 	await shot("26_embarcado")
+	await tap("reload")
+	check("recarga a bordo", player.weapon.reloading)
 	await calm_wait(3.4)
+	check("termina a recarga em voo", player.weapon.ammo == rounds and not player.weapon.reloading)
 	await shot("27_decolagem")
 	await calm_wait(1.8)
 	await get_tree().create_timer(1.2, true).timeout

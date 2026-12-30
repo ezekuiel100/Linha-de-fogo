@@ -62,7 +62,9 @@ Escolha **Começar a campanha** ou **Continuar a campanha** para entrar na ilha.
 
 ### Viagem e retorno
 
-Como passageiro, acompanhe a partida em 3D e o trajeto abreviado no mapa. Use **V** para mudar a câmera e **Espaço** para pular a viagem. No helicóptero, a segunda câmera permite olhar em volta com o mouse. **Esc** pausa o deslocamento. Se você remapeou os controles, siga as teclas indicadas na tela.
+Como passageiro, acompanhe a partida em 3D e o trajeto abreviado no mapa. Use **V** para mudar a câmera e **Espaço** para pular a viagem. **Esc** pausa o deslocamento. Se você remapeou os controles, siga as teclas indicadas na tela.
+
+Para **atirar pela porta do helicóptero** durante o voo em 3D, use o **botão direito** para mirar ou o **esquerdo** para disparar com a arma equipada. Os dois levam direto à porta lateral, inclusive na pilotagem manual. Mova o mouse para apontar, use **R** para recarregar, **1** ou **2** para trocar de arma e **V** para voltar à câmera anterior. As granadas ficam guardadas a bordo.
 
 No **Deserto**, o helicóptero deixa a equipe a oeste. Para assumir os comandos, marque **Pilotar o helicóptero** no plano da missão. O rumo é fixo e a travessia de 185 km continua abreviada. Use **V** para alternar entre a câmera traseira e a vista de cima. Para pular a viagem como piloto, pressione **E** novamente.
 
@@ -80,7 +82,7 @@ Pela rota **Navio e veículo · Sul**, escolha o veículo na mesa de operações
 
 Marque **Chegar ao volante** para assumir a direção na estrada sul logo após a travessia. Use **WASD** para dirigir, **V** para trocar a câmera e **E** para sair. Os aliados a bordo desembarcam com você. Se preferir ir como passageiro, acompanhe a chegada e pressione **E** junto ao veículo estacionado para assumir a direção.
 
-O combate e o cronômetro começam quando você assume o controle no Deserto, a pé ou ao volante. Pular a viagem e reiniciar a missão preservam a equipe, a carga, o veículo e a escolha de quem dirige.
+Na aproximação do Deserto, os guardas começam a agir ao primeiro disparo ou no desembarque. Você pousa com a munição restante. Os tiros dados na ilha não gastam a carga da missão. O cronômetro começa quando você chega ao solo ou assume o volante. Pular a viagem e reiniciar a missão preservam a equipe, a carga, o veículo e a escolha de quem dirige.
 
 Após vencer no Deserto pela campanha, escolha **Voltar à base** para acompanhar o pouso no heliponto da ilha com os sobreviventes. A retirada usa o helicóptero nas duas rotas. Se você abandonar a missão ou voltar após uma derrota, o retorno é direto.
 
@@ -99,7 +101,7 @@ Use **E** no porto da ilha ou escolha **Ir ao porta-aviões** na tela inicial. N
 | Alojamento | Ver a carreira, o esquadrão, as 20 medalhas, os segredos e os dossiês |
 | Hangar | Conhecer nove veículos e abrir a ficha de cada um. O elevador do fundo leva de volta ao convés |
 
-A arma só sai do coldre no campo de treinamento. Para treinar, vale qualquer arma da parede do arsenal: um toque em **E** pega emprestada a que ainda não é sua, e segurar **E** compra. A emprestada não vai para as missões. No campo, o console ao lado das cabines começa um desafio de 45 segundos: quanto mais longe o alvo, mais pontos, e a cabeça vale o dobro. O recorde fica gravado.
+A pé na base, a arma só sai do coldre no campo de treinamento. Para treinar, vale qualquer arma da parede do arsenal: um toque em **E** pega emprestada a que ainda não é sua, e segurar **E** compra. A emprestada não vai para as missões. No campo, o console ao lado das cabines começa um desafio de 45 segundos: quanto mais longe o alvo, mais pontos, e a cabeça vale o dobro. O recorde fica gravado.
 
 Durante uma missão, use **Esc → Voltar à base**. O **Mapa das missões** também abre pelo Esc na base.
 
@@ -325,7 +327,7 @@ Para ver o ferrolho do rifle de precisão, solte a mira logo depois de atirar. A
 
 1. Derrube a antena de rádio e pegue os documentos na casa do oficial, em qualquer ordem. Acerte o mastro com a bazuca ou marque-o com F4 para o especialista. Também vale armar o explosivo na base (segure E) ou detonar uma granada ou foguete aliado a até 3,5 m da base. A explosão atrai reforços.
 2. Fuja para a zona de pouso, a oeste do leito seco, e solte a fumaça.
-3. Resista até o helicóptero pousar e embarque.
+3. Resista até o helicóptero pousar e embarque. Você fica na porta direita e pode continuar atirando durante a decolagem.
 
 O mapa tem 300 m de lado. O acampamento fica no centro, cercado por um muro. Dá para entrar pelo sul, que é aberto, pelos portões leste e oeste, por uma brecha ao norte ou abrindo passagem no muro com uma explosão.
 
@@ -428,7 +430,7 @@ Selecione **Zona Morta → Só à noite** na tela inicial ou escolha **Operaçã
 
 No voo de volta, a Central pede uma confirmação pelo rádio. A cena muda conforme a infecção de quem embarcou. Se quiser sair da ilha sem sintomas, confira o estado da equipe antes de usar a última caixa médica. Ela trata todos os aliados e reduz sua infecção em 60 pontos.
 
-Use **V** para trocar de câmera, **Esc** para pausar ou **Espaço** para pular a cena. O relógio para no embarque. Assistir até o fim ou pular dá a mesma recompensa.
+Durante a decolagem, use o **botão direito** para mirar ou o **esquerdo** para atirar pela porta nos infectados. A transmissão continua. Use **V** para voltar à cena ou trocar de câmera, **Esc** para pausar ou **Espaço** para pular a cena. O relógio para no embarque.
 
 #### Como despistar o Paciente Zero
 

@@ -197,3 +197,11 @@ func stand_down() -> void:
 		if member.is_in_group("squad"):
 			member.remove_from_group("squad")
 	process_mode = Node.PROCESS_MODE_DISABLED
+
+
+## Retoma a formação no chão depois da aproximação de helicóptero.
+func disembark() -> void:
+	for member in members:
+		member.collision_layer = Game.LAYER_SQUAD
+		member.add_to_group("squad")
+	process_mode = Node.PROCESS_MODE_INHERIT

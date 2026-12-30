@@ -30,11 +30,13 @@ var _origin := Vector3.ZERO
 var _duration := DEPARTURE
 var _skip := false
 var _skip_delay := 0.0
-var _look := Vector2.ZERO
+var _player: Player
 
 
 func _init() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
+	# Posiciona a cabine antes da câmera e do disparo do jogador.
+	process_priority = -1
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 
@@ -86,6 +88,8 @@ func begin(world: World, mission: Mission, plan: Plan, departing: bool) -> void:
 		_airframe.take_aboard(_passenger, side)
 		for role in plan.roles:
 			_airframe.take_aboard(Island.soldier(role, plan.gear_for(role)), -side)
+		_player = mission.main.player
+		_player.board(_airframe.door(side))
 	elif _route in [Plan.Route.PORT, Plan.Route.FERRY]:
 		_add_trail()
 	_craft.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -109,15 +113,29 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed(skip_action):
 		_skip = true
 	elif event.is_action_pressed("camera"):
-		alternate = not alternate
-		_look = Vector2.ZERO
-	elif event is InputEventMouseMotion and alternate and _airframe and not flight:
-		_look -= event.screen_relative * Player.MOUSE_SCALE * Game.sensitivity
-		_look.x = clampf(_look.x, -1.45, 1.45)
-		_look.y = clampf(_look.y, -0.85, 0.8)
+		if _airframe and _player.at_door():
+			_door_view(false)
+		elif _airframe and not flight:
+			if _door_available():
+				_door_view(true)
+		else:
+			alternate = not alternate
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+
+func _door_available() -> bool:
+	return not _skip and not _overlay.showing_map() and not (flight and flight.complete)
+
+
+func _door_view(on: bool) -> void:
+	if not flight:
+		alternate = on
+	_passenger.visible = not on
+	_player.door_view(on)
+	if not on:
+		_camera.make_current()
 
 
 func _process(delta: float) -> void:
@@ -164,7 +182,15 @@ func _update(t: float, delta: float) -> void:
 			power = 0.7 + minf(t, 0.55)
 	_sound.pitch_scale = power
 	_sound.volume_db = -7.0 - 30.0 * smoothstep(0.91 if flight else 0.87, 1.0, t)
-	_overlay.update_route(t, alternate, _skip_delay)
+	_overlay.update_route(t, _skip_delay)
+	if _airframe:
+		var available := _door_available()
+		var requested := _player.door_requested()
+		if not available and _player.at_door():
+			_door_view(false)
+		elif available and requested and not _player.at_door():
+			_door_view(true)
+		_overlay.show_door_hint = available and not _player.at_door()
 
 
 func _flight(t: float, delta: float) -> void:
@@ -188,18 +214,11 @@ func _flight(t: float, delta: float) -> void:
 	_airframe.rotation.x = tilt
 	_airframe.spin(delta)
 	_airframe.wash(_origin.y)
-	_passenger.visible = not alternate or flight != null
 	if flight:
 		_camera.fov = 60
 		var eye := Vector3(0, 22, 0.1) if alternate else Vector3(0, 7, 14)
 		var aim := Vector3.ZERO if alternate else Vector3(0, 1, -7)
 		_camera.look_at_from_position(p + eye, p + aim)
-	elif alternate:
-		_camera.fov = Settings.fov
-		var side := 1.0 if _world is BaseWorld else -1.0
-		_camera.global_transform = _airframe.global_transform * Transform3D(
-			Basis.from_euler(Vector3(_look.y - 0.25, _look.x + side * PI / 2, 0)),
-			Vector3(-side * 0.19, 1.76, -0.62))
 	else:
 		_camera.fov = 53
 		# Na ilha enquadra o navio. No Deserto olha para o acampamento.

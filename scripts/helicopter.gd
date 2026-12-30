@@ -9,7 +9,7 @@ const HOVER := 13.0
 const CRUISE := 0.72
 
 ## Posição dos olhos do jogador a bordo.
-var seat := Marker3D.new()
+var seat: Marker3D
 
 var _model := Airframe.new()
 var _body: StaticBody3D
@@ -44,11 +44,11 @@ func arrive(from: Vector3, to: Vector3, seconds: float) -> void:
 		landed.emit())
 
 
-## Os sobreviventes do esquadrão sentam nas portas, dois deles do lado do jogador.
+## Reserva o primeiro lugar à direita para o jogador, de frente para o acampamento.
 func take_aboard(squad: Squad) -> void:
 	for member in squad.members:
 		if member.health > 0.0:
-			_model.take_aboard(member.give_body(), 1.0)
+			_model.take_aboard(member.give_body(), -1.0, 0)
 
 
 func take_off() -> void:
@@ -88,8 +88,7 @@ func _approach(t: float) -> void:
 
 func _build_model() -> void:
 	add_child(_model)
-	seat.position = Vector3(-0.3, 1.85, 0.25)
-	add_child(seat)
+	seat = _model.door(1.0)
 
 	_body = Kit.body(self, Vector3.ZERO)
 	_body.collision_layer = 0

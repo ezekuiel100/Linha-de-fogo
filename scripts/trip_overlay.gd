@@ -8,6 +8,8 @@ const AMBER := Color("f6b63e")
 const DARK := Color("101a20")
 const MODES := ["HELICÓPTERO", "NAVIO DE DESEMBARQUE", "AVIÃO", "LANCHA"]
 
+var show_door_hint := false
+var _door_hint: String
 var _outbound: bool
 var _home: bool
 var _t := 0.0
@@ -26,6 +28,7 @@ func setup(plan: Plan, departing: bool, home: bool, flight: Flight) -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	_outbound = departing
 	_home = home
+	_door_hint = Settings.hint("{fire}  Atirar da porta")
 	_standard_keys = Settings.hint("{camera+}  Câmera     {jump+}  Pular viagem")
 	_flight = flight
 	if flight:
@@ -54,14 +57,15 @@ func setup(plan: Plan, departing: bool, home: bool, flight: Flight) -> void:
 	add_child(_shade)
 
 
-func update_route(t: float, alternate: bool, skip_delay: float) -> void:
+func showing_map() -> bool:
+	return _map != null and _map.visible
+
+
+func update_route(t: float, skip_delay: float) -> void:
 	_t = t
 	_keys = _standard_keys
-	if _flight:
-		if not _flight.complete:
-			_keys = _pilot_keys
-	elif alternate and _vehicle.begins_with("HELICÓPTERO"):
-		_keys = "Mouse  Olhar em volta      " + _keys
+	if _flight and not _flight.complete:
+		_keys = _pilot_keys
 	if _map:
 		_map.route_progress = 1.0 - smoothstep(0.06, 0.29, t) if _home else smoothstep(0.65, 0.92, t)
 		_map.modulate.a = 1.0 - smoothstep(0.29, 0.36, t) if _home else smoothstep(0.57, 0.67, t)
@@ -75,7 +79,7 @@ func update_route(t: float, alternate: bool, skip_delay: float) -> void:
 func _draw() -> void:
 	var h := size.y
 	var w := size.x
-	if _map and _map.visible:
+	if showing_map():
 		draw_rect(Rect2(Vector2.ZERO, size), Color(DARK, 0.78 * _map.modulate.a))
 		draw_rect(_map.get_rect().grow(2), Color(AMBER, 0.75 * _map.modulate.a), false, 2)
 	draw_rect(Rect2(0, h - 110, w, 110), Color(DARK, 0.94))
@@ -85,11 +89,13 @@ func _draw() -> void:
 	if _flight and not _flight.complete:
 		phase = "PILOTAGEM"
 		_guidance(font, Vector2(w / 2, 38))
-	if _map and _map.visible:
+	if showing_map():
 		phase = "EM TRÂNSITO"
 	draw_string(font, Vector2(52, h - 70), phase + "    /    " + _vehicle, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, AMBER)
 	draw_string(font, Vector2(52, h - 28), _title, HORIZONTAL_ALIGNMENT_LEFT, -1, 29, INK)
-	draw_string(font, Vector2(480, h - 44), _keys, HORIZONTAL_ALIGNMENT_RIGHT, w - 532, 19, INK)
+	if show_door_hint:
+		draw_string(font, Vector2(480, h - 66), _door_hint, HORIZONTAL_ALIGNMENT_RIGHT, w - 532, 18, AMBER)
+	draw_string(font, Vector2(480, h - (28 if show_door_hint else 44)), _keys, HORIZONTAL_ALIGNMENT_RIGHT, w - 532, 19, INK)
 
 
 func _guidance(font: Font, top: Vector2) -> void:
