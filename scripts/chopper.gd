@@ -232,7 +232,7 @@ func _terrain_assist(flat: Vector3) -> float:
 	var top := -INF
 	for t: float in [0.35, 0.8, 1.3]:
 		var p := global_position + flat * t
-		top = maxf(top, world.height(p.x, p.z))
+		top = maxf(top, world.chopper_height(p.x, p.z))
 	return (top + 4.0 - global_position.y) * 1.8
 
 

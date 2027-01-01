@@ -384,11 +384,13 @@ A blindagem é forte na frente e fraca atrás, e se repara sozinha depois de 6 s
 
 Cada canhão antitanque é operado por dois soldados: o artilheiro mira e o municiador recarrega. Se o artilheiro cai, o outro assume e recarrega mais devagar. Sem guarnição, o canhão para de atirar e o marcador avisa, mas ainda é preciso destruí-lo. A pé, dá para chegar por trás sem ser visto. Quem opera o canhão foge do tanque e das granadas, pega o fuzil se você chegar perto e volta ao posto quando o perigo passa.
 
-### Missão 3: selva (primeira versão)
+### Missão 3 · Selva
 
-1. Entre no helicóptero e destrua os três radares, em qualquer ordem.
-2. Pouse junto da fumaça verde, a noroeste, e espere os quatro soldados embarcarem.
-3. Volte e pouse na base. Um helicóptero inimigo tenta impedir. No chão, a equipe desce e corre para as barracas.
+1. Decole e destrua os três radares em qualquer ordem. O **depósito** fica a oeste, a **cachoeira** a leste e a **serra** ao norte.
+2. Procure a **ponte vermelha** na curva do rio a noroeste. A oeste da ponte, pouse entre as marcas verdes diante das ruínas e espere os quatro soldados embarcarem.
+3. Volte ao heliponto de luzes amarelas, ao sul. Um helicóptero inimigo tenta impedir o retorno. No chão, a equipe desce e corre para as barracas.
+
+Ao sair da base, siga pela abertura à esquerda para chegar ao depósito ou vire à direita para acompanhar o rio. As encostas ajudam a quebrar a linha de visão dos radares. Em voo baixo, o helicóptero antecipa a subida sobre a ponte e a cachoeira. De lancha, passe pelo vão central.
 
 Solto, o helicóptero para no ar e mantém a altura, e sobe sozinho diante de morros, mas não desvia de árvores. Os radares guiam os mísseis do local: sem radar, os lançadores ficam cegos. Contra um míssil, solte iscas ou desça para trás das árvores. A fuselagem se repara depois de 6 s sem levar dano.
 
@@ -569,6 +571,7 @@ Abra `project.godot` no editor do Godot 4.8. O mapa, os personagens e a interfac
 | `scripts/night_sky.gdshader`, `weather.gdshader` e `night_vision.gdshader` | Céu, chuva e areia, e filtro de visão noturna |
 | `scripts/world.gd` | Base dos mapas: céu, terreno, navegação e construções |
 | `scripts/desert_world.gd`, `plains_world.gd`, `jungle_world.gd`, `sea_world.gd` e `shadow_world.gd` | Cada mapa e a posição dos inimigos |
+| `scripts/jungle_river.gd` e `jungle_water.gdshader` | Relevo do rio, ponte, cachoeira e ondas geradas pelos rotores |
 | `scripts/player.gd` | Movimento, câmera, vida, passagem de balas, supressão e uso dos veículos |
 | `scripts/suppression.gdshader` | Escurecimento periférico e indicação do lado da passagem, atrás da interface |
 | `scripts/weapon.gd` | Tiro, recarga, troca de arma e arremesso de granada |
@@ -680,9 +683,11 @@ Godot_v4.8-stable_win64_console.exe --headless --fixed-fps 60 --path . --quit-af
 Godot_v4.8-stable_win64_console.exe --headless --fixed-fps 60 --path . --quit-after 15000 res://tests/deployment.tscn -- --test
 ```
 
+Na Selva, `--part=jungle` verifica as rotas de aproximação e o resgate. Use `--part=boat` para testar a passagem sob a ponte. Com vídeo, `--part=jungle_views` salva as vistas dos postos, do rio e das duas áreas de pouso. Acrescente `--night` para conferir a iluminação na chuva.
+
 Use `--part=handling` para verificar a direção dos veículos de rodas, as munições e a fumaça do tanque.
 
-Use `--part=effects` para verificar a ejeção, a marca de tiro, a explosão, a passagem pela brecha e a acústica da casa. Com vídeo, esse teste salva as imagens `fx_*.png` em `tests/out`. O teste `--part=chopper` confere se a posição e a potência do rotor chegam ao material da vegetação.
+Use `--part=effects` para verificar a ejeção, a marca de tiro, a explosão, a passagem pela brecha e a acústica da casa. Com vídeo, esse teste salva as imagens `fx_*.png` em `tests/out`. O teste `--part=chopper` confere o efeito do rotor na vegetação e na água e testa a subida automática sobre a ponte e a cachoeira.
 
 Use `--part=impact` para testar as variações de disparo, o lado do assobio, a cobertura, a estabilidade da mira, o fim da supressão, as reações a acertos e o fogo de veículos. Acrescente `--night` para conferir a supressão com o visor ligado. Com vídeo, o teste salva `impacto_*.png` em `tests/out`.
 

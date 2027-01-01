@@ -36,8 +36,8 @@ const ALL: Array[Dictionary] = [
 	{
 		"title": "Missão 3 · Selva", "feature": "Helicóptero", "loadout": true,
 		"text": "Uma equipe nossa está cercada na selva, e três radares impedem o resgate. Assuma o helicóptero, destrua os radares, pouse para embarcar a equipe e volte para a base.",
-		"hint": "Os radares guiam os mísseis: voe baixo, atrás das árvores e dos morros, e solte iscas quando o alarme acelerar.",
-		"night_hint": "A chuva não afeta os radares. Use as iscas e procure as luzes verdes na área de resgate.",
+		"hint": "Use as curvas do rio para se esconder dos radares. Solte iscas quando o alarme acelerar. A equipe está a oeste da ponte vermelha.",
+		"night_hint": "A chuva não afeta os radares. Use as iscas. As luzes verdes marcam o resgate e as amarelas indicam onde pousar na base.",
 		"controls": IN_CHOPPER, "weather": Night.RAIN,
 		"order": "Entre no helicóptero",
 		"won": "Radares destruídos e equipe a salvo.",

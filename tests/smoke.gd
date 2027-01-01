@@ -2911,20 +2911,27 @@ func _jungle_views() -> void:
 	var over := Camera3D.new()
 	main.add_child(over)
 	over.far = 900.0
+	over.fov = 51.0
 	over.make_current()
+	main.hud.visible = false
 	await wait(0.3)
 	var views := {
-		"50_selva_aerea": [Vector3(-60, 95, 235), Vector3(0, 0, 0)],
-		"51_selva_base": [w.ground(0, 214, 12), w.ground(-22, 178, 1)],
-		"52_radar": [w.ground(140, 6, 9), w.ground(112, -30, 6)],
-		"53_rio": [Vector3(w.river_x(110), 6, 110), Vector3(w.river_x(40), 0, 40)],
-		"54_equipe": [w.ground(-118, -104, 4), w.ground(-143, -122, 1)],
+		"50_selva_aerea": [Vector3(-60, 95, 235), Vector3(0, 0, -20)],
+		"51_selva_base": [Vector3(-6, 34, 201), Vector3(-22, 15, 178)],
+		"52_radar": [w.ground(145, 22, 28), w.ground(112, -24, 4)],
+		"52_deposito": [w.ground(-86, 104, 32), w.ground(-112, 44, 4)],
+		"52_serra": [w.ground(9, -100, 40), w.ground(44, -146, 4)],
+		"53_rio": [Vector3(w.river_x(110), 12, 110), Vector3(w.river_x(40), 3, 40)],
+		"53_cachoeira": [Vector3(16, 19, 60), Vector3(52, 7, -2)],
+		"53_ponte": [Vector3(-47, 15, -52), Vector3(-65, 3, -92)],
+		"54_equipe": [w.ground(-116, -93, 13), w.ground(-140, -122, 2)],
 	}
 	for file: String in views:
 		over.look_at_from_position(views[file][0], views[file][1])
 		await wait(0.4)
 		await shot(file)
 	player.camera.make_current()
+	main.hud.visible = true
 	over.queue_free()
 
 
@@ -2945,6 +2952,8 @@ func _chopper() -> void:
 	await wait(0.4) # O vento começa na metade da rotação de voo.
 	var rotor: Vector4 = w._foliage.get_shader_parameter("rotor_a")
 	check("vento do rotor na folhagem", rotor.w > 0 and Vector3(rotor.x, rotor.y, rotor.z).distance_to(c._airframe.rotor.global_position) < 0.5)
+	check("vento do rotor na água", w._wind_materials.any(func(m: ShaderMaterial) -> bool:
+		return m.shader == preload("res://scripts/jungle_water.gdshader") and m.get_shader_parameter("rotor_a") == rotor))
 	await shot("55_cabine_no_chao")
 	press("move_forward")
 	await wait(1.0)
@@ -3020,6 +3029,19 @@ func _chopper() -> void:
 		await wait(0.8)
 	c.collision_mask = Game.LAYER_SIGHT | Game.LAYER_VEHICLE
 	check("não bate em morro voando reto", worst > 1.0, "folga mínima de %.1f m" % worst)
+
+	# Em voo baixo sobre a água, o assistente precisa enxergar as estruturas.
+	for landmark: Vector2 in [JungleWorld.River.BRIDGE, JungleWorld.River.FALLS]:
+		var over := Vector3(landmark.x, JungleWorld.WATER + 5, landmark.y)
+		var start_z := over.z + 50.0
+		var start := Vector3(w.river_x(start_z), over.y, start_z)
+		fly_at(c, start, over)
+		c.health = c.max_health
+		press("move_forward")
+		await wait(start.distance_to(over) / Chopper.SPEED + 1.2)
+		release("move_forward")
+		check("sobrevoa o rio sem bater em %s" % landmark, c.global_position.z < over.z - 4 and c.health == c.max_health,
+			"posição %s, vida %.0f" % [c.global_position, c.health])
 
 	# Batida
 	c.health = c.max_health
@@ -3175,6 +3197,31 @@ func _missile() -> void:
 	check("derrota", main.finished and get_tree().paused)
 
 
+## Simula o espaço varrido pelas pás durante uma aproximação baixa sobre as copas menores.
+func _check_approaches(w: JungleWorld) -> void:
+	var disc := CylinderShape3D.new()
+	disc.height = 0.5
+	disc.radius = 4.8
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = disc
+	query.collision_mask = Game.LAYER_SIGHT
+	var space := w.get_world_3d().direct_space_state
+	for path: Array in JungleWorld.APPROACHES:
+		var a: Vector2 = path[0]
+		var b: Vector2 = path[1]
+		var samples := ceili(a.distance_to(b) / 2.0)
+		var blocked := Vector2.INF
+		for i in samples + 1:
+			var p := a.lerp(b, float(i) / samples)
+			var y := maxf(w.height(p.x, p.y) + 9.0, 12.0)
+			query.transform = Transform3D(Basis.IDENTITY, Vector3(p.x, y, p.y))
+			if not space.intersect_shape(query, 1).is_empty():
+				blocked = p
+				break
+		check("espaço para o rotor de %s a %s" % [a, b], blocked == Vector2.INF,
+			"bloqueio em %s" % blocked if blocked.is_finite() else "")
+
+
 func _jungle() -> void:
 	freeze(true)
 	freeze_armor(true)
@@ -3186,8 +3233,13 @@ func _jungle() -> void:
 	for s in JungleWorld.SITES:
 		clear = minf(clear, absf(s.center.x - w.river_x(s.center.y)))
 	check("locais longe do rio", clear > 40.0, "%.0f m" % clear)
+	_check_approaches(w)
 	player.enter(c)
 	await wait(0.2)
+	var labels := {}
+	for mark in main.hud.markers:
+		labels[mark.text] = true
+	check("radares identificados pelo local", JungleWorld.SITES.all(func(site: Dictionary) -> bool: return labels.has(site.label)))
 	for r in m.radars.duplicate():
 		r.take_damage(9999.0, player.global_position)
 	check("hora do resgate", m.step == JungleMission.Step.PICKUP)
@@ -4311,6 +4363,14 @@ func _patrol() -> void:
 		check(v.hull_name, v.global_position.distance_to(start) > 1)
 		if v.armed:
 			check("rajada", v.heat > 0)
+		if v.kind == PatrolVehicle.Kind.BOAT:
+			var bridge := JungleWorld.River.BRIDGE
+			_reset_car(v, Vector3(bridge.x, JungleWorld.WATER, bridge.y + 14), 0.0)
+			press("move_forward")
+			await wait(2.9)
+			release("move_forward")
+			check("lancha passa sob a ponte sem encalhar", v.global_position.z < bridge.y - 8 and v.health == v.max_health,
+				str(v.global_position))
 		v.direct_hit(v.max_health * 0.2, start, v.to_global(v.engine_pos))
 		await wait(0.1)
 		check("motor e fumaça", v.power_factor() < 0.5 and v._damage_smoke != null)

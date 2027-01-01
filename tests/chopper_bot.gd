@@ -63,6 +63,15 @@ func _ready() -> void:
 		JungleMission.Step.keys()[mission.step], main._kills, main._wrecks, lowest, _retreats, _missiles.size(), _by_source, marks])
 	if result == "TEMPO":
 		print("BOT   em %s | altitude %.0f | alvo %s | a bordo %d" % [chopper.global_position.round(), chopper.altitude, _target, mission.aboard])
+	# O áudio continua em tempo real mesmo com o voo acelerado.
+	main.queue_free()
+	await get_tree().process_frame
+	for kind in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
+		for sound in get_tree().root.find_children("*", kind, true, false):
+			sound.stop()
+	for i in 6:
+		OS.delay_msec(20)
+		await get_tree().process_frame
 	get_tree().quit()
 
 

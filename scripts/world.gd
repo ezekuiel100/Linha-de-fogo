@@ -58,6 +58,8 @@ var tank_map := RID()
 var _env: Environment
 var _sun: DirectionalLight3D
 var _foliage: ShaderMaterial
+## Folhas e água recebem o mesmo vento das pás.
+var _wind_materials: Array[ShaderMaterial] = []
 var _noise := FastNoiseLite.new()
 var _rng := RandomNumberGenerator.new()
 
@@ -80,11 +82,12 @@ func _leaf_material() -> ShaderMaterial:
 	if not _foliage:
 		_foliage = ShaderMaterial.new()
 		_foliage.shader = preload("res://scripts/foliage.gdshader")
+		_wind_materials.append(_foliage)
 	return _foliage
 
 
 func _process(_delta: float) -> void:
-	if not _foliage:
+	if _wind_materials.is_empty():
 		return
 	var aircraft := get_tree().get_nodes_in_group("airframes")
 	for i in 2:
@@ -93,7 +96,8 @@ func _process(_delta: float) -> void:
 			var model: Airframe = aircraft[i]
 			var p := model.rotor.global_position
 			wind = Vector4(p.x, p.y, p.z, model.rotor_power)
-		_foliage.set_shader_parameter("rotor_a" if i == 0 else "rotor_b", wind)
+		for material in _wind_materials:
+			material.set_shader_parameter("rotor_a" if i == 0 else "rotor_b", wind)
 
 
 ## Tufos ao redor da área de pouso. Um único lote, sem colisões.
@@ -185,6 +189,11 @@ func height(_x: float, _z: float) -> float:
 
 ## Altura do que uma aeronave precisa evitar, incluindo o que há sobre o terreno.
 func top(x: float, z: float) -> float:
+	return height(x, z)
+
+
+## O helicóptero acompanha o relevo de perto, inclusive nos circuitos de treino.
+func chopper_height(x: float, z: float) -> float:
 	return height(x, z)
 
 

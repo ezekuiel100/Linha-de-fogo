@@ -63,6 +63,7 @@ func _build_defences(i: int) -> void:
 	var site := JungleWorld.SITES[i]
 	var at := _world.radar_at(i)
 	var r := Radar.new()
+	r.name = site.label
 	r.position = _world.ground(at.x, at.y)
 	r.destroyed.connect(_on_radar_destroyed)
 	radars.append(r)
@@ -208,7 +209,7 @@ func _on_radar_destroyed(r: Armor) -> void:
 	if step > Step.RADARS:
 		return
 	step = Step.PICKUP
-	_hud.banner("Radares destruídos: busque a equipe na fumaça verde")
+	_hud.banner("Radares destruídos! Pouse na fumaça verde a oeste da ponte")
 	Fx.root.smoke_column(pickup(0.1) + Vector3(9.0, 0, 6.0), Color(0.5, 0.88, 0.48), 1.1)
 
 
@@ -263,7 +264,7 @@ func _refresh() -> void:
 			var total := JungleWorld.SITES.size()
 			goals = [{"text": "Destrua os radares: %d / %d" % [total - radars.size(), total], "done": false}]
 			for r in radars:
-				marks.append({"pos": r.dish() + Vector3(0, 3.0, 0), "text": "Radar"})
+				marks.append({"pos": r.dish() + Vector3(0, 3.0, 0), "text": r.name})
 		Step.PICKUP:
 			goals = [{"text": "Pouse e embarque a equipe: %d / %d" % [aboard, TEAM], "done": false}]
 			marks.append({"pos": pickup(5.0), "text": "Equipe"})
